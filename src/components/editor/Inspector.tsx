@@ -77,7 +77,8 @@ export default function Inspector() {
           <label className="f">시작 인텐트
             <select className="ctl" value={c.intent || ''} onChange={(e) => mutate(() => { c.intent = e.target.value; })}><option value="">(고르세요)</option>{bot.intents.map((i) => <option key={i.name}>{i.name}</option>)}</select>
           </label>
-          <p className="help">예시 문장: {(bot.intents.find((i) => i.name === c.intent)?.keys || []).join(', ') || '없음'}</p>
+          <p className="help">예시 문장: {(bot.intents.find((i) => i.name === c.intent)?.examples || []).slice(0, 4).map((e) => e.text).join(' · ') || '없음'}</p>
+          {(bot.intents.find((i) => i.name === c.intent)?.slots || []).length > 0 && <p className="help">슬롯으로 받는 변수: {bot.intents.find((i) => i.name === c.intent)!.slots.map((x) => x.name).join(', ')}</p>}
         </>
       ) : <p className="help">{c.event} 시작합니다.</p>;
       break;

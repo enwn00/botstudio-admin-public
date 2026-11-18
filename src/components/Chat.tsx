@@ -31,7 +31,7 @@ function MsgView({ s, m, i, lastWait }: { s: Session; m: Msg; i: number; lastWai
   if (m.who === 'sys') return <div className={'sysline ' + (m.tone || '')}>{m.text}</div>;
   if (m.who === 'form') return <FormCard s={s} m={m} i={i} />;
   if (m.who === 'list') return <ListCard s={s} m={m} i={i} />;
-  const showReplies = m.replies && i === lastWait && s.wait?.type === 'choice';
+  const showReplies = m.replies && i === lastWait && (s.wait?.type === 'choice' || s.wait?.type === 'confirm');
   return (
     <>
       <div className="bot">{m.text}{m.src && <span className="src">근거: {m.src}</span>}{m.via && <span className="via">{m.via}</span>}</div>

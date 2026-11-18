@@ -2,7 +2,9 @@
 import { ENDABLE, LIST_COLUMNS, partById, portTone, portsOf, searchDocs, type Doc } from './catalog';
 import { ancestors, edgeFrom, reachable, startIntent } from './graph';
 import { eulreul, euro, iga } from './josa';
-import type { Bot, Flow, GNode, Problem, VarInfo } from './types';
+import { bandOf, entityName, extractEntities, scoreIntents, type Found } from './nlu';
+import { curBot } from './store';
+import type { Bot, Flow, GNode, Intent, Problem, VarInfo } from './types';
 
 export const SYS_VARS: Omit<VarInfo, 'from'>[] = [
   { key: 'sys_utterance', label: '마지막 발화', type: 'text' },
@@ -12,9 +14,16 @@ export const SYS_VARS: Omit<VarInfo, 'from'>[] = [
 
 type Produced = Omit<VarInfo, 'from' | 'sys'>;
 
-export function varsProduced(n: GNode): Produced[] {
+const currentBot = (): Bot | undefined => { try { return curBot(); } catch { return undefined; } };
+
+/** 이 노드가 만드는 변수. 시작 노드는 인텐트의 슬롯을 만든다 — 그래서 봇을 봐야 한다. */
+export function varsProduced(n: GNode, bot?: Bot): Produced[] {
   const c = n.cfg || {};
   switch (n.type) {
+    case 'start': {
+      const it = bot?.intents.find((i) => i.name === c.intent);
+      return it ? it.slots.map((s) => ({ key: s.name, label: `${entityName(bot!.entities, s.entity)}(발화에서 뽑음)`, type: 'text' as const })) : [];
+    }
     case 'form':
       return (c.fields || []).flatMap((f: { key: string; label: string; type: string; options?: string[] }) => {
         const own: Produced = { key: f.key, label: f.label, type: ['radio', 'select'].includes(f.type) ? 'choice' : f.type === 'number' ? 'number' : 'text', options: f.options };
@@ -45,10 +54,10 @@ export function varsUsed(n: GNode): { key: string; where: string }[] {
   }
 }
 
-export function allVars(flow: Flow): Record<string, VarInfo> {
+export function allVars(flow: Flow, bot: Bot | undefined = currentBot()): Record<string, VarInfo> {
   const map: Record<string, VarInfo> = {};
   SYS_VARS.forEach((v) => { map[v.key] = { ...v, sys: true, from: [] }; });
-  flow.graph.nodes.forEach((n) => varsProduced(n).forEach((v) => {
+  flow.graph.nodes.forEach((n) => varsProduced(n, bot).forEach((v) => {
     if (!map[v.key]) map[v.key] = { ...v, from: [] };
     map[v.key].from.push(n.id);
   }));
@@ -58,7 +67,7 @@ export function allVars(flow: Flow): Record<string, VarInfo> {
 export function botVarUsage(bot: Bot): Record<string, { label: string; made: string[]; used: string[] }> {
   const out: Record<string, { label: string; made: string[]; used: string[] }> = {};
   bot.flows.forEach((f) => f.graph.nodes.forEach((n) => {
-    varsProduced(n).forEach((v) => { (out[v.key] = out[v.key] || { label: v.label, made: [], used: [] }).made.push(`${f.name} › ${n.title}`); });
+    varsProduced(n, bot).forEach((v) => { (out[v.key] = out[v.key] || { label: v.label, made: [], used: [] }).made.push(`${f.name} › ${n.title}`); });
     varsUsed(n).forEach((v) => { (out[v.key] = out[v.key] || { label: v.key, made: [], used: [] }).used.push(`${f.name} › ${n.title}`); });
   }));
   return out;
@@ -131,7 +140,7 @@ export function problems(flow: Flow, bot: Bot): Problem[] {
   const starts = g.nodes.filter((n) => n.type === 'start');
   if (!starts.length) out.push({ level: 'err', text: '시작 노드가 없습니다' });
   starts.slice(1).forEach((n) => out.push({ level: 'err', node: n.id, text: '시작 노드는 하나만 둘 수 있습니다' }));
-  const reach = reachable(g), vars = allVars(flow);
+  const reach = reachable(g), vars = allVars(flow, bot);
   const flowById = (id: string) => bot.flows.find((f) => f.id === id);
   g.nodes.forEach((n) => {
     const c = n.cfg || {}, T = `「${n.title}」`;
@@ -181,11 +190,15 @@ export function problems(flow: Flow, bot: Bot): Problem[] {
         break;
       case 'choice': if (!(c.options || []).length) out.push({ level: 'err', node: n.id, text: `${T}에 보기가 없습니다` }); break;
       case 'jump':
-        if (!c.flow || !flowById(c.flow)) out.push({ level: 'err', node: n.id, text: `${T}: 넘어갈 흐름을 고르세요` });
-        else if (c.flow === flow.id) out.push({ level: 'err', node: n.id, text: `${T}: 자기 흐름으로는 넘어갈 수 없습니다` });
+        if (!c.flow || !flowById(c.flow)) out.push({ level: 'err', node: n.id, text: `${T}: 넘어갈 시나리오를 고르세요` });
+        else if (c.flow === flow.id) out.push({ level: 'err', node: n.id, text: `${T}: 자기 자신으로는 넘어갈 수 없습니다` });
         break;
       case 'set': if (!KEY_RE.test(c.key || '')) out.push({ level: 'err', node: n.id, text: `${T}: 저장 이름을 영문 소문자로 넣어 주세요` }); break;
-      case 'start': if (flow.kind === '일반' && !c.intent) out.push({ level: 'err', node: n.id, text: `${T}: 시작 인텐트를 고르세요` }); break;
+      case 'start':
+        if (flow.kind !== '일반') break;
+        if (!c.intent) out.push({ level: 'err', node: n.id, text: `${T}: 시작 인텐트를 고르세요` });
+        else if (!bot.intents.some((i) => i.name === c.intent)) out.push({ level: 'err', node: n.id, text: `${T}: 「${c.intent}」 인텐트가 없습니다` });
+        break;
     }
     varsUsed(n).forEach((u) => { if (!vars[u.key] && !['tool', 'condition'].includes(n.type)) out.push({ level: 'warn', node: n.id, text: `${T} ${u.where}: 변수 「${u.key}」가 이 흐름에 없습니다` }); });
   });
@@ -196,24 +209,29 @@ export function problems(flow: Flow, bot: Bot): Problem[] {
 export const errCount = (f: Flow, bot: Bot) => problems(f, bot).filter((p) => p.level === 'err').length;
 export const warnCount = (f: Flow, bot: Bot) => problems(f, bot).filter((p) => p.level === 'warn').length;
 
-/* ── 발화 나누기: 상담사 → 인텐트 → 문서 → 근거 없음 ── */
+/* ── 발화 나누기: 상담사 → 인텐트(확신) → 문서 → 인텐트(되묻기 구간) → 근거 없음 ── */
 export type Classified =
-  | { kind: 'handoff'; label: string }
-  | { kind: 'intent'; intent: string; flow: Flow | undefined; key: string; label: string }
-  | { kind: 'doc'; doc: Doc; label: string }
-  | { kind: 'none'; label: string };
+  | { kind: 'handoff'; label: string; ents: Found[] }
+  | { kind: 'intent'; intent: string; it: Intent; flow: Flow | undefined; conf: number; band: 'ok' | 'ask'; example: string; label: string; ents: Found[] }
+  | { kind: 'doc'; doc: Doc; conf: number; label: string; ents: Found[] }
+  | { kind: 'none'; conf: number; near: string; label: string; ents: Found[] };
 
 export function classify(text: string, bot: Bot): Classified {
   const t = String(text).trim();
-  if (!t) return { kind: 'none', label: '빈 발화' };
-  if (/상담사|사람이랑|사람과 연결/.test(t)) return { kind: 'handoff', label: '상담사 연결' };
-  for (const it of bot.intents) {
-    const k = it.keys.find((x) => t.includes(x));
-    if (k) return { kind: 'intent', intent: it.name, flow: bot.flows.find((f) => f.kind === '일반' && f.active && startIntent(f) === it.name), key: k, label: '인텐트 · ' + it.name };
-  }
+  if (!t) return { kind: 'none', conf: 0, near: '', label: '빈 발화', ents: [] };
+  const ents = extractEntities(t, bot.entities);
+  if (/상담사|사람이랑|사람과 연결/.test(t)) return { kind: 'handoff', label: '상담사 연결', ents };
+  const top = scoreIntents(t, bot.intents, bot.entities)[0], conf = top ? top.conf : 0, band = bandOf(bot.nlu, conf);
+  const asIntent = (b: 'ok' | 'ask'): Classified => ({
+    kind: 'intent', intent: top.intent.name, it: top.intent, conf, band: b, example: top.example, ents,
+    flow: bot.flows.find((f) => f.kind === '일반' && f.active && startIntent(f) === top.intent.name),
+    label: `인텐트 · ${top.intent.name} (${conf.toFixed(2)}${b === 'ask' ? ' · 되묻기 구간' : ''})`,
+  });
+  if (top && band === 'ok') return asIntent('ok');
   const doc = searchDocs(t);
-  if (doc) return { kind: 'doc', doc, label: '문서 · ' + doc.name };
-  return { kind: 'none', label: '근거 없음' };
+  if (doc) return { kind: 'doc', doc, conf, label: '문서 · ' + doc.name, ents };
+  if (top && band === 'ask') return asIntent('ask');
+  return { kind: 'none', conf, near: top && conf > 0 ? top.intent.name : '', label: '근거 없음', ents };
 }
 
 export function evalExpectOk(bot: Bot, q: string, expect: string): boolean {

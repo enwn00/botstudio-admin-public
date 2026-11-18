@@ -1,16 +1,16 @@
 'use client';
 
 import { useState } from 'react';
-import { addExample, copyFlow, deleteFlow, go, registerAllContexts, registerContext, resetDemo, runEval, switchBot, toggleFlow } from '@/lib/actions';
+import { addExample, copyFlow, deleteFlow, go, registerAllContexts, registerContext, resetDemo, runEval, switchBot, toggleFlow, untrainedCount } from '@/lib/actions';
 import { BASIC_PARTS, DOCS, PARTS, searchDocs } from '@/lib/catalog';
 import { gkey, startIntent, startOf, versionLabel } from '@/lib/graph';
-import { iga } from '@/lib/josa';
 import { KIND_NAME, KIND_WHEN, isBasicFlow, kindLabel } from '@/lib/labels';
 import { chatUrl } from '@/lib/links';
-import { SYS_VARS, botVarUsage, classify, errCount, isRegistered, warnCount } from '@/lib/rules';
+import { SYS_VARS, botVarUsage, errCount, isRegistered, warnCount } from '@/lib/rules';
 import { ED, S, curBot, emit } from '@/lib/store';
 import type { Flow } from '@/lib/types';
 import { Icon } from './icons';
+import { EntitiesPage, IntentsPage } from './NluPages';
 import { PageHead } from './PageHead';
 import SkinPage from './SkinPage';
 
@@ -20,6 +20,7 @@ export function Page() {
     case 'skin': return <SkinPage />;
     case 'flows': return <FlowsPage />;
     case 'intents': return <IntentsPage />;
+    case 'entities': return <EntitiesPage />;
     case 'contexts': return <VariablesPage />;
     case 'parts': return <ToolsPage />;
     case 'knowledge': return <KnowledgePage />;
@@ -72,7 +73,7 @@ function HomePage() {
   const issues = bot.flows.map((f) => ({ f, e: errCount(f, bot), w: warnCount(f, bot) })).filter((x) => x.e || x.w);
   const errs = issues.reduce((a, x) => a + x.e, 0), warns = issues.reduce((a, x) => a + x.w, 0);
   const live = bot.flows.filter((f) => f.live && f.active).length, waiting = bot.flows.filter(unpublished).length;
-  const examples = bot.intents.reduce((a, i) => a + i.keys.length, 0);
+  const examples = bot.intents.reduce((a, i) => a + i.examples.length, 0), pending = untrainedCount(bot.intents);
   return (
     <div className="pg">
       <PageHead title={bot.name} desc={<>{bot.desc || '설명 없음'} · 채널 {bot.channels.join(', ')}</>}>
@@ -83,7 +84,7 @@ function HomePage() {
         <button type="button" className="metric" onClick={() => go('flows')}><small>시나리오</small><b>{bot.flows.length}</b><span>고객에게 보이는 것 {live}개</span></button>
         <button type="button" className="metric" onClick={() => go('release')}><small>공개를 기다리는 변경</small><b>{waiting}</b><span>초안이 운영 버전과 다른 시나리오</span></button>
         <button type="button" className="metric" onClick={() => go('flows')}><small>고쳐야 하는 오류</small><b className={errs ? 'bad' : undefined}>{errs}</b><span>확인해 볼 곳 {warns}건</span></button>
-        <button type="button" className="metric" onClick={() => go('intents')}><small>인텐트</small><b>{bot.intents.length}</b><span>예시 문장 {examples}개</span></button>
+        <button type="button" className="metric" onClick={() => go('intents')}><small>인텐트</small><b>{bot.intents.length}</b><span>예시 문장 {examples}개{pending > 0 && ` · 학습 전 ${pending}개`}</span></button>
       </div>
       <p className="help">대화 수 · 완료율 같은 통계는 아직 없습니다. 대화를 서버에 저장하는 단계에서 붙입니다.</p>
       <div className="grid2">
@@ -152,57 +153,6 @@ function FlowsPage() {
           }) : <tr><td colSpan={7}><div className="empty">맞는 시나리오가 없습니다.</div></td></tr>}
         </tbody>
       </table></div>
-    </div>
-  );
-}
-
-/* ── 인텐트 ── */
-function IntentsPage() {
-  const bot = curBot();
-  const [draft, setDraft] = useState(S.intentQ);
-  const r = S.intentQ ? classify(S.intentQ, bot) : null;
-  const test = () => { S.intentQ = draft; emit(); };
-  const fallback = KIND_NAME['폴백'];
-  return (
-    <div className="pg">
-      <PageHead title="인텐트" group="대화 설계" desc="고객이 하려는 일입니다. 고객 말에 예시 문장이 들어 있으면 그 인텐트로 보고, 연결된 시나리오를 시작합니다." />
-      <div className="grid2">
-        <div style={{ display: 'grid', gap: 12 }}>
-          <p className="count">총 <b>{bot.intents.length}</b>개</p>
-          <div className="table-wrap"><table className="out">
-            <thead><tr><th>인텐트</th><th>예시 문장</th><th>시작하는 시나리오</th></tr></thead>
-            <tbody>
-              {bot.intents.length ? bot.intents.map((i) => {
-                const f = bot.flows.find((x) => startIntent(x) === i.name);
-                return (
-                  <tr key={i.name}>
-                    <td><b>{i.name}</b></td>
-                    <td>
-                      <div className="rowline" style={{ gap: 6 }}>{i.keys.map((k) => <span key={k} className="chip">{k}</span>)}</div>
-                      <input className="ctl sm" style={{ marginTop: 8, maxWidth: 320 }} placeholder="예시 문장을 넣고 Enter" aria-label={`${i.name} 예시 추가`}
-                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addExample(i.name, e.currentTarget.value); e.currentTarget.value = ''; } }} />
-                    </td>
-                    <td>{f ? <button className="linkbtn" onClick={() => go('editor', f.id)}>{f.name}</button> : <span className="tag-warn">없음</span>}</td>
-                  </tr>
-                );
-              }) : <tr><td colSpan={3}><div className="empty">인텐트가 없습니다. 시나리오를 만들 때 시작 인텐트를 함께 만듭니다.</div></td></tr>}
-            </tbody>
-          </table></div>
-        </div>
-        <div className="card">
-          <h3>의도 테스트</h3>
-          <p>문장을 넣으면 인텐트 → 문서 → 근거 없음 순서로 어디로 가는지 보여 줍니다.</p>
-          <input className="ctl" placeholder="예: 예약 날짜 옮기고 싶어요" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') test(); }} aria-label="의도 테스트 문장" />
-          <div><button className="btn" onClick={test}>확인</button></div>
-          {r && (
-            <div className="card flat">
-              <b>{r.label}</b>
-              <p>{r.kind === 'intent' ? `예시 「${r.key}」${iga(r.key)} 들어 있어 「${r.intent}」 시나리오(${r.flow ? r.flow.name : '연결된 시나리오 없음'})로 갑니다.` : r.kind === 'doc' ? `인텐트에 없어서 문서에서 찾았습니다: ${r.doc.name} ${r.doc.where}, 유사도 ${r.doc.score}` : r.kind === 'handoff' ? '상담사 연결 흐름으로 갑니다.' : `인텐트에도 문서에도 없습니다. 「${fallback}」 흐름이 모른다고 안내합니다.`}</p>
-              {r.kind === 'none' && <div className="rowline">{bot.intents.map((i) => <button key={i.name} className="btn xs" onClick={() => addExample(i.name, S.intentQ)}>「{i.name}」 예시로 넣기</button>)}</div>}
-            </div>
-          )}
-        </div>
-      </div>
     </div>
   );
 }

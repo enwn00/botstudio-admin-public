@@ -7,6 +7,7 @@ const PATHS: Record<string, React.ReactNode> = {
   palette: <><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.9 1.8-1.8 0-1.4-1-1.6-1-2.7 0-.8.7-1.5 1.6-1.5H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z" /><path d="M7.5 12h.01M9.5 8h.01M14 7h.01" /></>,
   flow: <><rect x="3" y="4" width="7" height="5" rx="1.5" /><rect x="14" y="15" width="7" height="5" rx="1.5" /><path d="M10 6.5h3.5a2 2 0 0 1 2 2V15" /></>,
   intent: <><path d="M5 5h14v10H10l-5 4V5z" /><path d="M9 9h6M9 12h3" /></>,
+  tag: <><path d="M4 4h7l9 9-7 7-9-9V4z" /><path d="M8.5 8.5h.01" /></>,
   variable: <><path d="M8 4c-2 2-3 5-3 8s1 6 3 8M16 4c2 2 3 5 3 8s-1 6-3 8" /><path d="m9.5 9 5 6M14.5 9l-5 6" /></>,
   plug: <><path d="M9 3v5M15 3v5" /><path d="M6 8h12v3a6 6 0 0 1-12 0V8z" /><path d="M12 17v4" /></>,
   doc: <><path d="M6 3h8l4 4v14H6V3z" /><path d="M14 3v4h4M9 12h6M9 16h6" /></>,

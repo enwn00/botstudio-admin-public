@@ -8,7 +8,7 @@ import { eulreul, eunneun } from './josa';
 import { allVars, botVarUsage, classify, evalExpectOk, isRegistered } from './rules';
 import type { BotSettings } from './settings';
 import { ED, S, SESS, SETTINGS, curBot, curFlow, emit, flowById, selNode, toast, type RightTab, type Route } from './store';
-import type { Flow, FlowKind, GNode, Graph, NodeType } from './types';
+import type { Entity, Flow, FlowKind, GNode, Graph, Intent, NodeType } from './types';
 import { clone, newId } from './util';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -52,7 +52,7 @@ export function go(route: Route, flowId?: string) {
 }
 
 export function switchBot(id: string) {
-  Object.assign(S, { botId: id, flowSearch: '', flowFilter: '전체', confirmDel: null, intentQ: '', knowledgeQ: '', settingsError: '' });
+  Object.assign(S, { botId: id, flowSearch: '', flowFilter: '전체', confirmDel: null, intentQ: '', intentOpen: '', entityOpen: '', knowledgeQ: '', settingsError: '' });
 }
 
 /* ── 편집: 되돌리기 · 저장 안 됨 ── */
@@ -272,13 +272,13 @@ export async function createBot(m: Record<string, unknown>): Promise<string | nu
   if (m.how === 'copy') {
     const src = S.bots.find((b) => b.id === 'b1') || curBot();
     payload = {
-      intents: src.intents, contexts: src.contexts, evals: src.evals,
+      intents: src.intents, entities: src.entities, contexts: src.contexts, evals: src.evals,
       flows: src.flows.map((f): NewFlowPayload => ({ id: f.id, name: f.name, kind: f.kind, active: f.active, graph: f.saved, live: f.live ? { ver: f.live.ver, graph: f.live.graph } : undefined })),
     };
   } else {
     const flows = systemFlowPayloads(`안녕하세요, ${name}예요. 무엇을 도와드릴까요?`);
     if (m.how === 'cs') flows.push({ id: newId('f'), name: '본인 확인', kind: '일반' as FlowKind, active: true, graph: TEMPLATES[0].build() });
-    payload = { intents: [], contexts: [], evals: [], flows };
+    payload = { intents: [], entities: [], contexts: [], evals: [], flows };
   }
   try {
     const res = await api.createBot({ name, desc: String(m.desc || '').trim(), channels, ...payload });
@@ -320,12 +320,57 @@ export async function saveSettings() {
   S.saving = false; emit();
 }
 
-export function addExample(intentName: string, text: string) {
-  const bot = curBot(), it = bot.intents.find((i) => i.name === intentName), t = text.trim();
-  if (!it || !t || it.keys.includes(t)) return;
-  it.keys.push(t);
-  if (bot.evalRun) runEval();
-  void patchBot({ intents: bot.intents }, `「${t}」${eulreul(t)} 「${intentName}」 예시로 넣었습니다`);
+/* ── 인텐트 · 엔터티 · 추론 기준 ──
+   화면에서 먼저 바꾸지 않고, 서버가 받아 준 값으로 바꾼다 — 새 예시가 「학습 전」인지 같은 것은 서버가 정한다. */
+async function saveNlu(patch: Parameters<typeof api.patchBot>[1], done: string): Promise<boolean> {
+  const bot = curBot();
+  try {
+    const res = await api.patchBot(bot.id, patch);
+    Object.assign(bot, { intents: res.intents, entities: res.entities, nlu: res.nlu });
+    if (bot.evalRun) runEval();
+    toast(done);
+    return true;
+  } catch (e) { toast('저장하지 못했습니다: ' + message(e)); return false; }
+}
+const withIntent = (name: string, fn: (it: Intent) => void): Intent[] => clone(curBot().intents).map((it) => { if (it.name === name) fn(it); return it; });
+
+export const untrainedCount = (intents: Intent[] = curBot().intents) => intents.reduce((a, i) => a + i.examples.filter((e) => !e.trained).length, 0);
+
+export function addIntent(name: string, desc: string): Promise<boolean> {
+  const n = name.trim();
+  return saveNlu({ intents: [...curBot().intents, { name: n, desc: desc.trim(), examples: [], slots: [], answer: '' }] }, `「${n}」 인텐트를 만들었습니다`);
+}
+export function removeIntent(name: string): Promise<boolean> {
+  return saveNlu({ intents: curBot().intents.filter((i) => i.name !== name) }, `「${name}」 인텐트를 지웠습니다`);
+}
+export function addExample(intentName: string, text: string): Promise<boolean> {
+  const t = text.trim(), it = curBot().intents.find((i) => i.name === intentName);
+  if (!it || !t) return Promise.resolve(false);
+  if (it.examples.some((e) => e.text === t)) { toast('이미 있는 예시입니다'); return Promise.resolve(false); }
+  return saveNlu({ intents: withIntent(intentName, (x) => { x.examples.push({ text: t, trained: false }); }) }, `「${t}」${eulreul(t)} 「${intentName}」 예시로 넣었습니다. [학습]을 눌러야 반영됩니다`);
+}
+export function removeExample(intentName: string, text: string): Promise<boolean> {
+  return saveNlu({ intents: withIntent(intentName, (x) => { x.examples = x.examples.filter((e) => e.text !== text); }) }, '예시를 지웠습니다');
+}
+export function updateIntent(intentName: string, change: Partial<Pick<Intent, 'desc' | 'slots' | 'answer'>>, done: string): Promise<boolean> {
+  return saveNlu({ intents: withIntent(intentName, (x) => { Object.assign(x, change); }) }, done);
+}
+export function saveEntities(entities: Entity[], done: string): Promise<boolean> { return saveNlu({ entities }, done); }
+export function saveThresholds(ok: number, ask: number): Promise<boolean> { return saveNlu({ nlu: { ok, ask } }, '추론 기준을 저장했습니다'); }
+
+/** [학습] — 서버가 예시 문장을 모두 학습된 것으로 바꾼다. 그 뒤로 테스트와 챗봇 페이지에 반영된다. */
+export async function trainBot() {
+  const bot = curBot(); if (S.saving) return;
+  const n = untrainedCount(bot.intents);
+  S.saving = true; emit();
+  try {
+    const res = await api.trainBot(bot.id);
+    Object.assign(bot, { intents: res.intents, entities: res.entities, nlu: res.nlu });
+    if (bot.evalRun) runEval();
+    SESS.test = null;
+    toast(n ? `학습했습니다 — 예시 ${n}개가 새로 반영됐습니다` : '학습했습니다');
+  } catch (e) { toast('학습하지 못했습니다: ' + message(e)); }
+  S.saving = false; emit();
 }
 
 export function registerContext(key: string) {

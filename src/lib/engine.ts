@@ -1,11 +1,12 @@
 // 대화 실행 엔진. botstudio-admin(테스트 탭)과 botstudio-chat(채팅창)에 같은 사본이 있다 — 고칠 때는 두 곳을 같이 고친다.
 // 시나리오 중간에 온 질문은 문서로 답하고 하던 단계로 돌아온다.
 import { ENDABLE, partById, searchDocs, type Reservation } from './catalog';
-import { edgeFrom, startOf } from './graph';
+import { edgeFrom, startIntent, startOf } from './graph';
 import { eulreul, eunneun, iga } from './josa';
-import { branchTrue, classify, evalRow, type Branch } from './rules';
+import { entityName, isMasked, maskValue } from './nlu';
+import { branchTrue, classify, evalRow, type Branch, type Classified } from './rules';
 import { curBot, flowById } from './store';
-import type { Flow, GNode, Graph } from './types';
+import type { Bot, Flow, GNode, Graph } from './types';
 
 export interface Msg {
   who: 'me' | 'bot' | 'sys' | 'form' | 'list';
@@ -29,7 +30,8 @@ export interface Session {
   id: 'test' | 'phone';
   msgs: Msg[];
   vars: Record<string, unknown>;
-  wait: { type: 'choice' | 'form' | 'list'; flow: string; node: string; m: number } | null;
+  /** 고객의 답을 기다리는 곳. confirm 은 「○○을 도와드릴까요?」 하고 되물은 상태다. */
+  wait: { type: 'choice' | 'form' | 'list'; flow: string; node: string; m: number } | { type: 'confirm'; intent: string; text: string; m: number } | null;
   at: { flow: string; node: string } | null;
   trace: { kind: string; text: string }[];
   ended: boolean;
@@ -49,8 +51,13 @@ const fill = (s: Session, t: unknown) => String(t || '').replace(/\{([a-z_][a-z0
   return v == null || v === '' ? '(값 없음)' : Array.isArray(v) ? v.length + '건' : String(v);
 });
 
+/** 대화를 비운다(변수 · 기다리던 것까지). 인사 흐름 없이 빈 대화로 시작할 때도 쓴다. */
+export function resetSession(s: Session) {
+  Object.assign(s, { msgs: [], vars: { sys_channel: '웹 채팅', sys_today: new Date().toISOString().slice(0, 10) }, wait: null, at: null, trace: [], ended: false });
+}
+
 export function sessStart(s: Session, flowId: string | null) {
-  Object.assign(s, { msgs: [], vars: { sys_channel: '웹 채팅', sys_today: '2026-11-12' }, wait: null, at: null, trace: [], ended: false });
+  resetSession(s);
   const bot = curBot();
   const f = flowId ? flowById(flowId) : bot.flows.find((x) => x.kind === '시작' && x.active);
   if (!f) { say(s, 'sys', '시작 인사 흐름이 없어요.', { tone: 'warn' }); return; }
@@ -77,7 +84,7 @@ function run(s: Session, flowId: string, nodeId: string) {
     if (r.end) { s.wait = null; s.ended = true; return; }
     if (r.jump) {
       const f2 = flowById(r.jump);
-      if (!f2) { say(s, 'sys', '넘어갈 흐름이 없어요.', { tone: 'err' }); s.ended = true; return; }
+      if (!f2) { say(s, 'sys', '넘어갈 시나리오가 없어요.', { tone: 'err' }); s.ended = true; return; }
       tr(s, '이동', `「${flow.name}」 → 「${f2.name}」`);
       flow = f2; g = gOf(s, flow); node = startOf(g); continue;
     }
@@ -157,7 +164,7 @@ function step(s: Session, flow: Flow, n: GNode): StepResult {
 }
 
 function resumePending(s: Session) {
-  const w = s.wait; if (!w) return;
+  const w = s.wait; if (!w || w.type === 'confirm') return;
   if (w.type === 'choice') { const m = s.msgs[w.m]; say(s, 'bot', '이어서 골라 주세요.', { via: '하던 단계로', replies: m.replies }); w.m = s.msgs.length - 1; return; }
   const m = s.msgs[w.m];
   s.msgs.splice(w.m, 1);
@@ -175,7 +182,9 @@ function abandon(s: Session) {
 }
 
 export function choose(s: Session, label: string, typed = false) {
-  const w = s.wait; if (!w || w.type !== 'choice') return;
+  const w = s.wait;
+  if (w && w.type === 'confirm') { userText(s, label); return; }
+  if (!w || w.type !== 'choice') return;
   const n = gOf(s, flowById(w.flow)!).nodes.find((x) => x.id === w.node)!;
   if (!typed) say(s, 'me', label);
   if (n.cfg.saveTo) s.vars[n.cfg.saveTo] = label;
@@ -183,7 +192,42 @@ export function choose(s: Session, label: string, typed = false) {
   follow(s, w.flow, w.node, label);
 }
 
-/** 고객이 글을 쳤을 때 — 보기 → 상담사 → 인텐트 → (대기 중이면) 문서 답 후 복귀 → (아니면) 「못 알아들었을 때」 흐름(kind '폴백'). */
+const startOfFlow = (s: Session, f: Flow) => startOf(gOf(s, f))!.id;
+const flowOfKind = (bot: Bot, kind: Flow['kind']) => bot.flows.find((f) => f.kind === kind && f.active);
+/** 되물을 때 보여 주는 보기 */
+export const CONFIRM_REPLIES = ['네, 맞아요', '아니에요'];
+
+/** 인텐트의 슬롯을 발화에서 뽑은 엔터티 값으로 채운다. 개인정보는 가려서 넣는다. */
+function fillSlots(s: Session, bot: Bot, c: Extract<Classified, { kind: 'intent' }>) {
+  const got: string[] = [];
+  c.it.slots.forEach((slot) => {
+    const g = c.ents.find((x) => x.entity === slot.entity); if (!g) return;
+    s.vars[slot.name] = isMasked(g.entity) ? maskValue(g.value) : g.value;
+    got.push(`${slot.name}=${s.vars[slot.name]}`);
+  });
+  if (got.length) tr(s, '슬롯', got.join(', '));
+}
+
+/** 되물음에 답했을 때 — 맞다고 하면 그 인텐트로, 아니라고 하면 처음 한 말을 못 알아들은 것으로 처리한다. */
+function answerConfirm(s: Session, bot: Bot, w: { intent: string; text: string }, text: string) {
+  s.wait = null;
+  if (/^(네|예|넵|응|맞)/.test(text)) {
+    const it = bot.intents.find((i) => i.name === w.intent);
+    const fl = it && bot.flows.find((f) => f.kind === '일반' && f.active && startIntent(f) === it.name);
+    tr(s, '되물음', `맞다고 답함 → #${w.intent}`);
+    if (fl) { run(s, fl.id, startOfFlow(s, fl)); return; }
+    if (it && it.answer) { say(s, 'bot', it.answer, { via: `간편 답변 · #${it.name}` }); return; }
+  } else tr(s, '되물음', '아니라고 답함');
+  const fb = flowOfKind(bot, '폴백');
+  if (fb) { s.vars.sys_utterance = w.text; run(s, fb.id, startOfFlow(s, fb)); return; }
+  say(s, 'bot', '다시 한번 말씀해 주세요.');
+}
+
+/**
+ * 고객이 글을 쳤을 때.
+ * 보기 고르기 → 되물음에 답하기 → 상담사 → 인텐트(확신) → 문서 → 인텐트(되묻기 구간이면 되묻는다) → 「못 알아들었을 때」 흐름(kind '폴백').
+ * 시나리오 중간(입력 폼 · 목록 · 보기에서 기다리는 중)에는 되묻지 않고, 문서로 답한 뒤 하던 단계로 돌아온다.
+ */
 export function userText(s: Session, raw: string) {
   const text = String(raw).trim(); if (!text) return;
   say(s, 'me', text);
@@ -194,18 +238,36 @@ export function userText(s: Session, raw: string) {
     const opt = (n.cfg.options || []).find((o: { label: string }) => o.label === text || text.includes(o.label));
     if (opt) { choose(s, opt.label, true); return; }
   }
-  const c = classify(text, bot);
+  if (w && w.type === 'confirm') { answerConfirm(s, bot, w, text); return; }
+  let c = classify(text, bot);
+  // 시작 인사의 메뉴에서 기다리는 것은 「시나리오 중간」으로 보지 않는다 — 거기서 한 말은 새 문의다
+  const midScenario = !!w && flowById(w.flow)?.kind !== '시작';
+  if (c.kind === 'intent' && c.band === 'ask' && midScenario) {
+    const d = searchDocs(text);
+    c = d ? { kind: 'doc', doc: d, conf: c.conf, ents: c.ents, label: '문서 · ' + d.name } : { kind: 'none', conf: c.conf, near: c.intent, ents: c.ents, label: '근거 없음' };
+  }
   tr(s, '나누기', `「${text}」 → ${c.label}`);
+  if (c.ents.length) tr(s, '엔터티', c.ents.map((g) => `@${entityName(bot.entities, g.entity)}=${g.value}`).join(', '));
+  if (c.kind === 'intent' && c.band === 'ask') {
+    say(s, 'bot', `「${c.intent}」${eulreul(c.intent)} 도와드릴까요?`, { via: `되물음 · 확신도 ${c.conf.toFixed(2)}`, replies: CONFIRM_REPLIES });
+    s.wait = { type: 'confirm', intent: c.intent, text, m: s.msgs.length - 1 }; return;
+  }
+  if (c.kind === 'intent') fillSlots(s, bot, c);
+  if (c.kind === 'intent' && !c.flow && c.it.answer) {
+    say(s, 'bot', c.it.answer, { via: `간편 답변 · #${c.intent}` });
+    if (w) resumePending(s);
+    return;
+  }
   if (c.kind === 'handoff') {
-    const hf = bot.flows.find((f) => f.kind === '상담사' && f.active);
+    const hf = flowOfKind(bot, '상담사');
     if (w) abandon(s);
-    if (hf) { run(s, hf.id, startOf(gOf(s, hf))!.id); return; }
+    if (hf) { run(s, hf.id, startOfFlow(s, hf)); return; }
     say(s, 'sys', '상담사 연결 흐름이 없어요.', { tone: 'warn' }); return;
   }
   if (c.kind === 'intent' && c.flow) {
     if (w && w.flow === c.flow.id) { say(s, 'bot', `지금 「${c.flow.name}」${eulreul(c.flow.name)} 진행하고 있어요.`, { via: '나누기' }); resumePending(s); return; }
     if (w) abandon(s);
-    run(s, c.flow.id, startOf(gOf(s, c.flow))!.id); return;
+    run(s, c.flow.id, startOfFlow(s, c.flow)); return;
   }
   if (w) {
     if (c.kind === 'doc') say(s, 'bot', c.doc.answer, { src: `${c.doc.name} ${c.doc.where} · 유사도 ${c.doc.score}`, via: '문서 검색 · 하던 단계는 그대로' });
@@ -215,8 +277,8 @@ export function userText(s: Session, raw: string) {
     } else say(s, 'bot', '문서에서 근거를 찾지 못해서 답하지 않을게요. 하던 단계를 이어 가시거나 「상담사」라고 입력해 주세요.', { via: '근거 없음 · 답하지 않음' });
     resumePending(s); return;
   }
-  const fb = bot.flows.find((f) => f.kind === '폴백' && f.active);
-  if (fb) { run(s, fb.id, startOf(gOf(s, fb))!.id); return; }
+  const fb = flowOfKind(bot, '폴백');
+  if (fb) { run(s, fb.id, startOfFlow(s, fb)); return; }
   say(s, 'bot', '잘 이해하지 못했어요.');
 }
 

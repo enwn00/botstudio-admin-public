@@ -6,7 +6,7 @@ import type { BotSettings } from './settings';
 import type { Bot, Point } from './types';
 
 /** 화면 — `refs`(규칙 · 참고)만 봇과 상관없는 화면이고, 나머지는 지금 고른 봇의 화면이다. */
-export type Route = 'bots' | 'home' | 'skin' | 'flows' | 'editor' | 'intents' | 'contexts' | 'parts' | 'knowledge' | 'release' | 'logs' | 'refs';
+export type Route = 'bots' | 'home' | 'skin' | 'flows' | 'editor' | 'intents' | 'entities' | 'contexts' | 'parts' | 'knowledge' | 'release' | 'logs' | 'refs';
 export type RightTab = 'props' | 'test' | 'problems' | 'vars' | 'ai';
 export type Selection = { kind: 'node' | 'edge'; id: string } | null;
 
@@ -26,6 +26,9 @@ export const S = {
   partsView: 'planner' as 'planner' | 'dev',
   knowledgeQ: '',
   intentQ: '',
+  /** 인텐트 화면에서 펼쳐 보는 인텐트 · 엔터티 화면에서 고치는 엔터티(id, 새로 만들 때는 '+') */
+  intentOpen: '',
+  entityOpen: '',
   logOpen: 0,
   loading: true,
   loadError: '',

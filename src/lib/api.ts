@@ -27,7 +27,9 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 export const api = {
   bots: () => request<ApiBot[]>('GET', '/bots'),
   createBot: (bot: unknown) => request<ApiBot>('POST', '/bots', bot),
-  patchBot: (botId: string, patch: Partial<Pick<Bot, 'name' | 'desc' | 'channels' | 'intents' | 'contexts' | 'evals'>> & { settings?: BotSettings }) => request<ApiBot>('PATCH', `/bots/${botId}`, patch),
+  patchBot: (botId: string, patch: Partial<Pick<Bot, 'name' | 'desc' | 'channels' | 'intents' | 'entities' | 'contexts' | 'evals'>> & { settings?: BotSettings; nlu?: { ok: number; ask: number } }) => request<ApiBot>('PATCH', `/bots/${botId}`, patch),
+  /** [학습] — 지금 있는 예시 문장을 모두 추론에 쓰도록 한다 */
+  trainBot: (botId: string) => request<ApiBot>('POST', `/bots/${botId}/train`),
   createFlow: (botId: string, flow: { id: string; name: string; kind: FlowKind; active: boolean; graph: Graph }) => request<ApiFlow>('POST', `/bots/${botId}/flows`, flow),
   saveFlow: (botId: string, flowId: string, patch: { name?: string; active?: boolean; graph?: Graph }) => request<ApiFlow>('PUT', `/bots/${botId}/flows/${flowId}`, patch),
   deleteFlow: (botId: string, flowId: string) => request<{ deleted: string }>('DELETE', `/bots/${botId}/flows/${flowId}`),
