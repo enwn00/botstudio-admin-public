@@ -1,0 +1,44 @@
+// Laravel API(/api/v1) 호출. 브라우저는 Next 와 같은 출처로 부르고, next.config.ts rewrites 가 nginx → Laravel 로 넘긴다.
+import { clone } from './util';
+import { normalizeGraph } from './graph';
+import type { Bot, Flow, FlowKind, Graph, PublishHistory } from './types';
+
+const BASE = '/api/v1';
+
+export interface ApiFlow { id: string; name: string; kind: FlowKind; active: boolean; graph: Graph; live: { ver: number; graph: Graph; at: string } | null; updated: string }
+export interface ApiBot extends Omit<Bot, 'flows' | 'evalRun'> { flows: ApiFlow[] }
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(BASE + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    cache: 'no-store',
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const errors = json?.errors ? Object.values(json.errors as Record<string, string[]>).flat() : [];
+    throw new Error(errors.length ? errors.join(' / ') : json?.message || `요청 실패(${res.status})`);
+  }
+  return json.data as T;
+}
+
+export const api = {
+  bots: () => request<ApiBot[]>('GET', '/bots'),
+  createBot: (bot: unknown) => request<ApiBot>('POST', '/bots', bot),
+  patchBot: (botId: string, patch: Partial<Pick<Bot, 'name' | 'desc' | 'channels' | 'intents' | 'contexts' | 'evals'>>) => request<ApiBot>('PATCH', `/bots/${botId}`, patch),
+  createFlow: (botId: string, flow: { id: string; name: string; kind: FlowKind; active: boolean; graph: Graph }) => request<ApiFlow>('POST', `/bots/${botId}/flows`, flow),
+  saveFlow: (botId: string, flowId: string, patch: { name?: string; active?: boolean; graph?: Graph }) => request<ApiFlow>('PUT', `/bots/${botId}/flows/${flowId}`, patch),
+  deleteFlow: (botId: string, flowId: string) => request<{ deleted: string }>('DELETE', `/bots/${botId}/flows/${flowId}`),
+  publishFlow: (botId: string, flowId: string, body: { graph: Graph; memo: string }) => request<{ flow: ApiFlow; publish: PublishHistory }>('POST', `/bots/${botId}/flows/${flowId}/publish`, body),
+  resetDemo: () => request<{ reset: boolean }>('POST', '/demo/reset'),
+};
+
+export function toClientFlow(f: ApiFlow): Flow {
+  const graph = normalizeGraph(f.graph);
+  return { ...f, graph, saved: clone(graph), savedName: f.name, live: f.live ? { ...f.live, graph: normalizeGraph(f.live.graph) } : null, dirty: false };
+}
+
+export function toClientBot(b: ApiBot): Bot {
+  return { ...b, flows: b.flows.map(toClientFlow), evalRun: null };
+}

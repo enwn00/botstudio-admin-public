@@ -1,0 +1,390 @@
+// 화면에서 부르는 동작. 시나리오 편집은 화면에서만 바뀌고, [저장]·[공개]·흐름 추가·삭제·봇 설정은 서버(botstudio-api)로 보낸다.
+import { AI_RECIPES, applyAiAnswer, applyAiFix } from './ai';
+import { api, toClientBot, toClientFlow } from './api';
+import { TYPES, defaultCfg, portsOf } from './catalog';
+import { checkCode, choose, exitForm, newSession, pickItem, sendCode, sessStart, submitForm, userText, type Session } from './engine';
+import { GB, NODE_W, TEMPLATES, autoLayout, gkey, nodeHeight, setEdge, edgeFrom, startOf, systemFlowPayloads, type NewFlowPayload } from './graph';
+import { eulreul, eunneun } from './josa';
+import { allVars, botVarUsage, classify, evalExpectOk, isRegistered } from './rules';
+import { ED, S, SESS, curBot, curFlow, emit, flowById, selNode, toast, type RightTab, type Route } from './store';
+import type { Flow, FlowKind, GNode, Graph, NodeType } from './types';
+import { clone, newId } from './util';
+
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/* ── 데이터 ── */
+export async function loadBots() {
+  try {
+    const bots = await api.bots();
+    S.bots = bots.map(toClientBot);
+    if (!S.bots.some((b) => b.id === S.botId)) S.botId = S.bots[0]?.id || '';
+    S.loadError = '';
+  } catch (e) {
+    S.loadError = message(e);
+  }
+  S.loading = false;
+  emit();
+}
+
+export async function resetDemo() {
+  try {
+    await api.resetDemo();
+    Object.assign(S, { route: 'bots', flowId: null, botId: 'b1', modal: null });
+    SESS.test = null;
+    await loadBots();
+    toast('처음 데이터로 되돌렸습니다');
+  } catch (e) { toast('되돌리지 못했습니다: ' + message(e)); }
+}
+
+/* ── 이동 ── */
+export function go(route: Route, flowId?: string) {
+  const f = curFlow();
+  if (S.route === 'editor' && route !== 'editor' && f && f.dirty) { S.modal = { kind: 'leave', route }; emit(); return; }
+  S.route = route;
+  if (flowId) S.flowId = flowId;
+  if (route === 'editor') {
+    Object.assign(ED, { sel: null, undo: [], redo: [], tab: 'props', fitPending: true, aiLog: [], fixMsg: '', fixText: '' });
+    SESS.test = null;
+  }
+  emit();
+}
+
+export function switchBot(id: string) {
+  Object.assign(S, { botId: id, flowSearch: '', flowFilter: '전체', confirmDel: null, intentQ: '', knowledgeQ: '' });
+}
+
+/* ── 편집: 되돌리기 · 저장 안 됨 ── */
+export function markDirty() { const f = curFlow(); if (f) markDirtyOf(f); }
+export function pushUndo() { const f = curFlow(); if (!f) return; ED.undo.push(JSON.stringify(f.graph)); if (ED.undo.length > 80) ED.undo.shift(); ED.redo = []; }
+/** 글자 칸은 칸에 들어갈 때 한 번만 되돌리기 지점을 남긴다(한 칸에서 친 글자를 한 단계로). */
+export function armUndo() { if (ED.undoArmed) { pushUndo(); ED.undoArmed = false; } }
+export function undo() {
+  const f = curFlow(); if (!f) return;
+  if (!ED.undo.length) { toast('되돌릴 것이 없습니다'); return; }
+  ED.redo.push(JSON.stringify(f.graph)); f.graph = JSON.parse(ED.undo.pop()!); afterGraphReplace();
+}
+export function redo() {
+  const f = curFlow(); if (!f) return;
+  if (!ED.redo.length) { toast('다시 할 것이 없습니다'); return; }
+  ED.undo.push(JSON.stringify(f.graph)); f.graph = JSON.parse(ED.redo.pop()!); afterGraphReplace();
+}
+function afterGraphReplace() {
+  const f = curFlow()!;
+  if (ED.sel?.kind === 'node' && !f.graph.nodes.some((n) => n.id === ED.sel!.id)) ED.sel = null;
+  if (ED.sel?.kind === 'edge' && !f.graph.edges.some((e) => e.id === ED.sel!.id)) ED.sel = null;
+  markDirty(); emit();
+}
+/** 그래프를 바꾸는 한 번의 동작 — 되돌리기 지점, 변경, 저장 안 됨 계산, 다시 그리기. */
+export function mutate(fn: (f: Flow) => void) { const f = curFlow(); if (!f) return; pushUndo(); fn(f); markDirty(); emit(); }
+
+/* ── 캔버스 보기 ── */
+let canvasEl: HTMLDivElement | null = null;
+export const setCanvasEl = (el: HTMLDivElement | null) => { canvasEl = el; };
+export function toWorld(cx: number, cy: number) {
+  const r = canvasEl!.getBoundingClientRect();
+  return { x: (cx - r.left - ED.panX) / ED.zoom, y: (cy - r.top - ED.panY) / ED.zoom };
+}
+export function zoomAt(z: number, cx?: number, cy?: number) {
+  if (!canvasEl) return;
+  const r = canvasEl.getBoundingClientRect();
+  const px = cx ?? r.left + r.width / 2, py = cy ?? r.top + r.height / 2;
+  const w = toWorld(px, py);
+  ED.zoom = Math.min(1.6, Math.max(0.35, z));
+  ED.panX = px - r.left - w.x * ED.zoom; ED.panY = py - r.top - w.y * ED.zoom;
+  emit();
+}
+/** all=true 는 [맞춤] — 전체. 처음 열 때는 글자가 읽히는 크기(60%)를 지키고 시작 노드 쪽을 보여 준다. */
+export function fitView(all = false) {
+  const f = curFlow(); if (!f || !canvasEl || !f.graph.nodes.length) return;
+  const ns = f.graph.nodes;
+  const minX = Math.min(...ns.map((n) => n.x)), minY = Math.min(...ns.map((n) => n.y));
+  const maxX = Math.max(...ns.map((n) => n.x + NODE_W)), maxY = Math.max(...ns.map((n) => n.y + nodeHeight(n)));
+  const W = canvasEl.clientWidth, H = canvasEl.clientHeight;
+  if (!W || !H) return;
+  const fit = Math.min(1, (W - 60) / (maxX - minX), (H - 60) / (maxY - minY));
+  if (all || fit >= 0.6) {
+    ED.zoom = Math.max(0.3, fit);
+    ED.panX = (W - (maxX - minX) * ED.zoom) / 2 - minX * ED.zoom; ED.panY = (H - (maxY - minY) * ED.zoom) / 2 - minY * ED.zoom;
+  } else { ED.zoom = 0.6; ED.panX = 30 - minX * ED.zoom; ED.panY = 30 - minY * ED.zoom; }
+  emit();
+}
+export function centerOn(nodeId: string) {
+  const f = curFlow(), n = f?.graph.nodes.find((x) => x.id === nodeId); if (!n || !canvasEl) return;
+  ED.panX = canvasEl.clientWidth / 2 - (n.x + NODE_W / 2) * ED.zoom; ED.panY = canvasEl.clientHeight / 2 - (n.y + 50) * ED.zoom;
+  emit();
+}
+
+/* ── 노드 ── */
+export function addNode(type: NodeType, x: number, y: number, autoLink: boolean) {
+  const from = selNode();
+  mutate((f) => {
+    const n: GNode = { id: newId('n'), type, title: TYPES[type].label, cfg: defaultCfg(type), x: Math.round(x), y: Math.round(y) };
+    if (autoLink && from) {
+      const free = portsOf(from).find((p) => !edgeFrom(f.graph, from.id, p));
+      if (free) { n.x = from.x + 270; n.y = from.y + portsOf(from).indexOf(free) * 60; setEdge(f.graph, from.id, free, n.id); }
+    }
+    f.graph.nodes.push(n);
+    ED.sel = { kind: 'node', id: n.id }; ED.tab = 'props';
+  });
+}
+export function addNodeAtCenter(type: NodeType) {
+  if (!canvasEl) return;
+  const r = canvasEl.getBoundingClientRect();
+  const p = toWorld(r.left + r.width / 2, r.top + r.height / 2);
+  addNode(type, p.x - NODE_W / 2, p.y - 40, true);
+}
+export function deleteSel() {
+  const f = curFlow(); if (!f || !ED.sel) return;
+  if (ED.sel.kind === 'edge') { const id = ED.sel.id; mutate((fl) => { fl.graph.edges = fl.graph.edges.filter((e) => e.id !== id); ED.sel = null; }); return; }
+  const n = selNode(); if (!n) return;
+  if (n.type === 'start') { toast('시작 노드는 지울 수 없습니다'); return; }
+  mutate((fl) => { fl.graph.nodes = fl.graph.nodes.filter((x) => x.id !== n.id); fl.graph.edges = fl.graph.edges.filter((e) => e.from !== n.id && e.to !== n.id); ED.sel = null; });
+  toast(`「${n.title}」${eulreul(n.title)} 지웠습니다. ⌘/Ctrl+Z로 되돌립니다`);
+}
+export function dupNode() {
+  const n = selNode(); if (!n) return;
+  if (n.type === 'start') { toast('시작 노드는 복제할 수 없습니다'); return; }
+  mutate((f) => { const c: GNode = { ...clone(n), id: newId('n'), x: n.x + 30, y: n.y + 40, title: n.title + ' 복사' }; f.graph.nodes.push(c); ED.sel = { kind: 'node', id: c.id }; });
+}
+export function layout() { mutate((f) => autoLayout(f.graph)); requestAnimationFrame(() => fitView()); }
+export function select(sel: typeof ED.sel, tab?: RightTab) { ED.sel = sel; if (tab) ED.tab = tab; emit(); }
+export function gotoNode(id: string | undefined) { if (!id) return; ED.sel = { kind: 'node', id }; ED.tab = 'props'; centerOn(id); }
+
+/* ── 저장 · 공개 ── */
+function unregistered(f: Flow) {
+  const bot = curBot();
+  return Object.values(allVars(f)).filter((v) => !v.sys && !isRegistered(bot, v.key)).map((v) => ({ name: v.key, desc: v.label, group: f.name }));
+}
+async function registerContexts(f: Flow): Promise<number> {
+  const add = unregistered(f); if (!add.length) return 0;
+  const bot = curBot();
+  bot.contexts.push(...add);
+  await api.patchBot(bot.id, { contexts: bot.contexts });
+  return add.length;
+}
+
+export async function saveFlow() {
+  const f = curFlow(), bot = curBot(); if (!f || S.saving) return;
+  S.saving = true; emit();
+  try {
+    const added = await registerContexts(f);
+    const sent = clone(f.graph);
+    const res = await api.saveFlow(bot.id, f.id, { name: f.name, active: f.active, graph: sent });
+    f.saved = sent; f.savedName = res.name; f.updated = res.updated; markDirty();
+    const label = !f.live ? '초안 v1' : gkey(f.graph) === gkey(f.live.graph) ? '초안' : `초안 v${f.live.ver + 1}`;
+    toast(`${label}${eulreul(label)} 저장했습니다.${f.live ? ` 운영 중인 v${f.live.ver}는 그대로입니다.` : ''}${added ? ` 변수 ${added}개를 함께 등록했습니다.` : ''}`);
+  } catch (e) { toast('저장하지 못했습니다: ' + message(e)); }
+  S.saving = false; emit();
+}
+
+export async function publishFlow(flowId: string, memo: string) {
+  const f = flowById(flowId), bot = curBot(); if (!f || S.saving) return;
+  S.saving = true; emit();
+  try {
+    await registerContexts(f);
+    const sent = clone(f.graph);
+    const res = await api.publishFlow(bot.id, f.id, { graph: sent, memo });
+    const nf = toClientFlow(res.flow);
+    f.live = nf.live; f.saved = sent; f.savedName = nf.name; f.updated = nf.updated; markDirtyOf(f);
+    bot.history.unshift(res.publish);
+    S.modal = null;
+    toast(`「${f.name}」 v${res.publish.ver}${eulreul(String(res.publish.ver))} 공개했습니다. 이제 운영 중입니다.`);
+  } catch (e) { toast('공개하지 못했습니다: ' + message(e)); }
+  S.saving = false; emit();
+}
+function markDirtyOf(f: Flow) { f.dirty = gkey(f.graph) !== gkey(f.saved) || f.name !== f.savedName; }
+
+export function leave(saveFirst: boolean) {
+  const route = S.modal?.route as Route;
+  const f = curFlow();
+  S.modal = null;
+  if (saveFirst) { void saveFlow().then(() => { S.route = route; emit(); }); return; }
+  if (f) { f.graph = clone(f.saved); f.name = f.savedName; f.dirty = false; }
+  S.route = route; emit();
+}
+
+/* ── 흐름 목록 ── */
+export async function createFlow(m: Record<string, string | number | null | undefined>): Promise<string | null> {
+  const bot = curBot();
+  let graph: Graph, name = String(m.name || '').trim(), aiPrompt: string | null = null;
+  if (m.how === 'blank') { if (!name) return '이름을 넣어 주세요.'; const b = GB(); b.n('start', name, { intent: m.intent || '' }, 40, 60); graph = b.g; }
+  else if (m.how === 'tpl') { if (m.tpl == null) return '템플릿을 고르세요.'; const t = TEMPLATES[Number(m.tpl)]; graph = t.build(); startOf(graph)!.cfg.intent = m.intent || ''; name = name || t.name; }
+  else if (m.how === 'ai') {
+    const prompt = String(m.prompt || '').trim(); if (!prompt) return '요청 문장을 적어 주세요.';
+    const r = AI_RECIPES.find((x) => x.test(prompt));
+    name = name || (r ? r.name : '새 흐름') + ' (AI 초안)';
+    const b = GB(); b.n('start', name, { intent: m.intent || '' }, 40, 60); graph = b.g; aiPrompt = prompt;
+  } else if (m.how === 'import') {
+    let o: { name?: string; graph?: Graph } & Partial<Graph>;
+    try { o = JSON.parse(String(m.json || '')); } catch { return 'JSON 형식이 아닙니다. 내보낸 내용을 그대로 붙여 넣으세요.'; }
+    const g = (o.graph || o) as Graph;
+    if (!g || !Array.isArray(g.nodes) || !Array.isArray(g.edges)) return 'nodes·edges 가 있는 시나리오 JSON이 아닙니다.';
+    if (!g.nodes.some((n) => n.type === 'start')) return '시작 노드가 없습니다.';
+    const bad = g.nodes.find((n) => !TYPES[n.type]); if (bad) return `알 수 없는 노드 종류: ${bad.type}`;
+    const map: Record<string, string> = {}; g.nodes.forEach((n) => { map[n.id] = newId('n'); });
+    graph = { nodes: g.nodes.map((n) => ({ ...clone(n), id: map[n.id] })), edges: g.edges.filter((e) => map[e.from] && map[e.to]).map((e) => ({ id: newId('e'), from: map[e.from], port: e.port, to: map[e.to] })) };
+    name = name || (o.name ? o.name + ' (가져옴)' : '가져온 흐름');
+  } else return '시작 방법을 고르세요.';
+  if (bot.flows.some((f) => f.name === name)) name += ' 2';
+  try {
+    const res = await api.createFlow(bot.id, { id: newId('f'), name, kind: '일반', active: true, graph });
+    bot.flows.push(toClientFlow(res));
+    S.modal = null;
+    go('editor', res.id);
+    if (aiPrompt) { ED.aiPrompt = aiPrompt; aiGenerate(aiPrompt); }
+    return null;
+  } catch (e) { return message(e); }
+}
+
+export async function copyFlow(flowId: string) {
+  const bot = curBot(), f = flowById(flowId); if (!f) return;
+  const g = clone(f.saved), map: Record<string, string> = {};
+  g.nodes.forEach((n) => { map[n.id] = newId('n'); n.id = map[n.id]; });
+  g.edges.forEach((e) => { e.id = newId('e'); e.from = map[e.from]; e.to = map[e.to]; });
+  try {
+    const res = await api.createFlow(bot.id, { id: newId('f'), name: f.name + ' 복사본', kind: '일반', active: true, graph: g });
+    bot.flows.push(toClientFlow(res)); toast(`「${res.name}」${eulreul(res.name)} 만들었습니다`);
+  } catch (e) { toast('복사하지 못했습니다: ' + message(e)); }
+}
+
+export async function deleteFlow(flowId: string) {
+  const bot = curBot(), f = flowById(flowId); if (!f) return;
+  try { await api.deleteFlow(bot.id, f.id); bot.flows = bot.flows.filter((x) => x.id !== f.id); S.confirmDel = null; toast(`「${f.name}」${eulreul(f.name)} 지웠습니다`); }
+  catch (e) { toast('지우지 못했습니다: ' + message(e)); }
+}
+
+export async function toggleFlow(flowId: string, active: boolean) {
+  const bot = curBot(), f = flowById(flowId); if (!f) return;
+  f.active = active; emit();
+  try { await api.saveFlow(bot.id, f.id, { active }); toast(`「${f.name}」${eulreul(f.name)} ${active ? '켰' : '껐'}습니다`); }
+  catch (e) { f.active = !active; toast('바꾸지 못했습니다: ' + message(e)); }
+}
+
+/* ── 봇 ── */
+export async function createBot(m: Record<string, unknown>): Promise<string | null> {
+  const name = String(m.name || '').trim();
+  if (!m.how) return '시작 방식을 고르세요.';
+  if (!name) return '이름을 넣어 주세요.';
+  const channels = (m.ch as string[] | undefined)?.length ? (m.ch as string[]) : ['웹 채팅'];
+  let payload: Record<string, unknown>;
+  if (m.how === 'copy') {
+    const src = S.bots.find((b) => b.id === 'b1') || curBot();
+    payload = {
+      intents: src.intents, contexts: src.contexts, evals: src.evals,
+      flows: src.flows.map((f): NewFlowPayload => ({ id: f.id, name: f.name, kind: f.kind, active: f.active, graph: f.saved, live: f.live ? { ver: f.live.ver, graph: f.live.graph } : undefined })),
+    };
+  } else {
+    const flows = systemFlowPayloads(`안녕하세요, ${name}예요. 무엇을 도와드릴까요?`);
+    if (m.how === 'cs') flows.push({ id: newId('f'), name: '본인 확인', kind: '일반' as FlowKind, active: true, graph: TEMPLATES[0].build() });
+    payload = { intents: [], contexts: [], evals: [], flows };
+  }
+  try {
+    const res = await api.createBot({ name, desc: String(m.desc || '').trim(), channels, ...payload });
+    S.bots.push(toClientBot(res));
+    switchBot(res.id);
+    S.modal = null; S.route = 'flows';
+    toast(`「${name}」 봇을 만들었습니다`);
+    return null;
+  } catch (e) { return message(e); }
+}
+
+async function patchBot(patch: Parameters<typeof api.patchBot>[1], done: string) {
+  try { await api.patchBot(curBot().id, patch); toast(done); }
+  catch (e) { toast('저장하지 못했습니다: ' + message(e)); }
+  emit();
+}
+
+export function addExample(intentName: string, text: string) {
+  const bot = curBot(), it = bot.intents.find((i) => i.name === intentName), t = text.trim();
+  if (!it || !t || it.keys.includes(t)) return;
+  it.keys.push(t);
+  if (bot.evalRun) runEval();
+  void patchBot({ intents: bot.intents }, `「${t}」${eulreul(t)} 「${intentName}」 예시로 넣었습니다`);
+}
+
+export function registerContext(key: string) {
+  const bot = curBot();
+  if (!isRegistered(bot, key)) bot.contexts.push({ name: key, desc: botVarUsage(bot)[key]?.label || key, group: '새로 등록' });
+  void patchBot({ contexts: bot.contexts }, `「${key}」를 변수 목록에 등록했습니다`);
+}
+export function registerAllContexts() {
+  const bot = curBot(), use = botVarUsage(bot);
+  Object.keys(use).filter((k) => !isRegistered(bot, k) && use[k].made.length).forEach((k) => bot.contexts.push({ name: k, desc: use[k].label, group: '새로 등록' }));
+  void patchBot({ contexts: bot.contexts }, '모두 등록했습니다');
+}
+export function registerFlowContexts() {
+  const f = curFlow(); if (!f) return;
+  const bot = curBot(), add = unregistered(f);
+  bot.contexts.push(...add);
+  void patchBot({ contexts: bot.contexts }, `변수 ${add.length}개를 등록했습니다`);
+}
+
+export function runEval() {
+  const bot = curBot();
+  bot.evalRun = bot.evals.map(([q, expect]) => ({ q, expect, ok: evalExpectOk(bot, q, expect), got: classify(q, bot).label }));
+  emit();
+}
+
+/* ── 말로 만들기 ── */
+let aiTimers: ReturnType<typeof setTimeout>[] = [];
+export function aiGenerate(prompt: string) {
+  const recipe = AI_RECIPES.find((r) => r.test(prompt));
+  aiTimers.forEach(clearTimeout); aiTimers = [];
+  ED.aiBusy = true; ED.aiLog = []; ED.tab = 'ai'; emit();
+  const lines: [string, string][] = recipe ? recipe.log : [['ok', 'API 도구 3개와 인텐트 3개를 읽었습니다'], ['warn', '지금은 예시 문장(예약 변경·환불)만 실제로 만듭니다. 시작 노드만 남겼습니다']];
+  lines.forEach((l, i) => aiTimers.push(setTimeout(() => {
+    ED.aiLog.push(l);
+    if (i === lines.length - 1) {
+      const f = curFlow();
+      if (f) {
+        pushUndo();
+        if (recipe) f.graph = recipe.build();
+        else { const b = GB(); b.n('start', f.name, { intent: startOf(f.graph)?.cfg.intent || '' }, 40, 60); f.graph = b.g; }
+        markDirty();
+      }
+      ED.aiBusy = false; ED.sel = null; SESS.test = null; ED.fitPending = true;
+    }
+    emit();
+  }, 320 * (i + 1))));
+}
+export function aiAnswer(nodeId: string, port: string, how: string) {
+  if (!how) return;
+  let fellBack = false;
+  mutate((f) => { fellBack = !applyAiAnswer(f, nodeId, port, how as 'handoff' | 'retry' | 'end'); });
+  if (fellBack) toast('앞에 입력 폼이 없어 「안내하고 끝내기」로 처리했습니다');
+}
+export function aiFix() {
+  const f = curFlow(), n = selNode(); if (!f || !n) return;
+  pushUndo();
+  const msg = applyAiFix(f, n, ED.fixText);
+  if (msg) { ED.fixMsg = msg; markDirty(); }
+  else { ED.undo.pop(); ED.fixMsg = '지금은 「법인이면 담당자 휴대폰도 받아 줘」(입력 폼), 「취소 수수료 안내를 넣어 줘」(출구가 있는 노드)만 동작합니다.'; }
+  emit();
+}
+export function missingToHandoff() {
+  const n = selNode(); if (!n || !n.missing) return;
+  const missing = n.missing;
+  mutate((f) => {
+    n.type = 'handoff';
+    n.cfg = { message: `「${missing}」${eunneun(missing)} 상담사가 처리해 드릴게요. 고르신 내용을 함께 넘겨 드려요.`, pass: Object.keys(allVars(f)).filter((k) => ['member_no', 'selected_reservation_no'].includes(k)) };
+    n.title = '상담사 연결'; n.aiNote = `「${missing}」 도구가 없어 상담사 연결로 바꿨습니다`; delete n.missing;
+  });
+}
+
+/* ── 테스트 대화 ── */
+export function testSession(): Session {
+  if (!SESS.test) { const s = newSession('test', 'draft', ED.toolResults); sessStart(s, ED.testFrom === 'flow' ? S.flowId : null); SESS.test = s; }
+  return SESS.test;
+}
+export function restartTest(from?: 'flow' | 'bot') { if (from) ED.testFrom = from; SESS.test = null; testSession(); emit(); }
+export function setToolResult(s: Session, part: string, value: string) { s.toolResults[part] = value; emit(); }
+
+export const chat = {
+  say(s: Session, text: string) { userText(s, text); emit(); },
+  choose(s: Session, label: string) { choose(s, label); emit(); },
+  submit(s: Session, mi: number) { submitForm(s, mi); emit(); },
+  exit(s: Session, mi: number) { exitForm(s, mi); emit(); },
+  sendCode(s: Session, mi: number, key: string) { sendCode(s, mi, key); emit(); },
+  checkCode(s: Session, mi: number, key: string) { checkCode(s, mi, key); emit(); },
+  pick(s: Session, mi: number, j: number) { pickItem(s, mi, j); emit(); },
+};
