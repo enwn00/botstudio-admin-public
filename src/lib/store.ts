@@ -1,0 +1,71 @@
+// 화면 상태 — 한 곳에서 바꾸고(emit) 화면 전체를 다시 그린다.
+// 그래프 편집은 한 번에 여러 칸을 바꾸는 일이 많아, 불변 갱신 대신 이 방식을 그대로 옮겼다(규모가 커지면 상태 라이브러리로 나눈다).
+import { useSyncExternalStore } from 'react';
+import type { Session } from './engine';
+import type { Bot, Point } from './types';
+
+/** 화면 — `refs`(규칙 · 참고)만 봇과 상관없는 화면이고, 나머지는 지금 고른 봇의 화면이다. */
+export type Route = 'bots' | 'home' | 'flows' | 'editor' | 'intents' | 'contexts' | 'parts' | 'knowledge' | 'release' | 'logs' | 'refs';
+export type RightTab = 'props' | 'test' | 'problems' | 'vars' | 'ai';
+export type Selection = { kind: 'node' | 'edge'; id: string } | null;
+
+// 모달마다 칸이 달라 느슨하게 둔다(Modals.tsx 가 kind 별로 읽는다).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type ModalState = { kind: 'newbot' | 'newflow' | 'publish' | 'leave' | 'export'; [key: string]: any } | null;
+
+export const S = {
+  bots: [] as Bot[],
+  botId: 'b1',
+  route: 'bots' as Route,
+  flowId: null as string | null,
+  modal: null as ModalState,
+  flowFilter: '전체',
+  flowSearch: '',
+  confirmDel: null as string | null,
+  partsView: 'planner' as 'planner' | 'dev',
+  knowledgeQ: '',
+  intentQ: '',
+  logOpen: 0,
+  loading: true,
+  loadError: '',
+  saving: false,
+  toast: null as { text: string; key: number } | null,
+};
+
+export const ED = {
+  toolResults: {} as Record<string, string>,
+  sel: null as Selection,
+  zoom: 0.8,
+  panX: 30,
+  panY: 30,
+  tab: 'props' as RightTab,
+  undo: [] as string[],
+  redo: [] as string[],
+  undoArmed: false,
+  testFrom: 'flow' as 'flow' | 'bot',
+  debug: true,
+  aiLog: [] as [string, string][],
+  aiBusy: false,
+  aiPrompt: '',
+  fixText: '',
+  fixMsg: '',
+  fitPending: false,
+  panning: false,
+  connect: null as null | { from: string; port: string; p1: Point; p2: Point },
+};
+
+export const SESS: { test: Session | null } = { test: null };
+
+let version = 0;
+const listeners = new Set<() => void>();
+export function emit() { version++; listeners.forEach((l) => l()); }
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+export function useStudio() { return useSyncExternalStore(subscribe, () => version, () => 0); }
+
+export const curBot = (): Bot => S.bots.find((b) => b.id === S.botId) || S.bots[0];
+export const curFlow = () => (curBot()?.flows || []).find((f) => f.id === S.flowId);
+export const flowById = (id: string) => (curBot()?.flows || []).find((f) => f.id === id);
+export const selNode = () => { const f = curFlow(); return f && ED.sel && ED.sel.kind === 'node' ? f.graph.nodes.find((n) => n.id === ED.sel!.id) : undefined; };
+
+let toastKey = 0;
+export function toast(text: string) { S.toast = { text, key: ++toastKey }; emit(); }
