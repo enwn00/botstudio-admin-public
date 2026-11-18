@@ -2,7 +2,7 @@
 
 export type NodeType =
   | 'start' | 'message' | 'choice' | 'form' | 'list' | 'condition'
-  | 'set' | 'jump' | 'end' | 'tool' | 'handoff' | 'doc';
+  | 'set' | 'jump' | 'module' | 'end' | 'tool' | 'handoff' | 'doc';
 
 // 노드 설정은 종류마다 칸이 달라 느슨하게 둔다(rules.ts·Inspector.tsx 가 종류별로 읽는다).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -23,7 +23,8 @@ export interface GNode {
 export interface GEdge { id: string; from: string; port: string; to: string }
 export interface Graph { nodes: GNode[]; edges: GEdge[] }
 
-export type FlowKind = '일반' | '시작' | '폴백' | '상담사' | '이벤트';
+/** 일반 = 인텐트로 시작하는 시나리오, 모듈 = 다른 시나리오가 불러 쓰는 흐름, 나머지 = 봇이 정해진 때 부르는 기본 흐름 */
+export type FlowKind = '일반' | '모듈' | '시작' | '폴백' | '상담사' | '이벤트';
 
 export interface LiveVersion { ver: number; graph: Graph; at: string }
 

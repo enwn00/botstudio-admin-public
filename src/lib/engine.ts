@@ -2,7 +2,7 @@
 // 시나리오 중간에 온 질문은 문서로 답하고 하던 단계로 돌아온다.
 import { ENDABLE, partById, searchDocs, type Reservation } from './catalog';
 import { edgeFrom, startIntent, startOf } from './graph';
-import { eulreul, eunneun, iga } from './josa';
+import { eulreul, eunneun, euro, iga } from './josa';
 import { entityName, isMasked, maskValue } from './nlu';
 import { branchTrue, classify, evalRow, type Branch, type Classified } from './rules';
 import { curBot, flowById } from './store';
@@ -33,6 +33,8 @@ export interface Session {
   /** 고객의 답을 기다리는 곳. confirm 은 「○○을 도와드릴까요?」 하고 되물은 상태다. */
   wait: { type: 'choice' | 'form' | 'list'; flow: string; node: string; m: number } | { type: 'confirm'; intent: string; text: string; m: number } | null;
   at: { flow: string; node: string } | null;
+  /** 모듈을 부른 자리들 — 모듈이 끝나면 맨 위 자리로 돌아간다 */
+  stack: { flow: string; node: string }[];
   trace: { kind: string; text: string }[];
   ended: boolean;
   version: 'draft' | 'live';
@@ -40,7 +42,7 @@ export interface Session {
 }
 
 export function newSession(id: Session['id'], version: Session['version'], toolResults: Record<string, string>): Session {
-  return { id, msgs: [], vars: {}, wait: null, at: null, trace: [], ended: false, version, toolResults };
+  return { id, msgs: [], vars: {}, wait: null, at: null, stack: [], trace: [], ended: false, version, toolResults };
 }
 
 const gOf = (s: Session, f: Flow): Graph => (s.version === 'live' && f.live ? f.live.graph : f.graph);
@@ -51,9 +53,9 @@ const fill = (s: Session, t: unknown) => String(t || '').replace(/\{([a-z_][a-z0
   return v == null || v === '' ? '(값 없음)' : Array.isArray(v) ? v.length + '건' : String(v);
 });
 
-/** 대화를 비운다(변수 · 기다리던 것까지). 인사 흐름 없이 빈 대화로 시작할 때도 쓴다. */
+/** 대화를 비운다(변수 · 기다리던 것 · 모듈 자리까지). 인사 흐름 없이 빈 대화로 시작할 때도 쓴다. */
 export function resetSession(s: Session) {
-  Object.assign(s, { msgs: [], vars: { sys_channel: '웹 채팅', sys_today: new Date().toISOString().slice(0, 10) }, wait: null, at: null, trace: [], ended: false });
+  Object.assign(s, { msgs: [], vars: { sys_channel: '웹 채팅', sys_today: new Date().toISOString().slice(0, 10) }, wait: null, at: null, stack: [], trace: [], ended: false });
 }
 
 export function sessStart(s: Session, flowId: string | null) {
@@ -68,7 +70,9 @@ export function sessStart(s: Session, flowId: string | null) {
   run(s, f.id, st.id);
 }
 
-type StepResult = { port?: string; wait?: boolean; end?: boolean; jump?: string };
+/** 한 노드를 실행한 결과 — 출구로 나가거나, 기다리거나, 끝나거나, 다른 흐름으로 넘어가거나(jump), 모듈을 부르거나(call), 모듈에서 돌아간다(ret) */
+type StepResult = { port?: string; wait?: boolean; end?: boolean; jump?: string; call?: string; ret?: string };
+const MAX_MODULE_DEPTH = 5;
 
 function run(s: Session, flowId: string, nodeId: string) {
   s.ended = false; // 새로 달리기 시작하면 「끝남」 표시를 지운다
@@ -82,7 +86,28 @@ function run(s: Session, flowId: string, nodeId: string) {
     const r: StepResult = step(s, flow, node);
     if (r.wait) return;
     if (r.end) { s.wait = null; s.ended = true; return; }
+    if (r.call) {
+      const mf = flowById(r.call);
+      if (!mf || mf.kind !== '모듈') { say(s, 'sys', '부를 모듈이 없어요.', { tone: 'err' }); s.ended = true; return; }
+      if (s.stack.length >= MAX_MODULE_DEPTH) { say(s, 'sys', `모듈을 ${MAX_MODULE_DEPTH}번 넘게 겹쳐 불렀어요. 서로 부르는 모듈이 없는지 확인해 주세요.`, { tone: 'err' }); s.ended = true; return; }
+      s.stack.push({ flow: flow.id, node: node.id });
+      tr(s, '모듈', `「${mf.name}」 부름 (${flow.name} › ${node.title})`);
+      flow = mf; g = gOf(s, flow); node = startOf(g); continue;
+    }
+    if (r.ret) {
+      const from = s.stack.pop()!, back = flowById(from.flow);
+      const caller = back && gOf(s, back).nodes.find((n) => n.id === from.node);
+      if (!back || !caller) { say(s, 'sys', '모듈을 부른 자리를 찾지 못해 대화가 끝났어요.', { tone: 'err' }); s.wait = null; s.ended = true; return; }
+      tr(s, '모듈', `「${flow.name}」 끝 · 결과 「${r.ret}」 → 「${back.name}」${euro(back.name)} 돌아감`);
+      flow = back; g = gOf(s, flow);
+      s.at = { flow: flow.id, node: caller.id };
+      tr(s, '출구', `${caller.title} → ${r.ret}`);
+      const e2 = edgeFrom(g, caller.id, r.ret);
+      if (!e2) { say(s, 'sys', `「${caller.title}」의 「${r.ret}」 출구가 비어 있어 대화가 끝났어요.`, { tone: 'warn' }); s.wait = null; s.ended = true; return; }
+      node = g.nodes.find((n) => n.id === e2.to); continue;
+    }
     if (r.jump) {
+      s.stack = []; // 다른 시나리오로 넘어가면 모듈로 돌아갈 자리는 버린다
       const f2 = flowById(r.jump);
       if (!f2) { say(s, 'sys', '넘어갈 시나리오가 없어요.', { tone: 'err' }); s.ended = true; return; }
       tr(s, '이동', `「${flow.name}」 → 「${f2.name}」`);
@@ -156,9 +181,11 @@ function step(s: Session, flow: Flow, n: GNode): StepResult {
     }
     case 'set': s.vars[c.key] = fill(s, c.value); tr(s, '값', `${c.key} = ${s.vars[c.key]}`); return { port: '다음' };
     case 'jump': return { jump: c.flow };
+    case 'module': return { call: c.module };
     case 'end':
       if (c.text) say(s, 'bot', fill(s, c.text), { via });
-      say(s, 'sys', `대화 끝 · 「${flow.name}」`); return { end: true };
+      if (s.stack.length) return { ret: c.result || '완료' };
+      say(s, 'sys', flow.kind === '모듈' ? `모듈 끝 · 결과 「${c.result || '완료'}」 (부른 시나리오가 없어 여기서 끝)` : `대화 끝 · 「${flow.name}」`); return { end: true };
   }
   return { end: true };
 }
@@ -174,6 +201,7 @@ function resumePending(s: Session) {
 }
 
 function abandon(s: Session) {
+  s.stack = [];
   const w = s.wait; if (!w) return;
   const m = s.msgs[w.m];
   if (m && (m.who === 'form' || m.who === 'list')) { m.done = true; m.abandoned = true; }
@@ -267,6 +295,7 @@ export function userText(s: Session, raw: string) {
   if (c.kind === 'intent' && c.flow) {
     if (w && w.flow === c.flow.id) { say(s, 'bot', `지금 「${c.flow.name}」${eulreul(c.flow.name)} 진행하고 있어요.`, { via: '나누기' }); resumePending(s); return; }
     if (w) abandon(s);
+    s.stack = [];
     run(s, c.flow.id, startOfFlow(s, c.flow)); return;
   }
   if (w) {
@@ -278,7 +307,7 @@ export function userText(s: Session, raw: string) {
     resumePending(s); return;
   }
   const fb = flowOfKind(bot, '폴백');
-  if (fb) { run(s, fb.id, startOfFlow(s, fb)); return; }
+  if (fb) { s.stack = []; run(s, fb.id, startOfFlow(s, fb)); return; }
   say(s, 'bot', '잘 이해하지 못했어요.');
 }
 

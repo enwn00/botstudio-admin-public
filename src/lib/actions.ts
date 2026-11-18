@@ -209,7 +209,14 @@ export function leave(saveFirst: boolean) {
 export async function createFlow(m: Record<string, string | number | null | undefined>): Promise<string | null> {
   const bot = curBot();
   let graph: Graph, name = String(m.name || '').trim(), aiPrompt: string | null = null;
+  const kind: FlowKind = m.how === 'module' ? '모듈' : '일반';
   if (m.how === 'blank') { if (!name) return '이름을 넣어 주세요.'; const b = GB(); b.n('start', name, { intent: m.intent || '' }, 40, 60); graph = b.g; }
+  else if (m.how === 'module') {
+    // 모듈은 인텐트 없이 시작하고, 종료 노드의 결과 이름이 부르는 쪽의 출구가 된다
+    if (!name) return '이름을 넣어 주세요.';
+    const b = GB(), st = b.n('start', name, {}, 40, 60), end = b.n('end', '완료', { text: '', result: '완료' }, 320, 60);
+    b.e(st, '다음', end); graph = b.g;
+  }
   else if (m.how === 'tpl') { if (m.tpl == null) return '템플릿을 고르세요.'; const t = TEMPLATES[Number(m.tpl)]; graph = t.build(); startOf(graph)!.cfg.intent = m.intent || ''; name = name || t.name; }
   else if (m.how === 'ai') {
     const prompt = String(m.prompt || '').trim(); if (!prompt) return '요청 문장을 적어 주세요.';
@@ -229,7 +236,7 @@ export async function createFlow(m: Record<string, string | number | null | unde
   } else return '시작 방법을 고르세요.';
   if (bot.flows.some((f) => f.name === name)) name += ' 2';
   try {
-    const res = await api.createFlow(bot.id, { id: newId('f'), name, kind: '일반', active: true, graph });
+    const res = await api.createFlow(bot.id, { id: newId('f'), name, kind, active: true, graph });
     bot.flows.push(toClientFlow(res));
     S.modal = null;
     go('editor', res.id);

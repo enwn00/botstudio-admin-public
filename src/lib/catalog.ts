@@ -1,5 +1,6 @@
 // API 도구 계약 · 문서 · 노드 종류 · 출구 규칙.
-import type { Cfg, GNode, NodeType } from './types';
+import { curBot } from './store';
+import type { Cfg, Flow, GNode, NodeType } from './types';
 import { clone, newId } from './util';
 
 export interface Reservation { no: string; when: string; branch: string; room: string; status: string }
@@ -86,6 +87,7 @@ export const TYPES: Record<NodeType, { label: string; icon: string; cat: 'talk' 
   condition: { label: '조건 분기', icon: '분', cat: 'flow', desc: '변수 값에 따라 길을 나눕니다' },
   set: { label: '값 설정', icon: '값', cat: 'flow', desc: '변수에 값을 넣습니다' },
   jump: { label: '다른 흐름으로', icon: '이', cat: 'flow', desc: '다른 시나리오로 넘어갑니다' },
+  module: { label: '모듈 호출', icon: '모', cat: 'flow', desc: '만들어 둔 모듈을 부르고, 모듈이 끝난 결과에 따라 나뉩니다' },
   end: { label: '종료', icon: '끝', cat: 'flow', desc: '마지막 말을 하고 대화를 끝냅니다' },
   tool: { label: '도구 호출', icon: '도', cat: 'link', desc: '등록된 API 도구를 부르고 결과에 따라 나뉩니다' },
   handoff: { label: '상담사 연결', icon: '상', cat: 'link', desc: '받은 값과 함께 상담사에게 넘깁니다' },
@@ -94,7 +96,7 @@ export const TYPES: Record<NodeType, { label: string; icon: string; cat: 'talk' 
 
 export const PALETTE: [string, NodeType[]][] = [
   ['대화', ['message', 'choice', 'form', 'list']],
-  ['흐름', ['condition', 'set', 'jump', 'end']],
+  ['흐름', ['condition', 'set', 'jump', 'module', 'end']],
   ['연동', ['tool', 'handoff', 'doc']],
 ];
 
@@ -113,9 +115,21 @@ export function portTone(p: string): PortTone {
   return 'nt';
 }
 
-export function portsOf(n: GNode): string[] {
+/** 모듈이 끝나는 결과 이름들 = 그 모듈 안 「종료」 노드의 결과 이름. 부르는 쪽 「모듈 호출」 노드의 출구가 된다. */
+export function moduleExits(moduleId: string, flows: Flow[]): string[] {
+  const f = flows.find((x) => x.id === moduleId && x.kind === '모듈');
+  if (!f) return ['완료'];
+  const names = [...new Set(f.graph.nodes.filter((n) => n.type === 'end').map((n) => String((n.cfg || {}).result || '완료')))];
+  return names.length ? names : ['완료'];
+}
+
+const currentFlows = (): Flow[] => { try { return curBot()?.flows || []; } catch { return []; } };
+
+/** 노드의 출구 이름들. 모듈 호출은 그 모듈의 흐름을 봐야 해서, 지금 봇이 아닌 봇을 볼 때는 flows 를 넘긴다. */
+export function portsOf(n: GNode, flows?: Flow[]): string[] {
   const c = n.cfg || {};
   switch (n.type) {
+    case 'module': return moduleExits(c.module, flows || currentFlows());
     case 'start': case 'message': case 'set': return ['다음'];
     case 'choice': return (c.options || []).map((o: { label: string }) => o.label).concat(['그 외']);
     case 'form': return ['완료'].concat((c.fields || []).some((f: { type: string }) => f.type === 'phone_verify') ? ['인증 3회 실패'] : []).concat(['나가기']);
@@ -138,6 +152,7 @@ export function defaultCfg(type: NodeType): Cfg {
     case 'condition': return { branches: [{ name: '조건 1', match: 'all', rows: [{ target: '', op: 'eq', value: '' }] }] };
     case 'set': return { key: '', value: '' };
     case 'jump': return { flow: '' };
+    case 'module': return { module: '' };
     case 'end': return { text: '' };
     case 'tool': return { part: '', inputs: {} };
     case 'handoff': return { message: '상담사에게 연결할게요.', pass: [] };

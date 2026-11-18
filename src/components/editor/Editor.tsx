@@ -4,7 +4,7 @@ import { Fragment, useEffect } from 'react';
 import { addNodeAtCenter, deleteSel, go, markDirty, redo, saveFlow, undo, layout } from '@/lib/actions';
 import { PALETTE, TYPES } from '@/lib/catalog';
 import { versionLabel } from '@/lib/graph';
-import { isBasicFlow, kindLabel } from '@/lib/labels';
+import { kindLabel, kindTone } from '@/lib/labels';
 import { errCount, warnCount } from '@/lib/rules';
 import { ED, S, curBot, curFlow, emit, type RightTab } from '@/lib/store';
 import Canvas from './Canvas';
@@ -42,15 +42,15 @@ export default function Editor() {
         <div className="crumb">
           <button className="back" onClick={() => go('flows')} title={`${bot.name} 시나리오 목록으로`}>← {bot.name} · 시나리오</button>
           <input className="ctl" value={f.name} aria-label="시나리오 이름" onFocus={() => { ED.undoArmed = true; }} onChange={(ev) => { f.name = ev.target.value; markDirty(); emit(); }} />
-          <span className={'chip' + (isBasicFlow(f.kind) ? ' info' : '')}>{kindLabel(f.kind)}</span>
+          <span className={'chip' + kindTone(f.kind)}>{kindLabel(f.kind)}</span>
         </div>
         <span><span className={'chip ' + v.tone}>{v.text}</span> {f.dirty ? <span className="chip warn">저장 안 됨</span> : <span className="chip">저장됨</span>} <button className={'btn xs' + (e ? ' danger' : '')} onClick={() => tab('problems')}>오류 {e} · 확인 {w}</button></span>
         <span className="sp" />
         <button className="btn sm" onClick={undo} title="되돌리기 (⌘/Ctrl+Z)" aria-label="되돌리기">↶</button>
         <button className="btn sm" onClick={redo} title="다시 하기 (⇧⌘/Ctrl+Z)" aria-label="다시 하기">↷</button>
         <button className="btn sm" onClick={layout}>자동 정렬</button>
-        <button className="btn sm mark" onClick={() => tab('ai')}>말로 만들기·고치기</button>
-        <button className="btn sm" onClick={() => { S.modal = { kind: 'export' }; emit(); }}>JSON 내보내기</button>
+        <button className="btn sm mark" onClick={() => tab('ai')} title="문장으로 시나리오를 만들거나 고칩니다">말로 만들기</button>
+        <button className="btn sm" onClick={() => { S.modal = { kind: 'export' }; emit(); }} title="이 시나리오를 JSON으로 내보냅니다">내보내기</button>
         <button className="btn sm" onClick={() => tab('test')}>테스트</button>
         <button className="btn sm" onClick={() => void saveFlow()} disabled={S.saving}>{S.saving ? '저장 중…' : '저장'}</button>
         <button className="btn sm pri" onClick={() => { S.modal = { kind: 'publish', flow: f.id, memo: '' }; emit(); }}>공개</button>

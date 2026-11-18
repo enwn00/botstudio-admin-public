@@ -2,9 +2,9 @@
 
 import { useRef } from 'react';
 import { armUndo, deleteSel, dupNode, go, markDirty, missingToHandoff, mutate, restartTest } from '@/lib/actions';
-import { DOCS, FIELD_TYPES, LIST_COLUMNS, PARTS, TYPES, partById, portTone, portsOf } from '@/lib/catalog';
+import { DOCS, FIELD_TYPES, LIST_COLUMNS, PARTS, TYPES, moduleExits, partById, portTone, portsOf } from '@/lib/catalog';
 import { ancestors, edgeFrom, setEdge, startOf } from '@/lib/graph';
-import { OPS, OPS_BY_TYPE, allVars, branchSentence, isRegistered, noValue, visibleSentence, type Branch, type CondRow } from '@/lib/rules';
+import { OPS, OPS_BY_TYPE, allVars, branchSentence, isRegistered, moduleUsers, noValue, type Branch, type CondRow, visibleSentence } from '@/lib/rules';
 import { ED, curBot, curFlow, emit, selNode, toast } from '@/lib/store';
 import type { Flow, GNode, VarInfo } from '@/lib/types';
 
@@ -49,7 +49,7 @@ export default function Inspector() {
     return (
       <>
         <div className="rsec">
-          <h4>흐름 설정</h4>
+          <h4>{f.kind === '모듈' ? '모듈 설정' : '시나리오 설정'}</h4>
           <label className="f">이름<input className="ctl" value={f.name} onChange={(e) => { f.name = e.target.value; markDirty(); emit(); }} /></label>
           {f.kind === '일반' ? (
             <label className="f">시작 인텐트
@@ -58,8 +58,14 @@ export default function Inspector() {
               </select>
               <span className="help">고객 문장이 이 인텐트로 나뉘면 이 흐름이 시작됩니다. 예시 문장은 「인텐트」 화면에서 관리합니다.</span>
             </label>
+          ) : f.kind === '모듈' ? (
+            <>
+              <p className="help">모듈 — 다른 시나리오의 「모듈 호출」 노드가 부르고, 종료 노드에서 부른 자리로 돌아갑니다.</p>
+              <p className="help">끝나는 결과: {moduleExits(f.id, bot.flows).map((x) => `「${x}」`).join(' ')} — 종료 노드의 「결과 이름」이 부르는 쪽의 출구가 됩니다.</p>
+              <p className="help">부르는 곳: {moduleUsers(bot, f.id).map((x) => x.name).join(', ') || '아직 없음'}</p>
+            </>
           ) : <p className="help">기본 흐름 — 봇이 정해진 때 부릅니다.</p>}
-          <p className="help">사용 켜기 · 끄기는 시나리오 목록에서 바로 저장됩니다.</p>
+          {f.kind !== '모듈' && <p className="help">사용 켜기 · 끄기는 시나리오 목록에서 바로 저장됩니다.</p>}
         </div>
         <div className="rsec"><h4>이렇게 만듭니다</h4><ol className="help" style={{ paddingLeft: 16, display: 'grid', gap: 4, margin: 0 }}><li>왼쪽 노드를 누르거나 캔버스로 끌어 놓습니다</li><li>노드 오른쪽의 출구 점을 끌어 다음 노드에 놓습니다</li><li>노드를 누르면 여기서 안쪽 설정을 합니다</li><li>[테스트]로 대화하면 지나가는 노드가 캔버스에 표시됩니다</li><li>[저장]은 초안(MySQL), [공개]는 운영 반영입니다</li></ol></div>
         <div className="rsec"><h4>노드 색</h4><div className="checks"><span><span className="ic cat-talk">말</span> 고객과 대화</span><span><span className="ic cat-flow">분</span> 흐름 제어</span><span><span className="ic cat-link">도</span> 연동</span><span><span className="ic cat-ai">문</span> 문서 검색</span></div></div>
@@ -80,7 +86,7 @@ export default function Inspector() {
           <p className="help">예시 문장: {(bot.intents.find((i) => i.name === c.intent)?.examples || []).slice(0, 4).map((e) => e.text).join(' · ') || '없음'}</p>
           {(bot.intents.find((i) => i.name === c.intent)?.slots || []).length > 0 && <p className="help">슬롯으로 받는 변수: {bot.intents.find((i) => i.name === c.intent)!.slots.map((x) => x.name).join(', ')}</p>}
         </>
-      ) : <p className="help">{c.event} 시작합니다.</p>;
+      ) : f.kind === '모듈' ? <p className="help">다른 시나리오가 「모듈 호출」 노드로 부르면 여기서 시작합니다.</p> : <p className="help">{c.event} 시작합니다.</p>;
       break;
     case 'message': case 'end': {
       const insert = (key: string) => {
@@ -91,6 +97,12 @@ export default function Inspector() {
       };
       body = (
         <>
+          {n.type === 'end' && f.kind === '모듈' && (
+            <label className="f">결과 이름
+              <input className="ctl sm" placeholder="완료" {...text(c.result, (v) => { c.result = v.trim(); })} />
+              <span className="help">부르는 쪽 「모듈 호출」 노드의 출구 이름이 됩니다. 같은 이름의 종료 노드는 한 출구로 모입니다.</span>
+            </label>
+          )}
           <label className="f">{n.type === 'end' ? '마지막 말(비우면 말 없이 끝)' : '봇이 할 말'}<textarea ref={taRef} className="ctl" rows={4} {...text(c.text, (v) => { c.text = v; })} /></label>
           <div><p className="help">눌러서 변수 넣기</p><div className="var-chips">{Object.values(vars).filter((v) => v.type !== 'list').map((v) => <button key={v.key} type="button" title={v.label} onClick={() => insert(v.key)}>{`{${v.key}}`}</button>)}</div></div>
         </>
@@ -240,15 +252,40 @@ export default function Inspector() {
       break;
     case 'jump':
       body = (
-        <label className="f">넘어갈 흐름
-          <select className="ctl" value={c.flow || ''} onChange={(e) => mutate(() => { c.flow = e.target.value; })}><option value="">(고르세요)</option>{bot.flows.filter((x) => x.id !== f.id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-          <span className="help">지금까지 받은 값은 그대로 가지고 갑니다.</span>
+        <label className="f">넘어갈 시나리오
+          <select className="ctl" value={c.flow || ''} onChange={(e) => mutate(() => { c.flow = e.target.value; })}><option value="">(고르세요)</option>{bot.flows.filter((x) => x.id !== f.id && x.kind !== '모듈').map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+          <span className="help">지금까지 받은 값은 그대로 가지고 갑니다. 넘어가면 돌아오지 않습니다 — 돌아와야 하면 「모듈 호출」을 쓰세요.</span>
         </label>
       );
       break;
+    case 'module': {
+      const mods = bot.flows.filter((x) => x.kind === '모듈' && x.id !== f.id), mf = mods.find((x) => x.id === c.module);
+      body = (
+        <>
+          <label className="f">부를 모듈
+            <select className="ctl" value={c.module || ''} onChange={(e) => mutate((fl) => {
+              const before = portsOf(n, bot.flows); c.module = e.target.value;
+              const after = portsOf(n, bot.flows);
+              // 모듈을 바꾸면 없어진 출구의 연결을 지운다
+              before.filter((p) => !after.includes(p)).forEach((p) => setEdge(fl.graph, n.id, p, null));
+            })}>
+              <option value="">(모듈 고르기)</option>{mods.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </select>
+          </label>
+          {mf ? (
+            <>
+              <p className="help">「{mf.name}」이 끝나면 결과 {moduleExits(mf.id, bot.flows).map((x) => `「${x}」`).join(' ')} 중 하나로 여기에 돌아옵니다. 모듈 안에서 받은 값은 그대로 쓸 수 있습니다.</p>
+              {!mf.live && <p className="help tag-warn">이 모듈은 아직 공개 전입니다. 모듈을 먼저 공개해야 이 시나리오를 공개할 수 있습니다.</p>}
+              <div><button className="btn xs" onClick={() => go('editor', mf.id)}>모듈 열기</button></div>
+            </>
+          ) : <p className="help">{mods.length ? '여러 시나리오에서 되풀이되는 단계(본인 확인 등)를 모듈로 만들어 두고 부릅니다.' : '아직 모듈이 없습니다. 시나리오 목록의 [새 시나리오] → 「모듈」로 만듭니다.'}</p>}
+        </>
+      );
+      break;
+    }
   }
 
-  const ports = portsOf(n);
+  const ports = portsOf(n, bot.flows);
   return (
     <>
       <div className="rsec">
@@ -269,7 +306,7 @@ export default function Inspector() {
               </select>
             </div>
           );
-        }) : <p className="help">{n.type === 'jump' ? '다른 흐름으로 넘어가므로 출구가 없습니다.' : '대화를 끝내는 노드라 출구가 없습니다.'}</p>}
+        }) : <p className="help">{n.type === 'jump' ? '다른 시나리오로 넘어가므로 출구가 없습니다.' : f.kind === '모듈' ? '모듈을 끝내고 부른 자리로 돌아가는 노드라 출구가 없습니다.' : '대화를 끝내는 노드라 출구가 없습니다.'}</p>}
       </div>
       <div style={{ display: 'flex', gap: 6 }}>
         <button className="btn sm" onClick={dupNode}>복제</button>

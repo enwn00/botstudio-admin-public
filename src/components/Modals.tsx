@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { createBot, createFlow, leave, publishFlow } from '@/lib/actions';
 import { AI_EXAMPLES, AI_RECIPES } from '@/lib/ai';
 import { TEMPLATES } from '@/lib/graph';
-import { evalExpectOk, problems } from '@/lib/rules';
+import { evalExpectOk, moduleUsers, problems } from '@/lib/rules';
 import { S, curBot, curFlow, emit, flowById, toast, type ModalState } from '@/lib/store';
 import type { Flow, GNode } from '@/lib/types';
 import { ErrLine } from './Chat';
@@ -87,7 +87,7 @@ function newBot(m: NonNullable<ModalState>) {
 
 function newFlow(m: NonNullable<ModalState>) {
   const bot = curBot();
-  const ways: [string, string, string][] = [['blank', '빈 시나리오', '시작 노드만 놓고 직접 그립니다'], ['tpl', '템플릿', '자주 쓰는 모양에서 시작합니다'], ['ai', '말로 만들기', '문장으로 적으면 등록된 API 도구로 초안을 만듭니다'], ['import', '가져오기', '내보낸 JSON을 붙여 넣습니다']];
+  const ways: [string, string, string][] = [['blank', '빈 시나리오', '시작 노드만 놓고 직접 그립니다'], ['tpl', '템플릿', '자주 쓰는 모양에서 시작합니다'], ['ai', '말로 만들기', '문장으로 적으면 등록된 API 도구로 초안을 만듭니다'], ['import', '가져오기', '내보낸 JSON을 붙여 넣습니다'], ['module', '모듈', '다른 시나리오가 불러 쓰는 흐름 — 본인 확인처럼 여러 곳에서 되풀이되는 단계']];
   const nameIntent = (
     <div className="row2" style={{ gridTemplateColumns: '1fr 1fr' }}>
       <label className="f">이름<input className="ctl" value={m.name || ''} placeholder="예: 예약 변경" onChange={(e) => setM({ name: e.target.value })} /></label>
@@ -105,6 +105,12 @@ function newFlow(m: NonNullable<ModalState>) {
       <>
         <div className="pick">{ways.map(([k, t, d]) => <button key={k} type="button" className={k === 'ai' ? 'mark' : undefined} aria-pressed={m.how === k} onClick={() => setM({ how: k, err: '' })}><b>{t}{k === 'ai' && <> <span className="chip new">AI</span></>}</b><span>{d}</span></button>)}</div>
         {m.how === 'blank' && nameIntent}
+        {m.how === 'module' && (
+          <>
+            <label className="f">모듈 이름<input className="ctl" style={{ maxWidth: 360 }} value={m.name || ''} placeholder="예: 본인 확인" onChange={(e) => setM({ name: e.target.value })} /></label>
+            <p className="help">모듈은 인텐트로 시작하지 않습니다. 시나리오에서 「모듈 호출」 노드로 부르고, 모듈의 종료 노드에 적은 「결과 이름」이 부른 쪽의 출구가 됩니다.</p>
+          </>
+        )}
         {m.how === 'tpl' && <><div className="pick">{TEMPLATES.map((t, i) => <button key={t.name} type="button" aria-pressed={m.tpl === i} onClick={() => setM({ tpl: i })}><b>{t.name}</b><span>{t.desc}</span></button>)}</div>{nameIntent}</>}
         {m.how === 'ai' && (
           <>
@@ -133,6 +139,7 @@ function publish(m: NonNullable<ModalState>) {
   const res = bot.evals.map(([q, e]) => evalExpectOk(bot, q, e));
   const rate = res.length ? Math.round((res.filter(Boolean).length / res.length) * 100) : null;
   const names = (xs: GNode[]) => xs.map((n) => n.title).join(', ') || '-';
+  const callers = f.kind === '모듈' ? moduleUsers(bot, f.id) : [];
   return {
     head: <><h2>「{f.name}」 v{ver} 공개</h2><p>{f.live ? `운영 중인 v${f.live.ver}를 바꿉니다` : '처음 공개합니다'}. 공개하면 고객 대화에 바로 쓰입니다</p></>,
     body: (
@@ -146,6 +153,7 @@ function publish(m: NonNullable<ModalState>) {
           <tr><td>검사 오류</td><td>{errs.length ? <><span className="tag-err">{errs.length}건 — 고쳐야 공개할 수 있습니다</span><br /><small>{errs.slice(0, 3).map((p) => p.text).join(' / ')}</small></> : <span className="tag-ok">0건</span>}</td></tr>
           <tr><td>확인</td><td>{warns.length ? <><span className="tag-warn">{warns.length}건</span> <small>공개는 되지만 그 자리에서 대화가 끝날 수 있습니다</small></> : <span className="tag-ok">0건</span>}</td></tr>
           <tr><td>평가 세트</td><td>{rate === null ? <small>평가 세트 없음</small> : <><span className={rate >= 90 ? 'tag-ok' : 'tag-warn'}>정답률 {rate}%</span> <small>({res.length}문장 · 기준 90%)</small></>}</td></tr>
+          {f.kind === '모듈' && <tr><td>영향 범위</td><td>{callers.length ? <><b>{callers.map((x) => x.name).join(', ')}</b> <small>— 이 모듈을 부르는 시나리오에 바로 반영됩니다(따로 공개하지 않아도)</small></> : <small>아직 이 모듈을 부르는 시나리오가 없습니다</small>}</td></tr>}
           <tr><td>저장</td><td>{f.dirty ? <span className="tag-warn">저장 안 된 변경이 있어 공개하면서 함께 저장합니다</span> : <span className="tag-ok">저장됨</span>}</td></tr>
         </tbody></table>
         <label className="f">공개 메모<input className="ctl" value={m.memo || ''} placeholder="무엇을 바꿨는지 한 줄로" onChange={(e) => setM({ memo: e.target.value })} /></label>

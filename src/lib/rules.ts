@@ -16,13 +16,17 @@ type Produced = Omit<VarInfo, 'from' | 'sys'>;
 
 const currentBot = (): Bot | undefined => { try { return curBot(); } catch { return undefined; } };
 
-/** 이 노드가 만드는 변수. 시작 노드는 인텐트의 슬롯을 만든다 — 그래서 봇을 봐야 한다. */
+/** 이 노드가 만드는 변수. 시작 노드는 인텐트의 슬롯을, 모듈 호출은 그 모듈 안에서 만드는 변수를 만든다 — 둘 다 봇을 봐야 한다. */
 export function varsProduced(n: GNode, bot?: Bot): Produced[] {
   const c = n.cfg || {};
   switch (n.type) {
     case 'start': {
       const it = bot?.intents.find((i) => i.name === c.intent);
       return it ? it.slots.map((s) => ({ key: s.name, label: `${entityName(bot!.entities, s.entity)}(발화에서 뽑음)`, type: 'text' as const })) : [];
+    }
+    case 'module': {
+      const mf = bot?.flows.find((f) => f.id === c.module && f.kind === '모듈');
+      return mf ? mf.graph.nodes.filter((x) => x.type !== 'module' && x.type !== 'start').flatMap((x) => varsProduced(x, bot)) : [];
     }
     case 'form':
       return (c.fields || []).flatMap((f: { key: string; label: string; type: string; options?: string[] }) => {
@@ -141,11 +145,12 @@ export function problems(flow: Flow, bot: Bot): Problem[] {
   if (!starts.length) out.push({ level: 'err', text: '시작 노드가 없습니다' });
   starts.slice(1).forEach((n) => out.push({ level: 'err', node: n.id, text: '시작 노드는 하나만 둘 수 있습니다' }));
   const reach = reachable(g), vars = allVars(flow, bot);
+  if (flow.kind === '모듈' && !g.nodes.some((n) => n.type === 'end')) out.push({ level: 'err', text: '모듈에는 종료 노드가 하나 이상 있어야 부른 곳으로 돌아갑니다' });
   const flowById = (id: string) => bot.flows.find((f) => f.id === id);
   g.nodes.forEach((n) => {
     const c = n.cfg || {}, T = `「${n.title}」`;
     if (starts.length && !reach.has(n.id)) out.push({ level: 'warn', node: n.id, text: `${T}에 들어오는 길이 없습니다` });
-    const ports = portsOf(n);
+    const ports = portsOf(n, bot.flows);
     const dup = ports.filter((p, i) => ports.indexOf(p) !== i);
     if (dup.length) out.push({ level: 'err', node: n.id, text: `${T}의 출구 이름 「${dup[0]}」${iga(dup[0])} 겹칩니다` });
     ports.forEach((p) => { if (!edgeFrom(g, n.id, p) && !(ENDABLE[n.type] || []).includes(p)) out.push({ level: 'warn', node: n.id, port: p, text: `${T}의 「${p}」 출구가 비어 있습니다. 이 경우 대화가 끝납니다` }); });
@@ -192,7 +197,15 @@ export function problems(flow: Flow, bot: Bot): Problem[] {
       case 'jump':
         if (!c.flow || !flowById(c.flow)) out.push({ level: 'err', node: n.id, text: `${T}: 넘어갈 시나리오를 고르세요` });
         else if (c.flow === flow.id) out.push({ level: 'err', node: n.id, text: `${T}: 자기 자신으로는 넘어갈 수 없습니다` });
+        else if (flowById(c.flow)!.kind === '모듈') out.push({ level: 'err', node: n.id, text: `${T}: 모듈로는 넘어갈 수 없습니다. 「모듈 호출」 노드를 쓰세요` });
         break;
+      case 'module': {
+        const mf = bot.flows.find((f) => f.id === c.module && f.kind === '모듈');
+        if (!mf) out.push({ level: 'err', node: n.id, text: `${T}: 부를 모듈을 고르세요` });
+        else if (mf.id === flow.id || moduleReach(mf.id, bot.flows).has(flow.id)) out.push({ level: 'err', node: n.id, text: `${T}: 모듈이 돌고 돌아 자기 자신을 부릅니다` });
+        else if (!mf.live) out.push({ level: 'warn', node: n.id, text: `${T}: 「${mf.name}」 모듈이 아직 공개되지 않았습니다. 이 시나리오를 공개하려면 모듈을 먼저 공개하세요` });
+        break;
+      }
       case 'set': if (!KEY_RE.test(c.key || '')) out.push({ level: 'err', node: n.id, text: `${T}: 저장 이름을 영문 소문자로 넣어 주세요` }); break;
       case 'start':
         if (flow.kind !== '일반') break;
@@ -208,6 +221,19 @@ export function problems(flow: Flow, bot: Bot): Problem[] {
 
 export const errCount = (f: Flow, bot: Bot) => problems(f, bot).filter((p) => p.level === 'err').length;
 export const warnCount = (f: Flow, bot: Bot) => problems(f, bot).filter((p) => p.level === 'warn').length;
+
+/* ── 모듈 ── */
+/** 이 흐름이 「모듈 호출」 노드로 부르는 모듈들 */
+export const moduleCalls = (f: Flow) => [...new Set(f.graph.nodes.filter((n) => n.type === 'module' && n.cfg.module).map((n) => String(n.cfg.module)))];
+/** 이 모듈이 (직접 또는 다른 모듈을 거쳐) 부르는 모듈 전부 — 돌고 도는 호출을 찾는 데 쓴다 */
+export function moduleReach(id: string, flows: Flow[], seen = new Set<string>()): Set<string> {
+  const f = flows.find((x) => x.id === id && x.kind === '모듈');
+  if (!f) return seen;
+  moduleCalls(f).forEach((m) => { if (!seen.has(m)) { seen.add(m); moduleReach(m, flows, seen); } });
+  return seen;
+}
+/** 이 모듈을 부르는 흐름들 */
+export const moduleUsers = (bot: Bot, id: string) => bot.flows.filter((f) => moduleCalls(f).includes(id));
 
 /* ── 발화 나누기: 상담사 → 인텐트(확신) → 문서 → 인텐트(되묻기 구간) → 근거 없음 ── */
 export type Classified =

@@ -25,8 +25,9 @@ function summary(n: GNode, flowName: (id: string) => string | undefined): string
     case 'list': return `${c.source || '-'} · 칸 ${(c.columns || []).length}개`;
     case 'condition': return `분기 ${(c.branches || []).length}개 + 그 외`;
     case 'set': return `${c.key || '?'} = ${c.value || ''}`;
-    case 'jump': { const name = flowName(c.flow); return name ? `→ ${name}` : '넘어갈 흐름 없음'; }
-    case 'end': return c.text ? String(c.text).replace(/\n/g, ' ') : '말 없이 끝';
+    case 'jump': { const name = flowName(c.flow); return name ? `→ ${name}` : '넘어갈 시나리오 없음'; }
+    case 'module': { const name = flowName(c.module); return name ? `모듈 「${name}」` : '부를 모듈 없음'; }
+    case 'end': return (c.result ? `결과 「${c.result}」 · ` : '') + (c.text ? String(c.text).replace(/\n/g, ' ') : '말 없이 끝');
     case 'tool': return c.part ? ({ member_find: '회원 찾기', reservation_list: '예약 내역 조회', reservation_change: '예약 변경 등록' } as Record<string, string>)[c.part] || c.part : n.missing ? `「${n.missing}」 도구 없음` : '도구 고르기 전';
     case 'handoff': return `넘길 값 ${(c.pass || []).length}개`;
     case 'doc': return `문서 ${(c.sources || []).length}개 · 기준 ${c.threshold}`;

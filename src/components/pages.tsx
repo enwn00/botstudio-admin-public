@@ -4,9 +4,9 @@ import { useState } from 'react';
 import { addExample, copyFlow, deleteFlow, go, registerAllContexts, registerContext, resetDemo, runEval, switchBot, toggleFlow, untrainedCount } from '@/lib/actions';
 import { BASIC_PARTS, DOCS, PARTS, searchDocs } from '@/lib/catalog';
 import { gkey, startIntent, startOf, versionLabel } from '@/lib/graph';
-import { KIND_NAME, KIND_WHEN, isBasicFlow, kindLabel } from '@/lib/labels';
+import { KIND_NAME, KIND_WHEN, isBasicFlow, isModule, kindLabel, kindTone } from '@/lib/labels';
 import { chatUrl } from '@/lib/links';
-import { SYS_VARS, botVarUsage, errCount, isRegistered, warnCount } from '@/lib/rules';
+import { SYS_VARS, botVarUsage, errCount, isRegistered, moduleUsers, warnCount } from '@/lib/rules';
 import { ED, S, curBot, emit } from '@/lib/store';
 import type { Flow } from '@/lib/types';
 import { Icon } from './icons';
@@ -32,7 +32,7 @@ export function Page() {
 
 const openNewFlow = () => { S.modal = { kind: 'newflow', how: 'blank' }; emit(); };
 const openNewBot = () => { S.modal = { kind: 'newbot', how: 'blank', ch: ['웹 채팅'] }; emit(); };
-const kindChip = (f: Flow) => <span className={'chip' + (isBasicFlow(f.kind) ? ' info' : '')}>{kindLabel(f.kind)}</span>;
+const kindChip = (f: Flow) => <span className={'chip' + kindTone(f.kind)}>{kindLabel(f.kind)}</span>;
 /** 운영 버전과 초안이 다른 흐름 — 공개해야 고객에게 보인다 */
 const unpublished = (f: Flow) => !f.live || gkey(f.graph) !== gkey(f.live.graph);
 
@@ -81,7 +81,7 @@ function HomePage() {
         <button className="btn pri" onClick={() => { go('flows'); openNewFlow(); }}><Icon name="plus" size={16} />새 시나리오</button>
       </PageHead>
       <div className="kpis">
-        <button type="button" className="metric" onClick={() => go('flows')}><small>시나리오</small><b>{bot.flows.length}</b><span>고객에게 보이는 것 {live}개</span></button>
+        <button type="button" className="metric" onClick={() => go('flows')}><small>시나리오 · 모듈</small><b>{bot.flows.length}</b><span>공개되어 쓰이는 것 {live}개</span></button>
         <button type="button" className="metric" onClick={() => go('release')}><small>공개를 기다리는 변경</small><b>{waiting}</b><span>초안이 운영 버전과 다른 시나리오</span></button>
         <button type="button" className="metric" onClick={() => go('flows')}><small>고쳐야 하는 오류</small><b className={errs ? 'bad' : undefined}>{errs}</b><span>확인해 볼 곳 {warns}건</span></button>
         <button type="button" className="metric" onClick={() => go('intents')}><small>인텐트</small><b>{bot.intents.length}</b><span>예시 문장 {examples}개{pending > 0 && ` · 학습 전 ${pending}개`}</span></button>
@@ -112,17 +112,18 @@ function HomePage() {
 }
 
 /* ── 시나리오 목록 ── */
-const FLOW_FILTERS = ['전체', '일반', '기본 흐름', '문제 있음'];
+const FLOW_FILTERS = ['전체', '시나리오', '모듈', '기본 흐름', '문제 있음'];
 
 function FlowsPage() {
   const bot = curBot(), q = S.flowSearch.trim();
   let flows = bot.flows.filter((f) => !q || f.name.includes(q) || startIntent(f).includes(q));
-  if (S.flowFilter === '일반') flows = flows.filter((f) => !isBasicFlow(f.kind));
+  if (S.flowFilter === '시나리오') flows = flows.filter((f) => f.kind === '일반');
+  if (S.flowFilter === '모듈') flows = flows.filter((f) => isModule(f.kind));
   if (S.flowFilter === '기본 흐름') flows = flows.filter((f) => isBasicFlow(f.kind));
   if (S.flowFilter === '문제 있음') flows = flows.filter((f) => errCount(f, bot) || warnCount(f, bot));
   return (
     <div className="pg">
-      <PageHead title="시나리오" group="대화 설계" desc={<>시나리오 하나가 대화 흐름 하나입니다. <b>일반</b>은 인텐트로 시작하고, <b>기본 흐름</b>(시작 인사 · 못 알아들었을 때 · 상담사 연결)은 봇이 정해진 때 부릅니다.</>}>
+      <PageHead title="시나리오" group="대화 설계" desc={<><b>시나리오</b>는 인텐트로 시작하는 대화 흐름입니다. <b>모듈</b>은 여러 시나리오가 불러 쓰는 흐름(본인 확인 등)이고, <b>기본 흐름</b>(시작 인사 · 못 알아들었을 때 · 상담사 연결)은 봇이 정해진 때 부릅니다. 모듈 없이 시나리오만으로도 흐름을 만들 수 있습니다.</>}>
         <button className="btn pri" onClick={openNewFlow}><Icon name="plus" size={16} />새 시나리오</button>
       </PageHead>
       <div className="pg-tools">
@@ -135,18 +136,20 @@ function FlowsPage() {
         <thead><tr><th>이름</th><th>시작 조건</th><th className="num">노드</th><th>상태</th><th>수정</th><th>사용</th><th /></tr></thead>
         <tbody>
           {flows.length ? flows.map((f) => {
-            const v = versionLabel(f), e = errCount(f, bot), w = warnCount(f, bot), st = startOf(f.graph), basic = isBasicFlow(f.kind);
+            const v = versionLabel(f), e = errCount(f, bot), w = warnCount(f, bot), st = startOf(f.graph), basic = isBasicFlow(f.kind), mod = isModule(f.kind);
+            const users = mod ? moduleUsers(bot, f.id) : [];
+            const locked = basic ? '기본 흐름은 지울 수 없습니다' : users.length ? `이 모듈을 부르는 시나리오가 있습니다: ${users.map((x) => x.name).join(', ')}` : undefined;
             return (
               <tr key={f.id}>
                 <td><span className="rowline"><button className="linkbtn" onClick={() => go('editor', f.id)}>{f.name}</button>{kindChip(f)}</span></td>
-                <td>{basic ? (st?.cfg.event || KIND_WHEN[f.kind]) : (st?.cfg.intent ? `인텐트 「${st.cfg.intent}」` : <span className="tag-err">인텐트 없음</span>)}</td>
+                <td>{mod ? (users.length ? `부르는 곳: ${users.map((x) => x.name).join(', ')}` : <small>아직 부르는 곳 없음</small>) : basic ? (st?.cfg.event || KIND_WHEN[f.kind]) : (st?.cfg.intent ? `인텐트 「${st.cfg.intent}」` : <span className="tag-err">인텐트 없음</span>)}</td>
                 <td className="num">{f.graph.nodes.length}</td>
                 <td><span className="rowline"><span className={'chip ' + v.tone}>{v.text}</span>{f.dirty && <span className="chip warn">저장 안 됨</span>}{e > 0 && <span className="chip err">오류 {e}</span>}{w > 0 && <span className="chip">확인 {w}</span>}</span></td>
                 <td style={{ whiteSpace: 'nowrap' }}><small>{f.updated}</small></td>
-                <td><label className="switch" title="꺼 두면 시작 조건이 와도 이 시나리오를 쓰지 않습니다"><input type="checkbox" checked={f.active} onChange={(ev) => void toggleFlow(f.id, ev.target.checked)} aria-label={`${f.name} 사용`} /><span /></label></td>
+                <td>{mod ? <small title="모듈은 부르는 시나리오가 켜져 있으면 함께 쓰입니다">—</small> : <label className="switch" title="꺼 두면 시작 조건이 와도 이 시나리오를 쓰지 않습니다"><input type="checkbox" checked={f.active} onChange={(ev) => void toggleFlow(f.id, ev.target.checked)} aria-label={`${f.name} 사용`} /><span /></label>}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>
                   {S.confirmDel === f.id ? <><span className="help">지울까요?</span> <button className="btn xs danger" onClick={() => void deleteFlow(f.id)}>지우기</button> <button className="btn xs" onClick={() => { S.confirmDel = null; emit(); }}>취소</button></>
-                    : <><button className="btn xs" onClick={() => go('editor', f.id)}>편집</button> <button className="btn xs" onClick={() => { go('editor', f.id); ED.tab = 'test'; emit(); }}>테스트</button> <button className="btn xs" onClick={() => void copyFlow(f.id)}>복사</button> <button className="btn xs ghost" disabled={basic} title={basic ? '기본 흐름은 지울 수 없습니다' : undefined} onClick={() => { S.confirmDel = f.id; emit(); }}>삭제</button></>}
+                    : <><button className="btn xs" onClick={() => go('editor', f.id)}>편집</button> <button className="btn xs" onClick={() => { go('editor', f.id); ED.tab = 'test'; emit(); }}>테스트</button> <button className="btn xs" onClick={() => void copyFlow(f.id)}>복사</button> <button className="btn xs ghost" disabled={!!locked} title={locked} onClick={() => { S.confirmDel = f.id; emit(); }}>삭제</button></>}
                 </td>
               </tr>
             );
