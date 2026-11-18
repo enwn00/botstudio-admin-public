@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { go, loadBots } from '@/lib/actions';
+import { go, loadBots, settingsDirty } from '@/lib/actions';
 import { chatUrl } from '@/lib/links';
 import { errCount } from '@/lib/rules';
 import { S, curBot, useStudio, type Route } from '@/lib/store';
@@ -15,6 +15,7 @@ import Toast from './Toast';
 /** 왼쪽 메뉴 — [묶음 이름, [화면, 이름, 아이콘][]] */
 const NAV: [string, [Route, string, string][]][] = [
   ['', [['home', '대시보드', 'home']]],
+  ['봇 설정', [['skin', '스킨 · 인트로', 'palette']]],
   ['대화 설계', [['flows', '시나리오', 'flow'], ['intents', '인텐트', 'intent'], ['contexts', '변수', 'variable'], ['parts', 'API 도구', 'plug'], ['knowledge', '지식(문서)', 'doc']]],
   ['운영', [['release', '테스트 · 배포', 'rocket'], ['logs', '대화 기록', 'log']]],
 ];
@@ -74,6 +75,7 @@ function Lnb() {
   const problems = bot.flows.reduce((a, f) => a + errCount(f, bot), 0);
   const badge = (k: Route) => {
     if (k === 'flows' && problems > 0) return <span className="chip err cnt" title="공개하기 전에 고쳐야 하는 오류">{problems}</span>;
+    if (k === 'skin' && settingsDirty()) return <span className="chip warn cnt">저장 안 됨</span>;
     return null;
   };
   return (

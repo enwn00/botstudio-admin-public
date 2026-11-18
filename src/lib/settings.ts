@@ -1,0 +1,78 @@
+// 챗봇 페이지에 보이는 설정(스킨 · 인트로).
+// 모양과 기본값, 저장할 때의 검사는 서버(botstudio-api 의 App\Support\BotSettings)가 정한다.
+// 여기에는 관리자 화면에서 고칠 때 필요한 것만 둔다: 타입, 색 묶음(프리셋), 대비 계산.
+
+export interface Skin {
+  preset: string;
+  brand: string; headerBg: string; headerFg: string; sheetBg: string;
+  botBg: string; botFg: string; meBg: string; meFg: string;
+  radius: number;
+  fontSize: 'sm' | 'md' | 'lg';
+  avatar: string;
+  title: string;
+  showTime: boolean;
+  placeholder: string;
+}
+export interface IntroMenu { icon: string; label: string; say: string }
+export interface Intro { use: boolean; greeting: string; highlight: string; sub: string; menus: IntroMenu[] }
+export interface BotSettings { skin: Skin; intro: Intro }
+
+export type ColorKey = 'brand' | 'headerBg' | 'headerFg' | 'sheetBg' | 'botBg' | 'botFg' | 'meBg' | 'meFg';
+
+/** 색 칸 — [키, 이름, 어디에 쓰이는지] */
+export const COLOR_FIELDS: [ColorKey, string, string][] = [
+  ['brand', '대표색', '강조 글자 · 아이콘 · 입력창 테두리'],
+  ['headerBg', '위쪽 띠 배경', '채팅창 맨 위'],
+  ['headerFg', '위쪽 띠 글자', '채팅창 제목'],
+  ['sheetBg', '대화 배경', '말이 쌓이는 바탕'],
+  ['botBg', '봇 말풍선 배경', ''],
+  ['botFg', '봇 말풍선 글자', ''],
+  ['meBg', '고객 말풍선 배경', ''],
+  ['meFg', '고객 말풍선 글자', ''],
+];
+
+type Colors = Pick<Skin, ColorKey>;
+const BASE = { sheetBg: '#FFFFFF', botBg: '#F1F3F5', botFg: '#16191D', meFg: '#FFFFFF' };
+
+/** 색 묶음. 고르면 색 여덟 개가 한 번에 바뀌고, 그 뒤에 하나씩 고칠 수 있다. `sky` 는 서버 기본값과 같다. */
+export const PRESETS: { id: string; name: string; colors: Colors }[] = [
+  { id: 'sky', name: '하늘', colors: { ...BASE, brand: '#0A78C2', headerBg: '#BCD7E4', headerFg: '#2F4A5A', meBg: '#0A78C2' } },
+  { id: 'cobalt', name: '코발트', colors: { ...BASE, brand: '#2B5FD9', headerBg: '#CBD8F6', headerFg: '#22365F', meBg: '#2B5FD9' } },
+  { id: 'forest', name: '숲', colors: { ...BASE, brand: '#18794F', headerBg: '#C6E3D5', headerFg: '#1F4A3A', meBg: '#18794F' } },
+  { id: 'coral', name: '산호', colors: { ...BASE, brand: '#C2452B', headerBg: '#F5D3C9', headerFg: '#5F2A1E', meBg: '#C2452B' } },
+  { id: 'charcoal', name: '먹색', colors: { ...BASE, brand: '#2F3542', headerBg: '#D6D9DF', headerFg: '#2A2F3A', meBg: '#2F3542' } },
+];
+
+/** 빠른 메뉴 아이콘 — 서버의 MENU_ICONS 와 같은 이름 */
+export const MENU_ICONS: [string, string][] = [['calendar', '달력'], ['info', '안내'], ['receipt', '영수증'], ['price', '요금'], ['headset', '상담사'], ['clock', '시계'], ['user', '회원'], ['help', '물음표']];
+export const MAX_MENUS = 8;
+export const FONT_SIZES: [Skin['fontSize'], string, number][] = [['sm', '작게', 14], ['md', '보통', 15], ['lg', '크게', 16.5]];
+
+export const isHex = (v: string) => /^#[0-9a-fA-F]{6}$/.test(v);
+
+function luminance(hex: string): number {
+  const n = parseInt(hex.slice(1), 16);
+  const lin = (c: number) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+}
+
+/** 두 색의 대비(1~21). 색 모양이 틀리면 0. */
+export function contrast(a: string, b: string): number {
+  if (!isHex(a) || !isHex(b)) return 0;
+  const la = luminance(a), lb = luminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+/** 고객 화면에서 글자가 잘 안 보일 조합. 본문 글자는 4.5:1, 굵고 큰 강조 글자는 3:1 을 기준으로 본다. */
+export function contrastWarnings(skin: Skin): string[] {
+  const pairs: [string, ColorKey, ColorKey, number][] = [
+    ['봇 말풍선', 'botFg', 'botBg', 4.5],
+    ['고객 말풍선', 'meFg', 'meBg', 4.5],
+    ['위쪽 띠', 'headerFg', 'headerBg', 4.5],
+    ['대표색 강조 글자', 'brand', 'sheetBg', 3],
+  ];
+  return pairs
+    .map(([name, fg, bg, min]) => ({ name, min, ratio: contrast(skin[fg], skin[bg]) }))
+    .filter((p) => p.ratio > 0 && p.ratio < p.min)
+    .map((p) => `${p.name}: 글자와 배경의 대비가 ${p.ratio.toFixed(1)}:1 입니다. ${p.min}:1 이상이어야 읽기 편합니다.`);
+}

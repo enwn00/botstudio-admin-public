@@ -1,12 +1,13 @@
 // Laravel API(/api/v1) 호출. 브라우저는 Next 와 같은 출처로 부르고, next.config.ts rewrites 가 nginx → Laravel 로 넘긴다.
 import { clone } from './util';
 import { normalizeGraph } from './graph';
+import type { BotSettings } from './settings';
 import type { Bot, Flow, FlowKind, Graph, PublishHistory } from './types';
 
 const BASE = '/api/v1';
 
 export interface ApiFlow { id: string; name: string; kind: FlowKind; active: boolean; graph: Graph; live: { ver: number; graph: Graph; at: string } | null; updated: string }
-export interface ApiBot extends Omit<Bot, 'flows' | 'evalRun'> { flows: ApiFlow[] }
+export interface ApiBot extends Omit<Bot, 'flows' | 'evalRun'> { flows: ApiFlow[]; settings: BotSettings }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(BASE + path, {
@@ -26,7 +27,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 export const api = {
   bots: () => request<ApiBot[]>('GET', '/bots'),
   createBot: (bot: unknown) => request<ApiBot>('POST', '/bots', bot),
-  patchBot: (botId: string, patch: Partial<Pick<Bot, 'name' | 'desc' | 'channels' | 'intents' | 'contexts' | 'evals'>>) => request<ApiBot>('PATCH', `/bots/${botId}`, patch),
+  patchBot: (botId: string, patch: Partial<Pick<Bot, 'name' | 'desc' | 'channels' | 'intents' | 'contexts' | 'evals'>> & { settings?: BotSettings }) => request<ApiBot>('PATCH', `/bots/${botId}`, patch),
   createFlow: (botId: string, flow: { id: string; name: string; kind: FlowKind; active: boolean; graph: Graph }) => request<ApiFlow>('POST', `/bots/${botId}/flows`, flow),
   saveFlow: (botId: string, flowId: string, patch: { name?: string; active?: boolean; graph?: Graph }) => request<ApiFlow>('PUT', `/bots/${botId}/flows/${flowId}`, patch),
   deleteFlow: (botId: string, flowId: string) => request<{ deleted: string }>('DELETE', `/bots/${botId}/flows/${flowId}`),
@@ -39,6 +40,9 @@ export function toClientFlow(f: ApiFlow): Flow {
   return { ...f, graph, saved: clone(graph), savedName: f.name, live: f.live ? { ...f.live, graph: normalizeGraph(f.live.graph) } : null, dirty: false };
 }
 
+/** 화면이 쓰는 봇 모양으로 바꾼다. 스킨 · 인트로(settings)는 봇에 넣지 않고 store 의 SETTINGS 에 따로 둔다. */
 export function toClientBot(b: ApiBot): Bot {
-  return { ...b, flows: b.flows.map(toClientFlow), evalRun: null };
+  const bot: Bot & { settings?: BotSettings } = { ...b, flows: b.flows.map(toClientFlow), evalRun: null };
+  delete bot.settings;
+  return bot;
 }

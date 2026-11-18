@@ -12,10 +12,12 @@ import { ED, S, curBot, emit } from '@/lib/store';
 import type { Flow } from '@/lib/types';
 import { Icon } from './icons';
 import { PageHead } from './PageHead';
+import SkinPage from './SkinPage';
 
 export function Page() {
   switch (S.route) {
     case 'bots': return <BotsPage />;
+    case 'skin': return <SkinPage />;
     case 'flows': return <FlowsPage />;
     case 'intents': return <IntentsPage />;
     case 'contexts': return <VariablesPage />;
@@ -37,7 +39,7 @@ const unpublished = (f: Flow) => !f.live || gkey(f.graph) !== gkey(f.live.graph)
 function BotsPage() {
   return (
     <div className="pg">
-      <PageHead title="봇 목록" inBot={false} desc="봇을 고르면 그 봇의 대시보드로 들어갑니다. 시나리오 · 인텐트 · 변수는 봇마다 따로 있습니다.">
+      <PageHead title="봇 목록" inBot={false} desc="봇을 고르면 그 봇의 대시보드로 들어갑니다. 시나리오 · 인텐트 · 변수 · 스킨은 봇마다 따로 있습니다.">
         <button className="btn ghost" onClick={() => { if (window.confirm('봇 · 시나리오 · 공개 이력을 처음 데이터로 되돌립니다. 지금까지 저장 · 공개한 내용은 사라집니다. 되돌릴까요?')) void resetDemo(); }} title="개발용 — 데이터베이스를 처음 데이터로 되돌립니다">처음 데이터로 되돌리기</button>
         <button className="btn pri" onClick={openNewBot}><Icon name="plus" size={16} />새 봇 만들기</button>
       </PageHead>
@@ -95,9 +97,10 @@ function HomePage() {
         </div>
         <div className="card">
           <h3>챗봇 페이지</h3>
-          <p>고객이 보는 화면입니다. <b>공개한 버전</b>으로 열립니다.</p>
+          <p>고객이 보는 화면입니다. <b>공개한 버전</b>과 저장한 스킨 · 인트로로 열립니다.</p>
           <div className="rowline">
             <a className="btn" href={chatUrl(bot.id)} target="_blank" rel="noreferrer"><Icon name="external" size={16} />챗봇 페이지 열기</a>
+            <button className="btn ghost" onClick={() => go('skin')}>스킨 · 인트로 고치기</button>
           </div>
           <h3 style={{ marginTop: 8 }}>최근 공개</h3>
           {bot.history.length ? <ul>{bot.history.slice(0, 5).map((h, i) => <li key={i}><b>{h.flow} v{h.ver}</b> · {h.at}<br />{h.memo || '메모 없음'}</li>)}</ul> : <p>공개 이력이 없습니다.</p>}

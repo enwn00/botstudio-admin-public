@@ -1,0 +1,224 @@
+'use client';
+
+// 스킨 · 인트로 — 챗봇 페이지(botstudio-chat)에 보이는 색 · 모양 · 인사 · 빠른 메뉴를 고친다.
+// 값은 서버의 봇 설정(settings)에 저장하고, 챗봇 페이지는 그 값을 읽어 그린다. 오른쪽 미리보기는 저장 전의 값을 바로 보여 준다.
+import { editSettings, revertSettings, saveSettings, settingsDirty, settingsView } from '@/lib/actions';
+import { chatUrl } from '@/lib/links';
+import { classify } from '@/lib/rules';
+import { COLOR_FIELDS, FONT_SIZES, MAX_MENUS, MENU_ICONS, PRESETS, contrastWarnings, isHex, type BotSettings, type ColorKey, type Skin } from '@/lib/settings';
+import { S, curBot } from '@/lib/store';
+import { BotFace, Icon } from './icons';
+import { PageHead } from './PageHead';
+
+const lines = (text: string) => text.split('\n');
+const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+/** 미리보기의 날짜 칩 — 챗봇 페이지와 같은 모양(화면을 연 날) */
+const TODAY = (() => { const d = new Date(), p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} (${DOW[d.getDay()]})`; })();
+
+export default function SkinPage() {
+  const bot = curBot(), st = settingsView();
+  if (!st) return <div className="pg"><PageHead title="스킨 · 인트로" group="봇 설정" /><div className="empty">이 봇의 설정을 불러오지 못했습니다. 새로 고쳐 주세요.</div></div>;
+
+  const { skin, intro } = st, dirty = settingsDirty();
+  const badColors = COLOR_FIELDS.filter(([k]) => !isHex(skin[k])).map(([, name]) => name);
+  const badMenus = intro.menus.some((m) => !m.label.trim() || !m.say.trim());
+  const warns = contrastWarnings(skin);
+  const canSave = dirty && !S.saving && !badColors.length && !badMenus;
+
+  const setColor = (key: ColorKey, value: string) => editSettings((d) => { d.skin[key] = value; d.skin.preset = 'custom'; });
+  const setSkin = <K extends keyof Skin>(key: K, value: Skin[K]) => editSettings((d) => { d.skin[key] = value; });
+  const moveMenu = (i: number, by: number) => editSettings((d) => { const m = d.intro.menus, j = i + by; if (j < 0 || j >= m.length) return; [m[i], m[j]] = [m[j], m[i]]; });
+
+  return (
+    <div className="pg">
+      <PageHead title="스킨 · 인트로" group="봇 설정" desc="고객이 보는 챗봇 페이지의 색과 첫 화면입니다. 저장하면 바로 챗봇 페이지에 반영됩니다(시나리오처럼 공개 단계가 따로 없습니다).">
+        {dirty && <span className="chip warn">저장 안 됨</span>}
+        <button className="btn ghost" onClick={revertSettings} disabled={!dirty || S.saving}>되돌리기</button>
+        <a className="btn" href={chatUrl(bot.id)} target="_blank" rel="noreferrer"><Icon name="external" size={16} />챗봇 페이지 열기</a>
+        <button className="btn pri" onClick={() => void saveSettings()} disabled={!canSave}>{S.saving ? '저장 중…' : '저장'}</button>
+      </PageHead>
+
+      {S.settingsError && <div className="notice warn" role="alert"><Icon name="alert" /><span><b>저장하지 못했습니다.</b> {S.settingsError}</span></div>}
+
+      <div className="sked">
+        <div className="sked-main">
+          <section className="sgroup" aria-label="스킨">
+            <h2>스킨</h2>
+            <div className="srow">
+              <div className="sk">색 묶음<small>고른 뒤 아래에서 하나씩 고칠 수 있습니다</small></div>
+              <div className="sv">
+                <div className="presets">
+                  {PRESETS.map((p) => (
+                    <button key={p.id} type="button" className="preset" aria-pressed={skin.preset === p.id} onClick={() => editSettings((d) => { Object.assign(d.skin, p.colors); d.skin.preset = p.id; })}>
+                      <i style={{ background: `linear-gradient(135deg, ${p.colors.brand} 50%, ${p.colors.headerBg} 50%)` }} />{p.name}
+                    </button>
+                  ))}
+                  {skin.preset === 'custom' && <span className="chip">직접 고른 색</span>}
+                </div>
+              </div>
+            </div>
+            <div className="srow">
+              <div className="sk">색<small>#RRGGBB</small></div>
+              <div className="sv">
+                <div className="colors">
+                  {COLOR_FIELDS.map(([key, name, where]) => (
+                    <label key={key} className="colorf">
+                      <span>{name}{where && <small className="help"> · {where}</small>}</span>
+                      <div>
+                        <input type="color" value={isHex(skin[key]) ? skin[key] : '#000000'} onChange={(e) => setColor(key, e.target.value.toUpperCase())} aria-label={`${name} 고르기`} />
+                        <input className="ctl" value={skin[key]} maxLength={7} spellCheck={false} onChange={(e) => setColor(key, e.target.value.trim())} aria-label={`${name} 색 값`} aria-invalid={!isHex(skin[key])} />
+                        {!isHex(skin[key]) && <span className="tag-err">형식 확인</span>}
+                      </div>
+                    </label>
+                  ))}
+                </div>
+                {warns.map((w) => <p key={w} className="tag-warn" style={{ fontWeight: 500 }}>{w}</p>)}
+              </div>
+            </div>
+            <div className="srow">
+              <div className="sk">말풍선 둥글기</div>
+              <div className="sv">
+                <div className="rowline">
+                  <input type="range" min={0} max={24} step={1} value={skin.radius} onChange={(e) => setSkin('radius', Number(e.target.value))} aria-label="말풍선 둥글기" style={{ width: 220 }} />
+                  <span style={{ fontVariantNumeric: 'tabular-nums' }}>{skin.radius}px</span>
+                </div>
+              </div>
+            </div>
+            <div className="srow">
+              <div className="sk">글자 크기</div>
+              <div className="sv">
+                <div className="seg">{FONT_SIZES.map(([k, name, px]) => <button key={k} type="button" aria-pressed={skin.fontSize === k} onClick={() => setSkin('fontSize', k)}>{name} · {px}px</button>)}</div>
+              </div>
+            </div>
+            <div className="srow">
+              <div className="sk">채팅창 제목<small>비우면 봇 이름</small></div>
+              <div className="sv"><input className="ctl w-m" value={skin.title} maxLength={30} placeholder={bot.name} onChange={(e) => setSkin('title', e.target.value)} aria-label="채팅창 제목" /></div>
+            </div>
+            <div className="srow">
+              <div className="sk">입력창 안내 글</div>
+              <div className="sv"><input className="ctl w-m" value={skin.placeholder} maxLength={40} onChange={(e) => setSkin('placeholder', e.target.value)} aria-label="입력창 안내 글" /></div>
+            </div>
+            <div className="srow">
+              <div className="sk">보낸 시각 표시</div>
+              <div className="sv"><label className="rowline"><span className="switch"><input type="checkbox" checked={skin.showTime} onChange={(e) => setSkin('showTime', e.target.checked)} aria-label="보낸 시각 표시" /><span /></span>{skin.showTime ? '고객 말 옆에 시각을 보여 줍니다' : '시각을 보여 주지 않습니다'}</label></div>
+            </div>
+          </section>
+
+          <section className="sgroup" aria-label="인트로">
+            <h2>인트로 <span className="help">대화방을 열면 처음 보이는 인사와 빠른 메뉴</span></h2>
+            <div className="srow">
+              <div className="sk">인트로 사용</div>
+              <div className="sv">
+                <label className="rowline"><span className="switch"><input type="checkbox" checked={intro.use} onChange={(e) => editSettings((d) => { d.intro.use = e.target.checked; })} aria-label="인트로 사용" /><span /></span>{intro.use ? '인사말과 빠른 메뉴로 시작합니다' : '「시작 인사」 시나리오로 시작합니다'}</label>
+              </div>
+            </div>
+            {intro.use && (
+              <>
+                <div className="srow">
+                  <div className="sk">인사말<small>줄을 바꿔 여러 줄로</small></div>
+                  <div className="sv"><textarea className="ctl w-m" rows={3} value={intro.greeting} onChange={(e) => editSettings((d) => { d.intro.greeting = e.target.value; if (!lines(e.target.value).includes(d.intro.highlight)) d.intro.highlight = ''; })} aria-label="인사말" /></div>
+                </div>
+                <div className="srow">
+                  <div className="sk">강조할 줄<small>대표색으로 보입니다</small></div>
+                  <div className="sv">
+                    <select className="ctl w-m" value={intro.highlight} onChange={(e) => editSettings((d) => { d.intro.highlight = e.target.value; })} aria-label="강조할 줄">
+                      <option value="">강조 없음</option>
+                      {[...new Set(lines(intro.greeting).filter((l) => l.trim()))].map((l) => <option key={l} value={l}>{l}</option>)}
+                    </select>
+                  </div>
+                </div>
+                <div className="srow">
+                  <div className="sk">보조 문장</div>
+                  <div className="sv"><textarea className="ctl w-m" rows={2} value={intro.sub} onChange={(e) => editSettings((d) => { d.intro.sub = e.target.value; })} aria-label="보조 문장" /></div>
+                </div>
+                <div className="srow wide">
+                  <div className="sk">빠른 메뉴 <span className="chip">{intro.menus.length} / {MAX_MENUS}</span><small>버튼을 누르면 「보낼 말」이 고객이 친 것처럼 들어갑니다. 인텐트 예시 문장과 맞추면 그 시나리오가 시작됩니다.</small></div>
+                  <div className="sv">
+                    <div className="mrows">
+                      {intro.menus.length > 0 && <div className="mrow head"><span>아이콘</span><span>버튼 이름</span><span>보낼 말</span><span /></div>}
+                      {intro.menus.map((m, i) => (
+                        <MenuRow key={i} i={i} last={i === intro.menus.length - 1} menu={m} moveMenu={moveMenu} />
+                      ))}
+                    </div>
+                    <button className="btn sm" disabled={intro.menus.length >= MAX_MENUS} onClick={() => editSettings((d) => { d.intro.menus.push({ icon: 'help', label: '', say: '' }); })}><Icon name="plus" size={16} />메뉴 추가</button>
+                    {badMenus && <p className="tag-err" style={{ fontWeight: 500 }}>버튼 이름과 보낼 말을 모두 넣어야 저장할 수 있습니다.</p>}
+                  </div>
+                </div>
+              </>
+            )}
+          </section>
+        </div>
+
+        <aside className="pvwrap" aria-label="미리보기">
+          <div className="cap"><span>미리보기</span><span className="help">저장 전 모습 · 눌러지지 않습니다</span></div>
+          <Preview settings={st} botName={bot.name} />
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function MenuRow({ i, last, menu, moveMenu }: { i: number; last: boolean; menu: BotSettings['intro']['menus'][number]; moveMenu: (i: number, by: number) => void }) {
+  const say = menu.say.trim(), r = say ? classify(say, curBot()) : null;
+  const where = !r ? '' : r.kind === 'intent' ? `→ 「${r.flow ? r.flow.name : r.intent}」 시나리오${r.flow ? '' : '(연결된 시나리오 없음)'}` : r.kind === 'doc' ? `→ 문서로 답함(${r.doc.name})` : r.kind === 'handoff' ? '→ 상담사 연결' : '→ 알아듣지 못함 — 인텐트 예시 문장과 맞춰 주세요';
+  return (
+    <>
+      <div className="mrow">
+        <select className="ctl" value={menu.icon} onChange={(e) => editSettings((d) => { d.intro.menus[i].icon = e.target.value; })} aria-label={`메뉴 ${i + 1} 아이콘`}>
+          {MENU_ICONS.map(([k, name]) => <option key={k} value={k}>{name}</option>)}
+        </select>
+        <input className="ctl" value={menu.label} maxLength={14} placeholder="예: 예약 변경" onChange={(e) => editSettings((d) => { d.intro.menus[i].label = e.target.value; })} aria-label={`메뉴 ${i + 1} 버튼 이름`} />
+        <input className="ctl" value={menu.say} maxLength={60} placeholder="예: 예약 변경하고 싶어요" onChange={(e) => editSettings((d) => { d.intro.menus[i].say = e.target.value; })} aria-label={`메뉴 ${i + 1} 보낼 말`} />
+        <span className="mini">
+          <button type="button" className="iconbtn" disabled={i === 0} onClick={() => moveMenu(i, -1)} aria-label={`메뉴 ${i + 1} 위로`} title="위로"><Icon name="up" size={16} /></button>
+          <button type="button" className="iconbtn" disabled={last} onClick={() => moveMenu(i, 1)} aria-label={`메뉴 ${i + 1} 아래로`} title="아래로"><Icon name="down" size={16} /></button>
+          <button type="button" className="iconbtn" onClick={() => editSettings((d) => { d.intro.menus.splice(i, 1); })} aria-label={`메뉴 ${i + 1} 지우기`} title="지우기"><Icon name="trash" size={16} /></button>
+        </span>
+      </div>
+      {where && <p className={'mwhere ' + (r?.kind === 'none' ? 'tag-warn' : 'help')}>{where}</p>}
+    </>
+  );
+}
+
+/** 챗봇 페이지를 줄여 그린 미리보기 — 색 · 둥글기 · 글자 크기 · 인사 · 빠른 메뉴가 어떻게 보일지만 보여 준다. */
+function Preview({ settings, botName }: { settings: BotSettings; botName: string }) {
+  const { skin, intro } = settings;
+  const safe = (k: ColorKey, fallback: string) => (isHex(skin[k]) ? skin[k] : fallback);
+  const fs = FONT_SIZES.find(([k]) => k === skin.fontSize)?.[2] ?? 15;
+  const vars = {
+    '--pv-brand': safe('brand', '#0A78C2'), '--pv-header-bg': safe('headerBg', '#BCD7E4'), '--pv-header-fg': safe('headerFg', '#2F4A5A'), '--pv-sheet-bg': safe('sheetBg', '#FFFFFF'),
+    '--pv-bot-bg': safe('botBg', '#F1F3F5'), '--pv-bot-fg': safe('botFg', '#16191D'), '--pv-me-bg': safe('meBg', '#0A78C2'), '--pv-me-fg': safe('meFg', '#FFFFFF'),
+    '--pv-radius': skin.radius + 'px', '--pv-fs': fs + 'px',
+  } as React.CSSProperties;
+  const brand = safe('brand', '#0A78C2');
+  return (
+    <div className="pv" style={vars} inert>
+      <div className="pv-band">{skin.title || botName}</div>
+      <div className="pv-sheet">
+        <div className="pv-scroll">
+          <div className="pv-date">{TODAY}</div>
+          {intro.use ? (
+            <>
+              <div className="pv-hello">
+                <div>
+                  <p className="big">{lines(intro.greeting).map((l, i) => <span key={i}>{l && l === intro.highlight ? <em>{l}</em> : l}<br /></span>)}</p>
+                  <p className="sub">{lines(intro.sub).map((l, i) => <span key={i}>{l}<br /></span>)}</p>
+                </div>
+                <BotFace size={76} color={brand} />
+              </div>
+              {intro.menus.length > 0 && <div className="pv-menus">{intro.menus.map((m, i) => <span key={i}><Icon name={m.icon || 'help'} />{m.label || '버튼 이름'}</span>)}</div>}
+            </>
+          ) : (
+            <div className="pv-bot"><BotFace size={34} color={brand} /><div>안녕하세요, {botName}예요. 무엇을 도와드릴까요?</div></div>
+          )}
+          <div className="pv-me">{skin.showTime ? <small>14:02</small> : <span />}<div>회의실 요금이 얼마예요?</div></div>
+          <div className="pv-bot"><BotFace size={34} color={brand} /><div>회의실은 4인실 기준 1시간 12,000원이에요. 회원은 20% 할인됩니다.</div></div>
+        </div>
+        <div className="pv-dock">
+          <div className="pv-quick"><span><Icon name="headset" size={16} />상담사 채팅</span><span><Icon name="home" size={16} />처음으로</span></div>
+          <div className="pv-input">{skin.placeholder}</div>
+        </div>
+      </div>
+    </div>
+  );
+}

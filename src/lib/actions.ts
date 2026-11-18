@@ -6,7 +6,8 @@ import { checkCode, choose, exitForm, newSession, pickItem, sendCode, sessStart,
 import { GB, NODE_W, TEMPLATES, autoLayout, gkey, nodeHeight, setEdge, edgeFrom, startOf, systemFlowPayloads, type NewFlowPayload } from './graph';
 import { eulreul, eunneun } from './josa';
 import { allVars, botVarUsage, classify, evalExpectOk, isRegistered } from './rules';
-import { ED, S, SESS, curBot, curFlow, emit, flowById, selNode, toast, type RightTab, type Route } from './store';
+import type { BotSettings } from './settings';
+import { ED, S, SESS, SETTINGS, curBot, curFlow, emit, flowById, selNode, toast, type RightTab, type Route } from './store';
 import type { Flow, FlowKind, GNode, Graph, NodeType } from './types';
 import { clone, newId } from './util';
 
@@ -17,6 +18,7 @@ export async function loadBots() {
   try {
     const bots = await api.bots();
     S.bots = bots.map(toClientBot);
+    SETTINGS.saved = Object.fromEntries(bots.map((b) => [b.id, b.settings]));
     if (!S.bots.some((b) => b.id === S.botId)) S.botId = S.bots[0]?.id || '';
     S.loadError = '';
   } catch (e) {
@@ -30,7 +32,7 @@ export async function resetDemo() {
   try {
     await api.resetDemo();
     Object.assign(S, { route: 'bots', flowId: null, botId: 'b1', modal: null });
-    SESS.test = null;
+    SESS.test = null; SETTINGS.draft = {}; S.settingsError = '';
     await loadBots();
     toast('처음 데이터로 되돌렸습니다');
   } catch (e) { toast('되돌리지 못했습니다: ' + message(e)); }
@@ -50,7 +52,7 @@ export function go(route: Route, flowId?: string) {
 }
 
 export function switchBot(id: string) {
-  Object.assign(S, { botId: id, flowSearch: '', flowFilter: '전체', confirmDel: null, intentQ: '', knowledgeQ: '' });
+  Object.assign(S, { botId: id, flowSearch: '', flowFilter: '전체', confirmDel: null, intentQ: '', knowledgeQ: '', settingsError: '' });
 }
 
 /* ── 편집: 되돌리기 · 저장 안 됨 ── */
@@ -281,6 +283,7 @@ export async function createBot(m: Record<string, unknown>): Promise<string | nu
   try {
     const res = await api.createBot({ name, desc: String(m.desc || '').trim(), channels, ...payload });
     S.bots.push(toClientBot(res));
+    SETTINGS.saved[res.id] = res.settings;
     switchBot(res.id);
     S.modal = null; S.route = 'flows';
     toast(`「${name}」 봇을 만들었습니다`);
@@ -292,6 +295,29 @@ async function patchBot(patch: Parameters<typeof api.patchBot>[1], done: string)
   try { await api.patchBot(curBot().id, patch); toast(done); }
   catch (e) { toast('저장하지 못했습니다: ' + message(e)); }
   emit();
+}
+
+/* ── 스킨 · 인트로(챗봇 페이지에 보이는 설정) ── */
+export const savedSettings = (botId = S.botId): BotSettings | undefined => SETTINGS.saved[botId];
+export const settingsDirty = (botId = S.botId) => !!SETTINGS.draft[botId] && JSON.stringify(SETTINGS.draft[botId]) !== JSON.stringify(SETTINGS.saved[botId]);
+/** 지금 화면에 보여 줄 값 — 고치는 중이면 그 값, 아니면 저장된 값 */
+export const settingsView = (botId = S.botId): BotSettings | undefined => SETTINGS.draft[botId] || SETTINGS.saved[botId];
+export function editSettings(fn: (d: BotSettings) => void) {
+  const id = S.botId, saved = SETTINGS.saved[id]; if (!saved) return;
+  if (!SETTINGS.draft[id]) SETTINGS.draft[id] = clone(saved);
+  fn(SETTINGS.draft[id]);
+  emit();
+}
+export function revertSettings() { delete SETTINGS.draft[S.botId]; S.settingsError = ''; emit(); }
+export async function saveSettings() {
+  const id = S.botId, draft = SETTINGS.draft[id]; if (!draft || S.saving) return;
+  S.saving = true; S.settingsError = ''; emit();
+  try {
+    const res = await api.patchBot(id, { settings: draft });
+    SETTINGS.saved[id] = res.settings; delete SETTINGS.draft[id];
+    toast('스킨 · 인트로를 저장했습니다. 챗봇 페이지를 새로 열면 바뀐 모습으로 보입니다.');
+  } catch (e) { S.settingsError = message(e); }
+  S.saving = false; emit();
 }
 
 export function addExample(intentName: string, text: string) {

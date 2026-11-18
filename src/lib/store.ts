@@ -2,10 +2,11 @@
 // 그래프 편집은 한 번에 여러 칸을 바꾸는 일이 많아, 불변 갱신 대신 이 방식을 그대로 옮겼다(규모가 커지면 상태 라이브러리로 나눈다).
 import { useSyncExternalStore } from 'react';
 import type { Session } from './engine';
+import type { BotSettings } from './settings';
 import type { Bot, Point } from './types';
 
 /** 화면 — `refs`(규칙 · 참고)만 봇과 상관없는 화면이고, 나머지는 지금 고른 봇의 화면이다. */
-export type Route = 'bots' | 'home' | 'flows' | 'editor' | 'intents' | 'contexts' | 'parts' | 'knowledge' | 'release' | 'logs' | 'refs';
+export type Route = 'bots' | 'home' | 'skin' | 'flows' | 'editor' | 'intents' | 'contexts' | 'parts' | 'knowledge' | 'release' | 'logs' | 'refs';
 export type RightTab = 'props' | 'test' | 'problems' | 'vars' | 'ai';
 export type Selection = { kind: 'node' | 'edge'; id: string } | null;
 
@@ -29,6 +30,8 @@ export const S = {
   loading: true,
   loadError: '',
   saving: false,
+  /** 스킨 · 인트로를 저장할 때 서버가 돌려준 검사 문장 */
+  settingsError: '',
   toast: null as { text: string; key: number } | null,
 };
 
@@ -55,6 +58,9 @@ export const ED = {
 };
 
 export const SESS: { test: Session | null } = { test: null };
+
+/** 봇별 스킨 · 인트로. `saved` 는 서버에 있는 값, `draft` 는 고치는 중인 값(저장하거나 되돌리면 지운다). */
+export const SETTINGS: { saved: Record<string, BotSettings>; draft: Record<string, BotSettings> } = { saved: {}, draft: {} };
 
 let version = 0;
 const listeners = new Set<() => void>();
