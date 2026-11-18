@@ -12,10 +12,11 @@
 ```
 src/app/                 layout · page · globals.css(색 · 틀 · 공통 부품 · 목록 화면) · editor.css(편집기 · 테스트 대화)
 src/components/          Studio(상단 메뉴 · 왼쪽 메뉴) · PageHead(페이지 머리) · pages(목록 화면들) · SkinPage(스킨 · 인트로)
+                         NluPages(인텐트 · 엔터티)
                          Modals · Chat(테스트 대화) · RefsTab(규칙 · 참고) · icons
 src/components/editor/   Editor · Canvas · Inspector · Panels(테스트 · 문제 · 변수 · AI)
 src/lib/                 types · store · actions · api · settings(스킨 · 인트로) · labels(화면 이름) · links(챗봇 페이지 주소)
-                         engine · rules · graph · catalog · ai · josa
+                         engine · nlu(엔터티 뽑기 · 인텐트 고르기) · rules · graph · catalog · ai · josa
 public/prototype-v2.html 화면 시안 v2(비교용 사본)
 docker/                  개발용 이미지 · entrypoint
 ```
@@ -26,7 +27,8 @@ docker/                  개발용 이미지 · entrypoint
 |---|---|---|
 | — | 봇 목록 · 대시보드 | 서버 |
 | 봇 설정 | 스킨 · 인트로(색 묶음 · 색 8개 · 둥글기 · 글자 크기 · 인사말 · 빠른 메뉴, 저장 전 미리보기) | 서버(`bots.settings`) — 저장하면 챗봇 페이지에 반영 |
-| 대화 설계 | 시나리오(목록 · 편집기) · 인텐트 · 변수 | 서버 |
+| 대화 설계 | 시나리오 · 모듈(목록 · 편집기 — 「모듈 호출」 노드, 종료 노드의 결과 이름) | 서버 |
+| 대화 설계 | 인텐트(예시 문장 · 슬롯 · 간편 답변 · 학습 · 의도 테스트 · 추론 기준) · 엔터티(목록 · 정규식 · 추출 시험) · 변수 | 서버 |
 | 대화 설계 | API 도구 · 지식(문서) | 아직 코드에 넣어 둔 값(`lib/catalog.ts`) |
 | 운영 | 테스트 · 배포(평가 세트 · 공개 이력) | 서버 |
 | 운영 | 대화 기록 | 예시 데이터(대화 저장 전) |
@@ -46,6 +48,7 @@ docker/                  개발용 이미지 · entrypoint
 | 변수 | `contexts` |
 | API 도구 | `PARTS`(route `parts`) |
 | 기본 흐름 · 「못 알아들었을 때」 | kind `시작` · `폴백` · `상담사` |
+| 시나리오 · 모듈 | kind `일반` · `모듈` |
 
 ## 화면 상태를 다루는 방식
 
@@ -65,6 +68,6 @@ TypeScript 7 은 아직 프로그래밍 API 가 없어, ESLint 와 Next 빌드�
 
 ## 지금 상태
 
-시안 v2(`public/prototype-v2.html`)에서 옮긴 것: 틀(상단 메뉴 · 왼쪽 메뉴 · 페이지 머리), 글자 · 색 기준, 용어, 스킨 · 인트로 화면.
-아직 안 옮긴 것: 엔터티, 예시 문장 학습, 모듈, 통계, 대화 로그, 사용자 · 권한 — 서버 데이터가 먼저 필요합니다(`botstudio-docker/docs/설계_프로젝트_분리.md` 의 3~5단계).
+시안 v2(`public/prototype-v2.html`)에서 옮긴 것: 틀(상단 메뉴 · 왼쪽 메뉴 · 페이지 머리), 글자 · 색 기준, 용어, 스킨 · 인트로, 인텐트(예시 문장 · 학습 · 되묻기 구간), 엔터티, 모듈.
+아직 안 옮긴 것: 통계, 대화 로그, 학습 추천, 사용자 · 권한 — 대화를 서버에 저장하는 일이 먼저 필요합니다(`botstudio-docker/docs/설계_프로젝트_분리.md` 의 4~5단계).
 대화 엔진(`src/lib/engine.ts`)은 `botstudio-chat` 에 같은 사본이 있습니다. 서버로 옮기기 전까지는 두 곳을 같이 고칩니다.
