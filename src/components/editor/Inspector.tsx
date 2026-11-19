@@ -4,6 +4,7 @@ import { useRef } from 'react';
 import { armUndo, deleteSel, dupNode, go, markDirty, missingToHandoff, mutate, restartTest } from '@/lib/actions';
 import { DOCS, FIELD_TYPES, LIST_COLUMNS, PARTS, TYPES, moduleExits, partById, portTone, portsOf } from '@/lib/catalog';
 import { ancestors, edgeFrom, setEdge, startOf } from '@/lib/graph';
+import { iga } from '@/lib/josa';
 import { OPS, OPS_BY_TYPE, allVars, branchSentence, isRegistered, moduleUsers, noValue, type Branch, type CondRow, visibleSentence } from '@/lib/rules';
 import { ED, curBot, curFlow, emit, selNode, toast } from '@/lib/store';
 import type { Flow, GNode, VarInfo } from '@/lib/types';
@@ -274,8 +275,8 @@ export default function Inspector() {
           </label>
           {mf ? (
             <>
-              <p className="help">「{mf.name}」이 끝나면 결과 {moduleExits(mf.id, bot.flows).map((x) => `「${x}」`).join(' ')} 중 하나로 여기에 돌아옵니다. 모듈 안에서 받은 값은 그대로 쓸 수 있습니다.</p>
-              {!mf.live && <p className="help tag-warn">이 모듈은 아직 공개 전입니다. 모듈을 먼저 공개해야 이 시나리오를 공개할 수 있습니다.</p>}
+              <p className="help">「{mf.name}」{iga(mf.name)} 끝나면 결과 {moduleExits(mf.id, bot.flows).map((x) => `「${x}」`).join(' ')} 중 하나로 여기에 돌아옵니다. 모듈 안에서 받은 값은 그대로 쓸 수 있습니다.</p>
+              {!mf.live && <p className="help tag-err">이 모듈은 아직 공개 전입니다. 모듈을 먼저 공개해야 이 시나리오를 공개할 수 있습니다.</p>}
               <div><button className="btn xs" onClick={() => go('editor', mf.id)}>모듈 열기</button></div>
             </>
           ) : <p className="help">{mods.length ? '여러 시나리오에서 되풀이되는 단계(본인 확인 등)를 모듈로 만들어 두고 부릅니다.' : '아직 모듈이 없습니다. 시나리오 목록의 [새 시나리오] → 「모듈」로 만듭니다.'}</p>}
