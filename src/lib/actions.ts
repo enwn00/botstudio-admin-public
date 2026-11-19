@@ -346,8 +346,9 @@ export async function saveSettings() {
   try {
     const res = await api.patchBot(id, { settings: draft });
     SETTINGS.saved[id] = res.settings; delete SETTINGS.draft[id];
-    toast('스킨 · 인트로를 저장했습니다. 챗봇 페이지를 새로 열면 바뀐 모습으로 보입니다.');
-    void refreshRelease();
+    await refreshRelease(id);
+    // 저장은 설계 서비스에 된 것이고, 고객 화면에 나가려면 대화 실행 서비스가 릴리스를 받아야 한다 — 못 받았으면 저장한 자리에서 알려 준다
+    toast(RELEASES[id]?.pending ? '저장했습니다. 다만 대화 실행 서비스에 아직 반영되지 않았습니다 — 화면 위의 안내를 확인하세요.' : '스킨 · 인트로를 저장했습니다. 챗봇 페이지를 새로 열면 바뀐 모습으로 보입니다.');
   } catch (e) { S.settingsError = message(e); }
   S.saving = false; emit();
 }

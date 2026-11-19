@@ -10,6 +10,7 @@ import { S, curBot } from '@/lib/store';
 import type { Bot } from '@/lib/types';
 import { BotFace, Icon } from './icons';
 import { PageHead } from './PageHead';
+import { ReleaseLine } from './ReleaseLine';
 
 const lines = (text: string) => text.split('\n');
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
@@ -32,13 +33,14 @@ export default function SkinPage() {
 
   return (
     <div className="pg">
-      <PageHead title="스킨 · 인트로" group="봇 설정" desc="고객이 보는 챗봇 페이지의 색과 첫 화면입니다. 저장하면 바로 챗봇 페이지에 반영됩니다(시나리오처럼 공개 단계가 따로 없습니다).">
+      <PageHead title="스킨 · 인트로" group="봇 설정" desc="고객이 보는 챗봇 페이지의 색과 첫 화면입니다. 저장하면 새 릴리스로 고객 화면에 나갑니다(시나리오처럼 공개 단계가 따로 없습니다). 반영됐는지는 아래에 보입니다.">
         {dirty && <span className="chip warn">저장 안 됨</span>}
         <button className="btn ghost" onClick={revertSettings} disabled={!dirty || S.saving}>되돌리기</button>
         <a className="btn" href={chatUrl(bot.id)} target="_blank" rel="noreferrer"><Icon name="external" size={16} />챗봇 페이지 열기</a>
         <button className="btn pri" onClick={() => void saveSettings()} disabled={!canSave}>{S.saving ? '저장 중…' : '저장'}</button>
       </PageHead>
 
+      {!dirty && <ReleaseLine />}
       {S.settingsError && <div className="notice warn" role="alert"><Icon name="alert" /><span><b>저장하지 못했습니다.</b> {S.settingsError}</span></div>}
 
       <div className="sked">

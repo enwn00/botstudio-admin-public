@@ -1,15 +1,16 @@
 'use client';
 
 import { useState } from 'react';
-import { addExample, copyFlow, deleteFlow, go, redeliverRelease, registerAllContexts, registerContext, resetDemo, runEval, switchBot, toggleFlow, untrainedCount } from '@/lib/actions';
+import { addExample, copyFlow, deleteFlow, go, registerAllContexts, registerContext, resetDemo, runEval, switchBot, toggleFlow, untrainedCount } from '@/lib/actions';
 import { BASIC_PARTS, DOCS, PARTS, searchDocs } from '@/lib/catalog';
 import { gkey, startIntent, startOf, versionLabel } from '@/lib/graph';
 import { KIND_NAME, KIND_WHEN, isBasicFlow, isModule, kindLabel, kindTone } from '@/lib/labels';
 import { chatUrl } from '@/lib/links';
 import { SYS_VARS, botVarUsage, errCount, isRegistered, moduleUsers, warnCount } from '@/lib/rules';
-import { ED, RELEASES, S, curBot, emit } from '@/lib/store';
+import { ED, S, curBot, emit } from '@/lib/store';
 import type { Flow } from '@/lib/types';
 import { Icon } from './icons';
+import { ReleaseLine } from './ReleaseLine';
 import { EntitiesPage, IntentsPage } from './NluPages';
 import { PageHead } from './PageHead';
 import SkinPage from './SkinPage';
@@ -68,23 +69,6 @@ function BotsPage() {
 }
 
 /** 릴리스가 대화 실행 서비스에 반영됐는지 한 줄로. 못 보낸 것이 있으면 이유와 [다시 보내기]를 보여 준다. */
-function ReleaseLine() {
-  const r = RELEASES[S.botId];
-  if (!r) return null;
-  if (r.number === null) return <p className="help">아직 릴리스가 없습니다. 시나리오를 공개하면 만들어집니다.</p>;
-  if (!r.pending) return <p className="rowline"><span className="chip ok">릴리스 {r.number}</span><span className="help">대화 실행 서비스에 반영됨 · {r.deliveredAt}</span></p>;
-  return (
-    <div className="notice warn">
-      <Icon name="alert" />
-      <span style={{ display: 'grid', gap: 6 }}>
-        <span><b>릴리스 {r.number} — 대화 실행 서비스에 아직 반영되지 않았습니다</b>({r.pending}건 대기). 저장은 되었고, 실행 서비스가 받으면 반영됩니다.</span>
-        {r.error && <span>{r.error}</span>}
-        <span><button className="btn xs" onClick={() => void redeliverRelease()}>다시 보내기</button></span>
-      </span>
-    </div>
-  );
-}
-
 /* ── 대시보드 ── */
 function HomePage() {
   const bot = curBot();
