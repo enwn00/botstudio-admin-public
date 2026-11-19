@@ -38,6 +38,14 @@ export default function Studio() {
   }, []);
 
   const ready = !S.loading && !S.loadError, bot = ready ? curBot() : undefined;
+  // 저장하지 않은 변경(시나리오 · 스킨)이 있으면 새로 고침 · 탭 닫기 전에 브라우저가 한 번 묻게 한다. 화면 안 이동은 확인 창이 따로 막는다
+  const unsaved = ready && (S.bots.some((b) => b.flows.some((f) => f.dirty)) || settingsDirty());
+  useEffect(() => {
+    if (!unsaved) return;
+    const ask = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', ask);
+    return () => window.removeEventListener('beforeunload', ask);
+  }, [unsaved]);
   const refs = S.route === 'refs', noLnb = refs || S.route === 'editor' || !bot;
 
   return (
