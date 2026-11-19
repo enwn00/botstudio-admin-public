@@ -26,3 +26,27 @@ jobs:
 
       - name: 린트
         run: npm run lint
+
+  # 운영 이미지(docker/Dockerfile.prod)가 계속 만들어지고(next build 포함), 만든 것이 실제로 뜨는지 본다
+  image:
+    name: 운영 이미지
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 운영 이미지 만들기
+        run: docker build -f docker/Dockerfile.prod -t botstudio-admin:ci .
+
+      - name: 떠서 화면을 주는지
+        run: |
+          docker run -d --name app -p 3000:3000 botstudio-admin:ci
+          for i in $(seq 1 30); do
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/)" = "200" ]; then exit 0; fi
+            sleep 1
+          done
+          docker logs app
+          exit 1
+
+      - name: 루트가 아닌 사용자로 도는지
+        run: test "$(docker exec app id -un)" = "node"
