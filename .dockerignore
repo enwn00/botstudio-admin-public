@@ -1,0 +1,10 @@
+# 운영 이미지를 만들 때 넣지 않는 것
+node_modules
+.next
+.git
+.github
+.env*
+*.log
+.DS_Store
+# 화면 시안 사본 — 개발할 때 견주어 보던 자료라 운영 이미지에는 넣지 않는다
+public/prototype-v2.html
