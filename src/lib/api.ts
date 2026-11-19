@@ -7,6 +7,8 @@ import type { Bot, Flow, FlowKind, Graph, PublishHistory } from './types';
 const BASE = '/api/v1';
 
 export interface ApiFlow { id: string; name: string; kind: FlowKind; active: boolean; graph: Graph; live: { ver: number; graph: Graph; at: string } | null; updated: string }
+/** 릴리스(공개 스냅샷)가 대화 실행 서비스에 반영됐는지 — number 는 마지막 릴리스, pending 은 아직 못 보낸 수 */
+export interface ReleaseStatus { number: number | null; deliveredAt: string; pending: number; error: string }
 export interface ApiBot extends Omit<Bot, 'flows' | 'evalRun'> { flows: ApiFlow[]; settings: BotSettings }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -28,6 +30,9 @@ export const api = {
   bots: () => request<ApiBot[]>('GET', '/bots'),
   createBot: (bot: unknown) => request<ApiBot>('POST', '/bots', bot),
   patchBot: (botId: string, patch: Partial<Pick<Bot, 'name' | 'desc' | 'channels' | 'intents' | 'entities' | 'contexts' | 'evals'>> & { settings?: BotSettings; nlu?: { ok: number; ask: number } }) => request<ApiBot>('PATCH', `/bots/${botId}`, patch),
+  release: (botId: string) => request<ReleaseStatus>('GET', `/bots/${botId}/release`),
+  /** 못 보낸 릴리스를 대화 실행 서비스에 다시 보낸다 */
+  deliverRelease: (botId: string) => request<ReleaseStatus>('POST', `/bots/${botId}/release/deliver`),
   /** [학습] — 지금 있는 예시 문장을 모두 추론에 쓰도록 한다 */
   trainBot: (botId: string) => request<ApiBot>('POST', `/bots/${botId}/train`),
   createFlow: (botId: string, flow: { id: string; name: string; kind: FlowKind; active: boolean; graph: Graph }) => request<ApiFlow>('POST', `/bots/${botId}/flows`, flow),

@@ -7,7 +7,7 @@ import { GB, NODE_W, TEMPLATES, autoLayout, gkey, nodeHeight, setEdge, edgeFrom,
 import { eulreul, eunneun } from './josa';
 import { allVars, botVarUsage, classify, evalExpectOk, isRegistered } from './rules';
 import type { BotSettings } from './settings';
-import { ED, S, SESS, SETTINGS, curBot, curFlow, emit, flowById, selNode, toast, type RightTab, type Route } from './store';
+import { ED, RELEASES, S, SESS, SETTINGS, curBot, curFlow, emit, flowById, selNode, toast, type RightTab, type Route } from './store';
 import type { Entity, Flow, FlowKind, GNode, Graph, Intent, NodeType } from './types';
 import { clone, newId } from './util';
 
@@ -25,6 +25,22 @@ export async function loadBots() {
     S.loadError = message(e);
   }
   S.loading = false;
+  emit();
+  void refreshRelease();
+}
+
+/* ── 릴리스: 고객에게 나가는 내용이 대화 실행 서비스에 반영됐는지 ── */
+/** 서버에 물어 지금 봇의 릴리스 상태를 다시 읽는다. 공개 · 학습 · 저장 뒤에 부른다. 못 읽어도 화면은 그대로 둔다. */
+export async function refreshRelease(botId = S.botId) {
+  if (!botId) return;
+  try { RELEASES[botId] = await api.release(botId); emit(); } catch { /* 상태를 못 읽은 것은 저장 실패가 아니다 */ }
+}
+export async function redeliverRelease() {
+  const id = S.botId;
+  try {
+    RELEASES[id] = await api.deliverRelease(id);
+    toast(RELEASES[id].pending ? '아직 보내지 못했습니다: ' + RELEASES[id].error : '대화 실행 서비스에 반영했습니다');
+  } catch (e) { toast('다시 보내지 못했습니다: ' + message(e)); }
   emit();
 }
 
@@ -53,6 +69,7 @@ export function go(route: Route, flowId?: string) {
 
 export function switchBot(id: string) {
   Object.assign(S, { botId: id, flowSearch: '', flowFilter: '전체', confirmDel: null, intentQ: '', intentOpen: '', entityOpen: '', knowledgeQ: '', settingsError: '' });
+  void refreshRelease(id);
 }
 
 /* ── 편집: 되돌리기 · 저장 안 됨 ── */
@@ -191,6 +208,7 @@ export async function publishFlow(flowId: string, memo: string) {
     bot.history.unshift(res.publish);
     S.modal = null;
     toast(`「${f.name}」 v${res.publish.ver}${eulreul(String(res.publish.ver))} 공개했습니다. 이제 운영 중입니다.`);
+    void refreshRelease();
   } catch (e) { toast('공개하지 못했습니다: ' + message(e)); }
   S.saving = false; emit();
 }
@@ -258,14 +276,14 @@ export async function copyFlow(flowId: string) {
 
 export async function deleteFlow(flowId: string) {
   const bot = curBot(), f = flowById(flowId); if (!f) return;
-  try { await api.deleteFlow(bot.id, f.id); bot.flows = bot.flows.filter((x) => x.id !== f.id); S.confirmDel = null; toast(`「${f.name}」${eulreul(f.name)} 지웠습니다`); }
+  try { await api.deleteFlow(bot.id, f.id); bot.flows = bot.flows.filter((x) => x.id !== f.id); S.confirmDel = null; toast(`「${f.name}」${eulreul(f.name)} 지웠습니다`); void refreshRelease(); }
   catch (e) { toast('지우지 못했습니다: ' + message(e)); }
 }
 
 export async function toggleFlow(flowId: string, active: boolean) {
   const bot = curBot(), f = flowById(flowId); if (!f) return;
   f.active = active; emit();
-  try { await api.saveFlow(bot.id, f.id, { active }); toast(`「${f.name}」${eulreul(f.name)} ${active ? '켰' : '껐'}습니다`); }
+  try { await api.saveFlow(bot.id, f.id, { active }); toast(`「${f.name}」${eulreul(f.name)} ${active ? '켰' : '껐'}습니다`); void refreshRelease(); }
   catch (e) { f.active = !active; toast('바꾸지 못했습니다: ' + message(e)); }
 }
 
@@ -323,6 +341,7 @@ export async function saveSettings() {
     const res = await api.patchBot(id, { settings: draft });
     SETTINGS.saved[id] = res.settings; delete SETTINGS.draft[id];
     toast('스킨 · 인트로를 저장했습니다. 챗봇 페이지를 새로 열면 바뀐 모습으로 보입니다.');
+    void refreshRelease();
   } catch (e) { S.settingsError = message(e); }
   S.saving = false; emit();
 }
@@ -336,6 +355,7 @@ async function saveNlu(patch: Parameters<typeof api.patchBot>[1], done: string):
     Object.assign(bot, { intents: res.intents, entities: res.entities, nlu: res.nlu });
     if (bot.evalRun) runEval();
     toast(done);
+    void refreshRelease();
     return true;
   } catch (e) { toast('저장하지 못했습니다: ' + message(e)); return false; }
 }
@@ -376,6 +396,7 @@ export async function trainBot() {
     if (bot.evalRun) runEval();
     SESS.test = null;
     toast(n ? `학습했습니다 — 예시 ${n}개가 새로 반영됐습니다` : '학습했습니다');
+    void refreshRelease();
   } catch (e) { toast('학습하지 못했습니다: ' + message(e)); }
   S.saving = false; emit();
 }
