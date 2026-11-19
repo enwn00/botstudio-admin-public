@@ -29,11 +29,12 @@ const PAIN: [string, string][] = [
 
 const STACK: [string, string][] = [
   ['관리자 페이지', 'botstudio-admin — Next.js 16 (App Router) · React 19 · TypeScript. 서버의 관리자용 API(/api/v1)만 부름'],
-  ['챗봇 페이지', 'botstudio-chat — Next.js 16 · React 19. 서버의 챗봇용 API(/api/chat/v1)로 공개된 것만 받아 대화'],
-  ['서버', 'botstudio-api — Laravel 13 (PHP 8.5). 봇 · 시나리오 저장, 공개(버전 +1 · 이력), 그래프 구조 검사, 스킨 · 인트로'],
+  ['챗봇 페이지', 'botstudio-chat — Next.js 16 · React 19. 대화 실행 서비스의 대화 API 만 부름. 브라우저로 그래프가 내려가지 않음'],
+  ['대화 실행 서비스', 'botstudio-runtime — Node.js 26 · TypeScript · Fastify. 공개 스냅샷(릴리스)을 받아 고객과 대화, 전용 MySQL'],
+  ['설계 서비스', 'botstudio-api — Laravel 13 (PHP 8.5). 봇 · 시나리오 · 인텐트 · 엔터티 저장, 검사와 공개, 릴리스를 만들어 대화 실행 서비스로 보냄'],
   ['DB', 'MySQL — bots(settings 포함) · flows(초안 graph · 운영 live_graph) · flow_publishes'],
-  ['실행', 'botstudio-docker — Docker Compose 로 넷을 함께 띄움'],
-  ['아직 흉내', '도구 호출 결과 · 문서 검색 · AI 초안 생성은 정해진 값으로 동작. 대화 엔진은 아직 화면 쪽에서 실행(서버로 옮길 예정)'],
+  ['실행 구성', 'botstudio-docker — Docker Compose 로 모두 함께 띄움'],
+  ['아직 흉내', '도구 호출 결과 · 문서 검색 · AI 초안 생성은 정해진 값으로 동작. 편집기의 테스트 탭은 아직 브라우저 쪽 엔진으로 실행'],
 ];
 
 const A = ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href} target="_blank" rel="noreferrer">{children}</a>;

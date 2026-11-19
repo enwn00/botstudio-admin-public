@@ -1,4 +1,4 @@
-// 대화 실행 엔진. botstudio-admin(테스트 탭)과 botstudio-chat(채팅창)에 같은 사본이 있다 — 고칠 때는 두 곳을 같이 고친다.
+// 대화 실행 엔진. botstudio-runtime(대화 실행 서비스)과 botstudio-admin(테스트 탭)에 같은 사본이 있다 — 고칠 때는 두 곳을 같이 고친다.
 // 시나리오 중간에 온 질문은 문서로 답하고 하던 단계로 돌아온다.
 import { ENDABLE, partById, searchDocs, type Reservation } from './catalog';
 import { edgeFrom, startIntent, startOf } from './graph';
