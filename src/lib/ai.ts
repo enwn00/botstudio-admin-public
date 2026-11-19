@@ -7,10 +7,13 @@ import { newId } from './util';
 
 export interface Recipe { test: (t: string) => boolean; name: string; build: () => Graph; log: [string, string][] }
 
+/** 기록의 첫 줄 — {tools} · {intents} 자리는 보여 줄 때 이 봇의 실제 개수로 바꾼다 */
+export const READ_LINE = 'API 도구 {tools}개와 인텐트 {intents}개를 읽었습니다';
+
 export const AI_RECIPES: Recipe[] = [
-  { test: (t) => /환불/.test(t) && /상담사/.test(t), name: '환불 요청', build: buildRefundHandoff, log: [['ok', '도구 3개와 인텐트 3개를 읽었습니다'], ['ok', '「결제 취소」 단계를 「상담사 연결」로 바꿔 만들었습니다'], ['ok', '검증 통과 (노드 6개, 다시 만들기 0회)'], ['warn', '비어 있는 출구를 아래 「정해 주세요」에 남겼습니다']] },
-  { test: (t) => /환불/.test(t), name: '환불 요청', build: () => buildRefund(true), log: [['ok', '도구 3개와 인텐트 3개를 읽었습니다'], ['ok', '초안 1차를 만들었습니다 (노드 6개)'], ['stop', '「결제 취소」에 맞는 도구가 없습니다. 지어내지 않고 빈 도구 노드로 남겼습니다']] },
-  { test: (t) => /예약/.test(t) && /(변경|바꾸)/.test(t), name: '예약 변경', build: buildChangeAI, log: [['ok', '도구 3개와 인텐트 3개를 읽었습니다'], ['ok', '초안 1차를 만들었습니다 (노드 5개)'], ['err', '검증 1차 실패: 「예약 내역 조회」의 입력 「회원번호」에 연결된 값이 없습니다'], ['ok', '오류 문구를 넣어 다시 만들었습니다: 앞에 「회원 찾기」를 넣었습니다'], ['ok', '검증 2차 통과 (노드 6개, 다시 만들기 1회)'], ['warn', '비어 있는 출구를 아래 「정해 주세요」에 남겼습니다']] },
+  { test: (t) => /환불/.test(t) && /상담사/.test(t), name: '환불 요청', build: buildRefundHandoff, log: [['ok', READ_LINE], ['ok', '「결제 취소」 단계를 「상담사 연결」로 바꿔 만들었습니다'], ['ok', '검증 통과 (노드 6개, 다시 만들기 0회)'], ['warn', '비어 있는 출구를 아래 「정해 주세요」에 남겼습니다']] },
+  { test: (t) => /환불/.test(t), name: '환불 요청', build: () => buildRefund(true), log: [['ok', READ_LINE], ['ok', '초안 1차를 만들었습니다 (노드 6개)'], ['stop', '「결제 취소」에 맞는 도구가 없습니다. 지어내지 않고 빈 도구 노드로 남겼습니다']] },
+  { test: (t) => /예약/.test(t) && /(변경|바꾸)/.test(t), name: '예약 변경', build: buildChangeAI, log: [['ok', READ_LINE], ['ok', '초안 1차를 만들었습니다 (노드 5개)'], ['err', '검증 1차 실패: 「예약 내역 조회」의 입력 「회원번호」에 연결된 값이 없습니다'], ['ok', '오류 문구를 넣어 다시 만들었습니다: 앞에 「회원 찾기」를 넣었습니다'], ['ok', '검증 2차 통과 (노드 6개, 다시 만들기 1회)'], ['warn', '비어 있는 출구를 아래 「정해 주세요」에 남겼습니다']] },
 ];
 
 export const AI_EXAMPLES: [string, string][] = [

@@ -1,7 +1,7 @@
 // 화면에서 부르는 동작. 시나리오 편집은 화면에서만 바뀌고, [저장]·[공개]·흐름 추가·삭제·봇 설정은 서버(botstudio-api)로 보낸다.
-import { AI_RECIPES, applyAiAnswer, applyAiFix } from './ai';
+import { AI_RECIPES, READ_LINE, applyAiAnswer, applyAiFix } from './ai';
 import { api, toClientBot, toClientFlow } from './api';
-import { TYPES, defaultCfg, portsOf } from './catalog';
+import { PARTS, TYPES, defaultCfg, portsOf } from './catalog';
 import { checkCode, choose, exitForm, newSession, pickItem, sendCode, sessStart, submitForm, userText, type Session } from './engine';
 import { GB, NODE_W, TEMPLATES, autoLayout, gkey, nodeHeight, setEdge, edgeFrom, startOf, systemFlowPayloads, type NewFlowPayload } from './graph';
 import { eulreul, eunneun } from './josa';
@@ -437,7 +437,8 @@ export function aiGenerate(prompt: string) {
   const recipe = AI_RECIPES.find((r) => r.test(prompt));
   aiTimers.forEach(clearTimeout); aiTimers = [];
   ED.aiBusy = true; ED.aiLog = []; ED.tab = 'ai'; emit();
-  const lines: [string, string][] = recipe ? recipe.log : [['ok', 'API 도구 3개와 인텐트 3개를 읽었습니다'], ['warn', '지금은 예시 문장(예약 변경·환불)만 실제로 만듭니다. 시작 노드만 남겼습니다']];
+  const counts = (text: string) => text.replace('{tools}', String(PARTS.length)).replace('{intents}', String(curBot().intents.length));
+  const lines: [string, string][] = (recipe ? recipe.log : [['ok', READ_LINE], ['warn', '지금은 예시 문장(예약 변경·환불)만 실제로 만듭니다. 시작 노드만 남겼습니다']] as [string, string][]).map(([tone, text]) => [tone, counts(text)]);
   lines.forEach((l, i) => aiTimers.push(setTimeout(() => {
     ED.aiLog.push(l);
     if (i === lines.length - 1) {
