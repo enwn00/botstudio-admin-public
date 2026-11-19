@@ -283,8 +283,14 @@ export async function deleteFlow(flowId: string) {
 export async function toggleFlow(flowId: string, active: boolean) {
   const bot = curBot(), f = flowById(flowId); if (!f) return;
   f.active = active; emit();
-  try { await api.saveFlow(bot.id, f.id, { active }); toast(`「${f.name}」${eulreul(f.name)} ${active ? '켰' : '껐'}습니다`); void refreshRelease(); }
-  catch (e) { f.active = !active; toast('바꾸지 못했습니다: ' + message(e)); }
+  try {
+    const saved = await api.saveFlow(bot.id, f.id, { active });
+    f.updated = saved.updated;
+    // 끄는 것은 막지 않는다(급할 때 쓰는 것이라). 다만 공개된 다른 시나리오가 이리로 넘어오고 있으면 그 길이 어떻게 되는지 알려 준다
+    const comers = active ? [] : bot.flows.filter((x) => x.id !== f.id && x.active && x.live && x.live.graph.nodes.some((n) => n.type === 'jump' && n.cfg.flow === f.id));
+    toast(comers.length ? `「${f.name}」${eulreul(f.name)} 껐습니다. 「${comers.map((x) => x.name).join('」 · 「')}」에서 이리로 넘어오는 대화는 안내 문구로 끝납니다` : `「${f.name}」${eulreul(f.name)} ${active ? '켰' : '껐'}습니다`);
+    emit(); void refreshRelease();
+  } catch (e) { f.active = !active; emit(); toast('바꾸지 못했습니다: ' + message(e)); }
 }
 
 /* ── 봇 ── */
