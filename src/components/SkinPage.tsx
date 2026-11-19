@@ -4,9 +4,10 @@
 // 값은 서버의 봇 설정(settings)에 저장하고, 챗봇 페이지는 그 값을 읽어 그린다. 오른쪽 미리보기는 저장 전의 값을 바로 보여 준다.
 import { editSettings, revertSettings, saveSettings, settingsDirty, settingsView } from '@/lib/actions';
 import { chatUrl } from '@/lib/links';
-import { classify } from '@/lib/rules';
+import { classify, type Classified } from '@/lib/rules';
 import { COLOR_FIELDS, FONT_SIZES, MAX_MENUS, MENU_ICONS, PRESETS, contrastWarnings, isHex, type BotSettings, type ColorKey, type Skin } from '@/lib/settings';
 import { S, curBot } from '@/lib/store';
+import type { Bot } from '@/lib/types';
 import { BotFace, Icon } from './icons';
 import { PageHead } from './PageHead';
 
@@ -158,9 +159,27 @@ export default function SkinPage() {
   );
 }
 
+/** 빠른 메뉴를 눌렀을 때 가는 곳 — 시나리오인지 간편 답변인지, 고객에게 실제로 나가는 상태인지까지 적는다 */
+function intentWhere(r: Extract<Classified, { kind: 'intent' }>): string {
+  if (r.flow) return `→ 「${r.flow.name}」 시나리오${r.flow.live ? '' : '(아직 공개 전 — 고객에게는 나가지 않음)'}`;
+  if (r.it.answer) return `→ 간편 답변(「${r.intent}」 인텐트)`;
+  return `→ 「${r.intent}」 인텐트 — 연결된 시나리오도 간편 답변도 없어 답하지 못함`;
+}
+
+/** 미리보기에 넣을 묻고 답하기 한 쌍 — 이 봇이 실제로 하는 답을 쓴다. 쓸 만한 것이 없으면 예시임을 밝힌 문장을 쓴다. */
+function previewTalk(bot: Bot, menus: BotSettings['intro']['menus']): { q: string; a: string } {
+  for (const q of [...menus.map((m) => m.say.trim()), ...bot.intents.flatMap((it) => (it.answer && it.examples[0] ? [it.examples[0].text] : []))]) {
+    if (!q) continue;
+    const r = classify(q, bot);
+    if (r.kind === 'intent' && !r.flow && r.it.answer) return { q, a: r.it.answer };
+    if (r.kind === 'doc') return { q, a: r.doc.answer };
+  }
+  return { q: '(예시) 고객이 보낸 말', a: '(예시) 챗봇의 답. 말풍선 색과 글자 크기를 여기서 확인하세요.' };
+}
+
 function MenuRow({ i, last, menu, moveMenu }: { i: number; last: boolean; menu: BotSettings['intro']['menus'][number]; moveMenu: (i: number, by: number) => void }) {
   const say = menu.say.trim(), r = say ? classify(say, curBot()) : null;
-  const where = !r ? '' : r.kind === 'intent' ? `→ 「${r.flow ? r.flow.name : r.intent}」 시나리오${r.flow ? '' : '(연결된 시나리오 없음)'}` : r.kind === 'doc' ? `→ 문서로 답함(${r.doc.name})` : r.kind === 'handoff' ? '→ 상담사 연결' : '→ 알아듣지 못함 — 인텐트 예시 문장과 맞춰 주세요';
+  const where = !r ? '' : r.kind === 'intent' ? intentWhere(r) : r.kind === 'doc' ? `→ 문서로 답함(${r.doc.name})` : r.kind === 'handoff' ? '→ 상담사 연결' : '→ 알아듣지 못함 — 인텐트 예시 문장과 맞춰 주세요';
   return (
     <>
       <div className="mrow">
@@ -182,6 +201,7 @@ function MenuRow({ i, last, menu, moveMenu }: { i: number; last: boolean; menu: 
 
 /** 챗봇 페이지를 줄여 그린 미리보기 — 색 · 둥글기 · 글자 크기 · 인사 · 빠른 메뉴가 어떻게 보일지만 보여 준다. */
 function Preview({ settings, botName }: { settings: BotSettings; botName: string }) {
+  const talk = previewTalk(curBot(), settings.intro.menus);
   const { skin, intro } = settings;
   const safe = (k: ColorKey, fallback: string) => (isHex(skin[k]) ? skin[k] : fallback);
   const fs = FONT_SIZES.find(([k]) => k === skin.fontSize)?.[2] ?? 15;
@@ -211,8 +231,8 @@ function Preview({ settings, botName }: { settings: BotSettings; botName: string
           ) : (
             <div className="pv-bot"><BotFace size={34} color={brand} /><div>안녕하세요, {botName}예요. 무엇을 도와드릴까요?</div></div>
           )}
-          <div className="pv-me">{skin.showTime ? <small>14:02</small> : <span />}<div>회의실 요금이 얼마예요?</div></div>
-          <div className="pv-bot"><BotFace size={34} color={brand} /><div>회의실은 4인실 기준 1시간 12,000원이에요. 회원은 20% 할인됩니다.</div></div>
+          <div className="pv-me">{skin.showTime ? <small>14:02</small> : <span />}<div>{talk.q}</div></div>
+          <div className="pv-bot"><BotFace size={34} color={brand} /><div>{talk.a}</div></div>
         </div>
         <div className="pv-dock">
           <div className="pv-quick"><span><Icon name="headset" size={16} />상담사 채팅</span><span><Icon name="home" size={16} />처음으로</span></div>
