@@ -113,6 +113,7 @@ export function zoomAt(z: number, cx?: number, cy?: number) {
   emit();
 }
 /** all=true 는 [맞춤] — 전체. 처음 열 때는 글자가 읽히는 크기(60%)를 지키고 시작 노드 쪽을 보여 준다. */
+const FIT_MIN_ZOOM = 0.15;
 export function fitView(all = false) {
   const f = curFlow(); if (!f || !canvasEl || !f.graph.nodes.length) return;
   const ns = f.graph.nodes;
@@ -121,10 +122,11 @@ export function fitView(all = false) {
   const W = canvasEl.clientWidth, H = canvasEl.clientHeight;
   if (!W || !H) return;
   const fit = Math.min(1, (W - 60) / (maxX - minX), (H - 60) / (maxY - minY));
-  if (all || fit >= 0.6) {
-    ED.zoom = Math.max(0.3, fit);
+  // [맞춤]은 전체가 들어올 때까지 줄인다(손으로 줄일 수 있는 것보다 조금 더). 그래도 안 들어오는 큰 그래프는 시작 쪽(왼쪽 위)부터 보여 준다
+  if ((all && fit >= FIT_MIN_ZOOM) || fit >= 0.6) {
+    ED.zoom = fit;
     ED.panX = (W - (maxX - minX) * ED.zoom) / 2 - minX * ED.zoom; ED.panY = (H - (maxY - minY) * ED.zoom) / 2 - minY * ED.zoom;
-  } else { ED.zoom = 0.6; ED.panX = 30 - minX * ED.zoom; ED.panY = 30 - minY * ED.zoom; }
+  } else { ED.zoom = all ? FIT_MIN_ZOOM : 0.6; ED.panX = 30 - minX * ED.zoom; ED.panY = 30 - minY * ED.zoom; }
   emit();
 }
 export function centerOn(nodeId: string) {
