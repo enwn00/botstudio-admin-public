@@ -147,7 +147,7 @@ function publish(m: NonNullable<ModalState>) {
         <div className="diff">
           <div><b>{d.added.length}</b>추가된 노드<br /><small>{names(d.added)}</small></div>
           <div><b>{d.changed.length}</b>바뀐 노드<br /><small>{names(d.changed)}</small></div>
-          <div><b>{d.removed.length}</b>지운 노드 · 연결 변경 {d.edges}<br /><small>{names(d.removed)}</small></div>
+          <div><b>{d.removed.length}</b>지운 노드 · {f.live ? `연결 변경 ${d.edges}` : `연결 ${f.graph.edges.length}개(처음 공개라 견줄 것이 없음)`}<br /><small>{names(d.removed)}</small></div>
         </div>
         <table className="out"><tbody>
           <tr><td>검사 오류</td><td>{errs.length ? <><span className="tag-err">{errs.length}건 — 고쳐야 공개할 수 있습니다</span><br /><small>{errs.slice(0, 3).map((p) => p.text).join(' / ')}</small></> : <span className="tag-ok">0건</span>}</td></tr>
