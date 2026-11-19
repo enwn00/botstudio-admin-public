@@ -5,7 +5,7 @@ import { PageHead } from './PageHead';
 const ROWS: [string, string, string, string][] = [
   ['봇 만들기', '빈 봇 · 고객센터 기본 · 샘플 복사', '빈 챗봇 / 위자드 / 샘플 챗봇 생성', 'Copilot Studio: 설명으로 에이전트 만들기 · Voiceflow: 템플릿'],
   ['시나리오 목록과 기본 흐름', '일반(인텐트 시작) + 기본 흐름(시작 인사 · 못 알아들었을 때 · 상담사 연결), 사용 켜기/끄기', '일반 흐름 · 이벤트 흐름(활성 토글), 시작 메시지, 기본 설정 답변(폴백)', 'Copilot Studio: 시스템 토픽(대화 시작·폴백·상담사 연결) · Dialogflow CX: 흐름 단위'],
-  ['노드 종류', '메시지·버튼 선택·입력 폼·목록·조건 분기·값 설정·다른 흐름으로·종료·도구 호출·상담사 연결·문서 검색 (12종)', 'Listen·Speak·Carousel·Slot·Split·Jump·Sleep·Knowledge·API·Function·Parameter (11종)', 'Copilot Studio: 메시지·질문·조건·변수·토픽 이동·생성형 답변 · Voiceflow: Talk/Listen/Logic/API/AI'],
+  ['노드 종류', '메시지·버튼 선택·입력 폼·목록·조건 분기·값 설정·다른 흐름으로·종료·도구 호출·상담사 연결·문서 검색·모듈 호출 (12종)', 'Listen·Speak·Carousel·Slot·Split·Jump·Sleep·Knowledge·API·Function·Parameter (11종)', 'Copilot Studio: 메시지·질문·조건·변수·토픽 이동·생성형 답변 · Voiceflow: Talk/Listen/Logic/API/AI'],
   ['캔버스 편집', '끌어 놓기, 출구 점을 끌어 연결, 자동 정렬, 확대·맞춤, 되돌리기', '상단 노드 클릭으로 추가, 연결점 드래그, 노드별 [적용]·전체 [저장]', 'Voiceflow·Botpress: 자유 캔버스 · Copilot Studio: 위→아래 트리'],
   ['노드 안 설정', '오른쪽 패널 한 곳(설정·출구), 출구는 드롭다운으로도 연결', '노드 팝업에서 설정 후 [적용]', 'Botpress: 노드 안 카드 · Dialogflow CX: 페이지 설정 창'],
   ['변수', '노드 출력이 자동으로 변수, 앞 단계 값만 연결 권장, 저장할 때 변수 목록에 함께 등록', '파라미터(흐름·세션), 공통 변수, 시스템 파라미터', 'Copilot Studio: 질문 노드가 변수를 바로 만듦 · Dialogflow CX: 폼 파라미터'],
