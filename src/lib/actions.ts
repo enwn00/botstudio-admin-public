@@ -484,6 +484,7 @@ export const chat = {
   submit(s: Session, mi: number) { submitForm(s, mi); emit(); },
   exit(s: Session, mi: number) { exitForm(s, mi); emit(); },
   sendCode(s: Session, mi: number, key: string) { sendCode(s, mi, key); emit(); },
-  checkCode(s: Session, mi: number, key: string) { checkCode(s, mi, key); emit(); },
+  // 치고 있던 인증번호는 화면이 인증 상태(code)에 잠깐 둔 값이다 — 엔진에는 값으로 넘기고, 엔진이 확인하면서 지운다
+  checkCode(s: Session, mi: number, key: string) { checkCode(s, mi, key, s.msgs[mi].verify?.[key]?.code || ''); emit(); },
   pick(s: Session, mi: number, j: number) { pickItem(s, mi, j); emit(); },
 };

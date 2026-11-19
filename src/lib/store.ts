@@ -78,6 +78,8 @@ export function useStudio() { return useSyncExternalStore(subscribe, () => versi
 export const curBot = (): Bot => S.bots.find((b) => b.id === S.botId) || S.bots[0];
 export const curFlow = () => (curBot()?.flows || []).find((f) => f.id === S.flowId);
 export const flowById = (id: string) => (curBot()?.flows || []).find((f) => f.id === id);
+/** 휴대폰 번호의 대조 값. 테스트 탭의 대화는 이 브라우저 안에서만 돌고 저장하지 않아서 번호를 그대로 견준다(실행 서비스는 열쇠로 만든 값만 남긴다). */
+export const phoneKey = (digits: string) => digits;
 export const selNode = () => { const f = curFlow(); return f && ED.sel && ED.sel.kind === 'node' ? f.graph.nodes.find((n) => n.id === ED.sel!.id) : undefined; };
 
 let toastKey = 0;
