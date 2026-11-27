@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { go, loadBots, settingsDirty, untrainedCount } from '@/lib/actions';
 import { chatUrl } from '@/lib/links';
 import { errCount } from '@/lib/rules';
@@ -32,6 +32,14 @@ function toggleTheme() {
 
 export default function Studio() {
   useStudio();
+  // 읽기 전용 데모(설계 서비스의 DEMO_READ_ONLY)면 위에 안내를 띄운다. 막는 것은 서버가 하고, 여기는 알리기만 한다
+  const [readOnly, setReadOnly] = useState(false);
+  useEffect(() => {
+    fetch('/api/v1/health', { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((json: { data?: { readOnly?: boolean } }) => setReadOnly(!!json.data?.readOnly))
+      .catch(() => { /* 상태를 못 읽어도 화면은 그대로 쓴다 */ });
+  }, []);
   useEffect(() => {
     try { const saved = localStorage.getItem(THEME_KEY); if (saved === 'dark' || saved === 'light') document.documentElement.dataset.theme = saved; } catch { /* 기기 설정을 따른다 */ }
     void loadBots();
@@ -57,6 +65,7 @@ export default function Studio() {
           <button type="button" className="gtab" aria-current={refs ? 'page' : undefined} onClick={() => go('refs')}>규칙 · 참고</button>
         </nav>
         <span className="sp" />
+        {readOnly && <span className="chip warn ro" role="status" title="둘러보기와 테스트 대화는 됩니다. 저장 · 공개 · 삭제는 서버가 받지 않습니다"><Icon name="info" size={14} />읽기 전용 데모<span className="more"> · 저장 · 공개는 되지 않습니다</span></span>}
         <div className="gnb-tools">
           {bot && <a className="btn sm" href={chatUrl(bot.id)} target="_blank" rel="noreferrer" title="공개된 버전으로 대화하는 고객 화면을 새 창으로 엽니다"><Icon name="external" size={16} /><span className="txt">챗봇 페이지 열기</span></a>}
           <button type="button" className="iconbtn" onClick={toggleTheme} aria-label="밝게 · 어둡게 바꾸기" title="밝게 · 어둡게 바꾸기"><Icon name="sun" /></button>
