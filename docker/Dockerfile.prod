@@ -12,7 +12,8 @@ RUN mkdir -p public
 ARG API_INTERNAL_URL=http://api-web
 ARG NEXT_PUBLIC_CHAT_URL=http://localhost:3300
 ENV API_INTERNAL_URL=$API_INTERNAL_URL NEXT_PUBLIC_CHAT_URL=$NEXT_PUBLIC_CHAT_URL
-RUN npm run build
+# 빌드는 바깥에 닿지 않고 돈다 — 의존성은 위에서 다 받았고, 글꼴도 그 안에 있다. 빌드가 몰래 바깥(글꼴 서버 등)에 기대게 되면 여기서 실패한다
+RUN --network=none npm run build
 
 FROM node:26.13.1-bookworm-slim
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1

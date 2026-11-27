@@ -3,7 +3,7 @@
    본문 14px · 줄 간격 1.6 · 보조 글자도 배경 대비 6:1 안팎 · 누르는 곳 높이 36px · 가장 작은 글자 12px.
    편집기(캔버스 · 노드 설정 · 테스트 대화)는 editor.css 에 있다. */
 :root {
-  --font: var(--font-noto), "Noto Sans KR", -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font: "Noto Sans KR Variable", "Noto Sans KR", -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
   --brand: #2B5FD9; --brand-hover: #2450BD; --brand-ink: #2148A8; --brand-tint: #EEF3FD; --brand-line: #C6D6F8;
   --bg: #F6F5F2; --shell: #F1EFEA; --nav: #FBFAF8; --surface: #FFFFFF; --surface-2: #F8F7F4; --surface-3: #EFEDE7;
