@@ -107,6 +107,7 @@ small { font-size: 13px; }
 .chip.new { border-color: transparent; background: var(--new-bg); color: var(--new); }
 .chip.ok { border-color: transparent; background: var(--ok-bg); color: var(--ok); }
 .chip.warn { border-color: transparent; background: var(--warn-bg); color: var(--warn); }
+.chip.ro { align-self: center; padding: 3px 10px; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .chip.err { border-color: transparent; background: var(--error-bg); color: var(--error); }
 .chip.brand { border-color: var(--brand-line); background: var(--brand-tint); color: var(--brand-ink); }
 .chip.info { border-color: transparent; background: var(--info-bg); color: var(--info); }
@@ -294,7 +295,7 @@ button.metric:hover { border-color: var(--brand); }
   html, body { height: auto; }
   .shell { height: auto; min-height: 100vh; grid-template-rows: var(--gnb) auto; }
   .gnb { gap: 12px; padding: 0 12px; position: sticky; top: 0; z-index: 40; }
-  .logo span, .gnb-tools .txt { display: none; }
+  .logo span, .gnb-tools .txt, .chip.ro .more { display: none; }
   .frame { grid-template-columns: minmax(0, 1fr); }
   .lnb { flex-direction: row; align-items: center; gap: 4px; overflow-x: auto; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
   .lgrp, .lnb .foot { display: none; }
