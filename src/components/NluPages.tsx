@@ -7,8 +7,8 @@ import { addExample, addIntent, go, removeExample, removeIntent, saveEntities, s
 import { startIntent } from '@/lib/graph';
 import { eulreul } from '@/lib/josa';
 import { KIND_NAME } from '@/lib/labels';
-import { SYSTEM_ENTITIES, bandOf, entityName, extractEntities, scoreIntents } from '@/lib/nlu';
-import { classify } from '@/lib/rules';
+import { SYSTEM_ENTITIES, entityName, extractEntities } from '@/lib/nlu';
+import { classified } from '@/lib/preview';
 import { S, curBot, emit } from '@/lib/store';
 import type { Bot, Entity, Intent, Slot } from '@/lib/types';
 import { Icon } from './icons';
@@ -157,24 +157,27 @@ function IntentDetail({ bot, intent }: { bot: Bot; intent: Intent }) {
 function IntentTest({ bot }: { bot: Bot }) {
   const [draft, setDraft] = useState(S.intentQ);
   const q = S.intentQ;
-  const r = q ? classify(q, bot) : null;
-  const top = q ? scoreIntents(q, bot.intents, bot.entities).filter((x) => x.conf > 0).slice(0, 3) : [];
+  // 대화 실행 서비스의 엔진으로 나눈다(고객 대화와 같은 결과). 처음 보는 문장이면 잠깐 「확인하는 중」이다
+  const { result: r, error } = q ? classified(q, bot) : { result: null, error: '' };
+  const top = r ? r.candidates : [];
+  const flow = r?.flowId ? bot.flows.find((f) => f.id === r.flowId) : undefined;
   const test = () => { S.intentQ = draft.trim(); emit(); };
-  const band = r ? (r.kind === 'intent' ? r.band : r.kind === 'none' ? 'fail' : null) : null;
+  const band = r ? (r.kind === 'intent' ? r.band! : r.kind === 'none' ? 'fail' : null) : null;
   return (
     <div className="card">
       <h3>의도 테스트</h3>
-      <p>문장을 넣으면 어느 인텐트로, 얼마나 확신하고 가는지 보여 줍니다. 학습된 예시만 씁니다.</p>
+      <p>문장을 넣으면 어느 인텐트로, 얼마나 확신하고 가는지 보여 줍니다. 학습된 예시만 씁니다. 고객 대화와 같은 대화 실행 서비스의 엔진으로 나눕니다.</p>
       <input className="ctl" placeholder="예: 시간 좀 바꿀 수 있을까요" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') test(); }} aria-label="의도 테스트 문장" />
       <div><button className="btn" onClick={test}>확인</button></div>
+      {q && !r && (error ? <p className="tag-err">나누지 못했습니다: {error}</p> : <p className="help">확인하는 중…</p>)}
       {r && (
         <div className="card flat">
           <p><Tagged text={q} entities={bot.entities} /></p>
-          <div className="rowline"><b>{r.kind === 'intent' ? `#${r.intent}` : r.kind === 'doc' ? `문서 · ${r.doc.name}` : r.kind === 'handoff' ? '상담사 연결' : '근거 없음'}</b>{band && <span className={'chip ' + BAND_LABEL[band][0]}>{BAND_LABEL[band][1]}</span>}</div>
+          <div className="rowline"><b>{r.kind === 'intent' ? `#${r.intent}` : r.kind === 'doc' ? `문서 · ${r.doc!.name}` : r.kind === 'handoff' ? '상담사 연결' : '근거 없음'}</b>{band && <span className={'chip ' + BAND_LABEL[band][0]}>{BAND_LABEL[band][1]}</span>}</div>
           <p>
-            {r.kind === 'intent' && r.band === 'ok' && (r.flow ? `시나리오 「${r.flow.name}」${eulreul(r.flow.name)} 시작합니다.` : r.it.answer ? '간편 답변으로 바로 답합니다.' : '연결된 시나리오도 간편 답변도 없어 답하지 못합니다.')}
-            {r.kind === 'intent' && r.band === 'ask' && `확신이 부족해 「${r.intent}${eulreul(r.intent)} 도와드릴까요?」 하고 되묻습니다.`}
-            {r.kind === 'doc' && `맞는 인텐트가 없어 문서에서 찾았습니다: ${r.doc.name} ${r.doc.where}, 유사도 ${r.doc.score}`}
+            {r.kind === 'intent' && r.band === 'ok' && (flow ? `시나리오 「${flow.name}」${eulreul(flow.name)} 시작합니다.` : r.answer ? '간편 답변으로 바로 답합니다.' : '연결된 시나리오도 간편 답변도 없어 답하지 못합니다.')}
+            {r.kind === 'intent' && r.band === 'ask' && `확신이 부족해 「${r.intent}${eulreul(r.intent!)} 도와드릴까요?」 하고 되묻습니다.`}
+            {r.kind === 'doc' && `맞는 인텐트가 없어 문서에서 찾았습니다: ${r.doc!.name} ${r.doc!.where}, 유사도 ${r.doc!.score}`}
             {r.kind === 'handoff' && '상담사 연결 흐름으로 갑니다.'}
             {r.kind === 'none' && `인텐트에도 문서에도 없습니다. 「${KIND_NAME['폴백']}」 흐름이 모른다고 안내합니다.`}
           </p>
@@ -182,18 +185,18 @@ function IntentTest({ bot }: { bot: Bot }) {
           {top.length > 0 && (
             <div className="cands" aria-label="인텐트 후보">
               {top.map((x) => (
-                <div key={x.intent.name} className="cand">
-                  <span>#{x.intent.name}</span>
-                  <span className="bar"><i className={bandOf(bot.nlu, x.conf)} style={{ width: `${Math.round(x.conf * 100)}%` }} /></span>
+                <div key={x.intent} className="cand">
+                  <span>#{x.intent}</span>
+                  <span className="bar"><i className={x.band} style={{ width: `${Math.round(x.conf * 100)}%` }} /></span>
                   <b>{x.conf.toFixed(2)}</b>
                 </div>
               ))}
               <p className="help">확신 기준 {bot.nlu.ok.toFixed(2)} · 되묻기 기준 {bot.nlu.ask.toFixed(2)}</p>
             </div>
           )}
-          {r.ents.length > 0 && <p className="help">뽑은 값: {r.ents.map((g) => `${entityName(bot.entities, g.entity)} = ${g.value}`).join(', ')}</p>}
+          {r.entities.length > 0 && <p className="help">뽑은 값: {r.entities.map((g) => `${g.name} = ${g.value}`).join(', ')}</p>}
           {(r.kind === 'none' || (r.kind === 'intent' && r.band === 'ask')) && bot.intents.length > 0 && (
-            <div className="rowline">{(top.length ? top.map((x) => x.intent) : bot.intents.slice(0, 3)).map((i) => <button key={i.name} className="btn xs" onClick={() => void addExample(i.name, q)}>#{i.name} 예시로 넣기</button>)}</div>
+            <div className="rowline">{(top.length ? top.map((x) => x.intent) : bot.intents.slice(0, 3).map((i) => i.name)).map((name) => <button key={name} className="btn xs" onClick={() => void addExample(name, q)}>#{name} 예시로 넣기</button>)}</div>
           )}
         </div>
       )}

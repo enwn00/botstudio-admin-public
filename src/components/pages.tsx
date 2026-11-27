@@ -281,7 +281,7 @@ function ReleasePage() {
         <div className="card">
           <h3>평가 세트 <span className="chip">{bot.evals.length}문장</span>{rate !== null && <span className={'chip ' + (rate >= 90 ? 'ok' : 'warn')}>정답률 {rate}%</span>}</h3>
           <p>고객 문장이 기대한 곳(인텐트 · 문서 · 상담사 · 근거 없음)으로 가는지 봅니다. 공개 조건: 오류 0건, 정답률 90% 이상.</p>
-          <div><button className="btn pri" onClick={() => { runEval(); S.toast = { text: '평가를 돌렸습니다', key: Date.now() }; emit(); }}>평가 실행</button></div>
+          <div><button className="btn pri" onClick={() => void runEval().then((ok) => { if (ok) { S.toast = { text: '평가를 돌렸습니다', key: Date.now() }; emit(); } })}>평가 실행</button></div>
           {res && (
             <table className="out"><thead><tr><th>문장</th><th>기대</th><th>결과</th></tr></thead><tbody>
               {res.map((x) => (

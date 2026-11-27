@@ -58,7 +58,7 @@ export default function Canvas() {
 
   const probs = problems(f, bot), by: Record<string, 'err' | 'warn'> = {};
   probs.forEach((p) => { if (p.node && p.level !== 'info') by[p.node] = by[p.node] === 'err' || p.level === 'err' ? 'err' : 'warn'; });
-  const s = SESS.test, running = s && s.at && s.at.flow === f.id ? s.at.node : null;
+  const at = SESS.test?.view?.debug.at, running = at && at.flow === f.id ? at.node : null;
   const byId: Record<string, GNode> = Object.fromEntries(f.graph.nodes.map((n) => [n.id, n]));
   const flowName = (id: string) => bot.flows.find((x) => x.id === id)?.name;
 

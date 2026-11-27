@@ -10,15 +10,16 @@ import type { Problem } from '@/lib/types';
 import { ChatInput, ChatLog, ToolSegs, Trace } from '../Chat';
 
 export function TestPanel() {
-  const f = curFlow()!, s = testSession();
+  const f = curFlow()!, t = testSession(), v = t.view;
   const parts = [...new Set(f.graph.nodes.filter((n) => n.type === 'tool' && partById(n.cfg.part)).map((n) => String(n.cfg.part)))];
   const hasHandoff = f.graph.nodes.some((n) => n.type === 'handoff');
   let cur = '-';
-  if (s.at) {
-    const fl = flowById(s.at.flow), g = fl && (s.version === 'live' && fl.live ? fl.live.graph : fl.graph);
-    const n = g && g.nodes.find((x) => x.id === s.at!.node);
+  const at = v?.debug.at;
+  if (at) {
+    const fl = flowById(at.flow), n = fl && fl.graph.nodes.find((x) => x.id === at.node);
     if (fl && n) cur = `${fl.name} › ${n.title}`;
   }
+  const vars = Object.entries(v?.debug.vars || {});
   return (
     <>
       <div className="rsec">
@@ -28,31 +29,31 @@ export function TestPanel() {
             <button type="button" aria-pressed={ED.testFrom === 'bot'} onClick={() => restartTest('bot')}>봇 처음부터</button>
           </div>
         </h4>
-        <p className="help">저장하지 않은 초안으로 돌립니다. 지금 있는 노드가 캔버스에 표시됩니다. 시험 인증번호 123456.</p>
-        <div className="chatbox"><ChatLog s={s} /><ChatInput s={s} placeholder="메시지를 입력하세요" label="테스트 메시지" /></div>
+        <p className="help">저장하지 않은 초안을 대화 실행 서비스의 엔진으로 돌립니다(고객 대화와 같은 엔진). 지금 있는 노드가 캔버스에 표시됩니다. 시험 인증번호 123456.</p>
+        <div className="chatbox"><ChatLog t={t} /><ChatInput t={t} placeholder="메시지를 입력하세요" label="테스트 메시지" /></div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           <button className="btn xs" onClick={() => restartTest()}>처음부터</button>
-          <button className="btn xs" onClick={() => chat.say(s, '취소 수수료 있어요?')}>중간 질문</button>
-          <button className="btn xs" onClick={() => chat.say(s, '오늘 점심 뭐 먹지?')}>근거 없는 말</button>
+          <button className="btn xs" disabled={t.busy || !t.id} onClick={() => chat.say(t, '취소 수수료 있어요?')}>중간 질문</button>
+          <button className="btn xs" disabled={t.busy || !t.id} onClick={() => chat.say(t, '오늘 점심 뭐 먹지?')}>근거 없는 말</button>
           <label className="checks"><input type="checkbox" checked={ED.debug} onChange={(e) => { ED.debug = e.target.checked; emit(); }} /> 디버그</label>
         </div>
       </div>
       {(parts.length > 0 || hasHandoff) && (
-        <div className="rsec"><h4>시험 상황 <span className="help">도구가 돌려줄 결과</span></h4><ToolSegs s={s} parts={parts} withHandoff={hasHandoff} /></div>
+        <div className="rsec"><h4>시험 상황 <span className="help">도구가 돌려줄 결과 · 다음 입력부터</span></h4><ToolSegs parts={parts} withHandoff={hasHandoff} /></div>
       )}
       {ED.debug && (
         <div className="rsec">
           <h4>디버그 <span className="help">지나간 노드와 변수</span></h4>
-          <p className="help">지금 노드: <b>{cur}</b>{s.wait ? ' · 고객 입력 기다림' : s.ended ? ' · 대화 끝' : ''}</p>
+          <p className="help">지금 노드: <b>{cur}</b>{v?.wait ? ' · 고객 입력 기다림' : v?.ended ? ' · 대화 끝' : ''}</p>
           <table className="vtable">
             <thead><tr><th>변수</th><th>값</th></tr></thead>
             <tbody>
-              {Object.entries(s.vars).length ? Object.entries(s.vars).map(([k, v]) => <tr key={k}><td><code>{k}</code></td><td>{Array.isArray(v) ? `목록 ${v.length}건` : String(v)}</td></tr>)
+              {vars.length ? vars.map(([k, val]) => <tr key={k}><td><code>{k}</code></td><td>{Array.isArray(val) ? `목록 ${val.length}건` : String(val)}</td></tr>)
                 : <tr><td colSpan={2}>없음</td></tr>}
             </tbody>
           </table>
           <span className="help" style={{ fontWeight: 600 }}>지나온 길</span>
-          <Trace s={s} />
+          <Trace t={t} />
         </div>
       )}
     </>

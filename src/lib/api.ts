@@ -1,6 +1,7 @@
 // Laravel API(/api/v1) 호출. 브라우저는 Next 와 같은 출처로 부르고, next.config.ts rewrites 가 nginx → Laravel 로 넘긴다.
 import { clone } from './util';
 import { normalizeGraph } from './graph';
+import type { ClassifyResult, PreviewInput, PreviewView } from './preview';
 import type { BotSettings } from './settings';
 import type { Bot, Flow, FlowKind, Graph, PublishHistory } from './types';
 
@@ -40,7 +41,14 @@ export const api = {
   deleteFlow: (botId: string, flowId: string) => request<{ deleted: string }>('DELETE', `/bots/${botId}/flows/${flowId}`),
   publishFlow: (botId: string, flowId: string, body: { graph: Graph; memo: string }) => request<{ flow: ApiFlow; publish: PublishHistory }>('POST', `/bots/${botId}/flows/${flowId}/publish`, body),
   resetDemo: () => request<{ reset: boolean }>('POST', '/demo/reset'),
+  /** 테스트 대화 시작 — 초안 흐름을 대화 실행 서비스의 엔진으로 돌린다(공개 · 릴리스와 상관없다) */
+  previewStart: (botId: string, body: { flows: PreviewFlow[]; from: string | null; toolResults: Record<string, string> }) => request<PreviewView & { sessionId: string }>('POST', `/bots/${botId}/preview/sessions`, body),
+  previewInput: (botId: string, sessionId: string, body: { input: PreviewInput; toolResults: Record<string, string> }) => request<PreviewView>('POST', `/bots/${botId}/preview/sessions/${sessionId}/input`, body),
+  /** 문장들을 어디로 보낼지 — 대화를 만들지 않고 나누기만 한다 */
+  classify: (botId: string, body: { flows: PreviewFlow[]; texts: string[] }) => request<{ results: ClassifyResult[] }>('POST', `/bots/${botId}/preview/classify`, body),
 };
+
+type PreviewFlow = Pick<Flow, 'id' | 'name' | 'kind' | 'active' | 'graph'>;
 
 export function toClientFlow(f: ApiFlow): Flow {
   const graph = normalizeGraph(f.graph);

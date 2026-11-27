@@ -1,8 +1,8 @@
 // 화면 상태 — 한 곳에서 바꾸고(emit) 화면 전체를 다시 그린다.
 // 그래프 편집은 한 번에 여러 칸을 바꾸는 일이 많아, 불변 갱신 대신 이 방식을 그대로 옮겼다(규모가 커지면 상태 라이브러리로 나눈다).
 import { useSyncExternalStore } from 'react';
-import type { Session } from './engine';
 import type { ReleaseStatus } from './api';
+import type { TestSession } from './preview';
 import type { BotSettings } from './settings';
 import type { Bot, Point } from './types';
 
@@ -61,7 +61,8 @@ export const ED = {
   connect: null as null | { from: string; port: string; p1: Point; p2: Point },
 };
 
-export const SESS: { test: Session | null } = { test: null };
+/** 테스트 탭의 대화 — 대화 실행 서비스의 미리보기 세션(preview.ts) */
+export const SESS: { test: TestSession | null } = { test: null };
 
 /** 봇별 스킨 · 인트로. `saved` 는 서버에 있는 값, `draft` 는 고치는 중인 값(저장하거나 되돌리면 지운다). */
 export const SETTINGS: { saved: Record<string, BotSettings>; draft: Record<string, BotSettings> } = { saved: {}, draft: {} };
