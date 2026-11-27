@@ -32,6 +32,17 @@ export interface ConversationDetail {
   trace: { kind: string; text: string }[];
 }
 
+/** 최근 며칠의 대화를 모아 본 것 — botstudio-runtime 의 SessionStats */
+export interface ConversationStats {
+  days: number;
+  total: number;
+  byOutcome: Record<ConversationOutcome, number>;
+  /** 못 알아들은 말(가려서, 많이 나온 순) */
+  missed: { text: string; count: number; lastAt: string }[];
+  /** 대화가 너무 많아 최근 것만 센 경우 */
+  truncated: boolean;
+}
+
 /** 결과 칩 — [색, 말] */
 export const OUTCOME_LABEL: Record<ConversationOutcome, [string, string]> = {
   done: ['ok', '시나리오 완료'],
@@ -55,6 +66,9 @@ export const CONV = {
   detail: null as ConversationDetail | null,
   detailLoading: false,
   detailError: '',
+  /** 봇마다 받은 통계(아직 받지 않았으면 없음, 받지 못했으면 null) */
+  stats: {} as Record<string, ConversationStats | null | undefined>,
+  statsLoading: '' as string,
 };
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -70,7 +84,24 @@ export function conversations(botId = S.botId): ConversationSummary[] | undefine
   return CONV.list[botId];
 }
 
+/** 지금 봇의 최근 7일 통계. 처음 보면 받아 온다(그동안 undefined). 받지 못했으면(읽기 전용 데모 · 실행 서비스가 꺼짐) null */
+export function conversationStats(botId = S.botId): ConversationStats | null | undefined {
+  if (CONV.stats[botId] === undefined && CONV.statsLoading !== botId) {
+    CONV.statsLoading = botId;
+    queueMicrotask(() => void loadConversationStats(botId));
+  }
+  return CONV.stats[botId];
+}
+
+export async function loadConversationStats(botId = S.botId) {
+  CONV.statsLoading = botId;
+  try { CONV.stats[botId] = await api.conversationStats(botId, 7); } catch { CONV.stats[botId] = null; }
+  CONV.statsLoading = '';
+  emit();
+}
+
 export async function loadConversations(botId = S.botId) {
+  void loadConversationStats(botId);
   CONV.loading = botId; CONV.error = ''; CONV.hidden = ''; emit();
   try {
     CONV.list[botId] = (await api.conversations(botId, 50)).sessions;
