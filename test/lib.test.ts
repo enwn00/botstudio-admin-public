@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { OUTCOME_LABEL, shortTime, type ConversationOutcome } from '@/lib/conversations';
 import { eulreul, eunneun, euro, iga } from '@/lib/josa';
-import { probeMode, type ProbeResult } from '@/lib/knowledge';
+import { KNOW, hasUnsavedDraft, openDoc, probeMode, type KnowledgeDoc, type ProbeResult } from '@/lib/knowledge';
 import { isBasicFlow, kindLabel } from '@/lib/labels';
 import { contrast, contrastWarnings, isHex, type Skin } from '@/lib/settings';
+import { S } from '@/lib/store';
 
 test('색 대비: 검정과 흰색은 21:1, 같은 색은 1:1, 모양이 틀린 색은 0', () => {
   assert.equal(Math.round(contrast('#000000', '#FFFFFF')), 21);
@@ -104,4 +105,24 @@ test('대화 기록: 결과마다 표시가 있고, 시각은 월/일 시:분으
   assert.equal(shortTime(local.toISOString()), '11/27 09:05');
   assert.equal(shortTime(''), '');
   assert.equal(shortTime('시각 아님'), '');
+});
+
+test('지식 문서: 저장하지 않은 내용이 있는지 — 새 문서는 손대기 전에는 없고, 저장된 문서는 고친 뒤에만 있다', () => {
+  const saved: KnowledgeDoc = { id: 'refund', title: '환불 규정', body: '## 제1조\n내용', chunks: 1, dirty: false, live: null, updated: '' };
+  S.botId = 'b1';
+  KNOW.docs.b1 = [saved];
+  KNOW.open = '';
+  assert.equal(hasUnsavedDraft(), false, '열어 둔 문서가 없다');
+
+  openDoc('+');
+  assert.equal(hasUnsavedDraft(), false, '새 문서를 열기만 했다');
+  KNOW.draft.title = '새 안내';
+  assert.equal(hasUnsavedDraft(), true, '제목을 적었다');
+
+  openDoc('refund');
+  assert.equal(hasUnsavedDraft(), false, '저장된 문서를 열기만 했다');
+  KNOW.draft.body += '\n한 줄 더';
+  assert.equal(hasUnsavedDraft(), true, '본문을 고쳤다');
+  KNOW.draft.body = saved.body;
+  assert.equal(hasUnsavedDraft(), false, '원래대로 되돌렸다');
 });
