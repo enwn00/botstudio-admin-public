@@ -19,11 +19,38 @@ export interface KnowledgeChunk { id: string; doc: string; heading: string; text
 
 /** 검색 시험의 결과 — botstudio-runtime 의 KnowledgeService.probe */
 export interface ProbeResult {
+  /** 유사도 기준(임베딩이 있을 때) */
   minScore: number;
-  hits: { id: string; title: string; heading: string; text: string; cosine: number; bm25: number; rrf: number }[];
+  /** 낱말 근거 기준(임베딩 없이 낱말로만 찾을 때) */
+  minCoverage?: number;
+  /** coverage 는 질문의 내용 낱말 가운데 조각에 있는 몫(0~1), specific 은 맞은 낱말 중에 드문 낱말이 있는지 */
+  hits: { id: string; title: string; heading: string; text: string; cosine: number; bm25: number; rrf: number; coverage?: number; specific?: boolean }[];
   reply: { answer: string; label: string; source: string; sources: string[]; score: number } | null;
   notes: string[];
-  service: { embedding: string; answer: string; fake: boolean; minScore: number };
+  /** embedding 이 'keyword' 면 임베딩 없이 낱말로만 찾는다. answer 가 'extractive' 면 모델 없이 조각을 그대로 옮긴다 */
+  service: { embedding: string; answer: string; fake: boolean; minScore: number; minCoverage?: number };
+}
+
+/** 검색 시험 결과를 화면에 어떻게 보일지 — 임베딩을 쓰는지, 모델이 답하는지에 따라 설명과 기준이 달라진다 */
+export function probeMode(p: ProbeResult) {
+  const byWords = p.service.embedding === 'keyword';
+  const noModel = p.service.answer === 'extractive' || p.service.answer === 'fake-extractive';
+  const percent = (n: number | undefined) => `${Math.round((n ?? 0) * 100)}%`;
+  return {
+    byWords,
+    noModel,
+    /** 모드 안내(바깥 모델로 다 돌면 없음) */
+    notice: byWords
+      ? `키 없는 모드입니다 — 임베딩 없이 낱말로 찾고${noModel ? ', 찾은 조각을 그대로 옮깁니다' : ''}. 뜻은 같고 낱말이 다른 질문(「차 가져가도 되나요」 → 주차)은 찾지 못합니다.`
+      : noModel ? `언어 모델 없이 돌고 있습니다(임베딩 ${p.service.embedding}) — 찾은 조각을 그대로 옮기고, 낱말 근거가 없으면 유사도가 훨씬 높을 때만 답합니다.` : '',
+    /** 답 옆에 붙이는 근거 점수 */
+    score: (n: number) => (byWords ? `낱말 겹침 ${percent(n)}` : `유사도 ${n}`),
+    /** 표 아래의 기준 설명 */
+    criterion: byWords
+      ? `근거 기준(낱말 겹침) ${percent(p.minCoverage ?? p.service.minCoverage)} 이상이고 드문 낱말이 하나는 맞아야 함`
+      : `근거 기준(뜻) ${p.minScore}`,
+    percent,
+  };
 }
 
 export const KNOW = {

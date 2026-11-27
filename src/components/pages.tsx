@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { addExample, copyFlow, deleteFlow, go, registerAllContexts, registerContext, resetDemo, runEval, switchBot, toggleFlow, untrainedCount } from '@/lib/actions';
 import { BASIC_PARTS, PARTS } from '@/lib/catalog';
 import { gkey, startIntent, startOf, versionLabel } from '@/lib/graph';
-import { KNOW, closeDoc, deleteDoc, draftChanged, knowledgeDocs, openDoc, probe, publishDoc, saveDoc, uploadDoc } from '@/lib/knowledge';
+import { KNOW, closeDoc, deleteDoc, draftChanged, knowledgeDocs, openDoc, probe, probeMode, publishDoc, saveDoc, uploadDoc } from '@/lib/knowledge';
 import { KIND_NAME, KIND_WHEN, isBasicFlow, isModule, kindLabel, kindTone } from '@/lib/labels';
 import { chatUrl } from '@/lib/links';
 import { SYS_VARS, botVarUsage, errCount, isRegistered, moduleUsers, warnCount } from '@/lib/rules';
@@ -229,6 +229,7 @@ function KnowledgePage() {
   const open = KNOW.open;
   const doc = docs?.find((d) => d.id === open);
   const p = KNOW.probe;
+  const mode = p ? probeMode(p) : null;
   return (
     <div className="pg">
       <PageHead title="지식(문서)" group="대화 설계" desc={<>시나리오가 받지 못한 질문과 시나리오 중간의 질문은 여기의 <b>공개된 문서</b>에서 근거를 찾아 답합니다(「{KIND_NAME['폴백']}」 흐름의 문서 검색 노드). 낱말과 뜻으로 함께 찾고, 언어 모델이 찾은 조각만으로 답하며 근거를 붙입니다. 근거가 약하거나 답에 인용이 없으면 답하지 않습니다.</>}>
@@ -280,21 +281,29 @@ function KnowledgePage() {
         </div>
         <div className="card" style={{ alignSelf: 'start' }}>
           <h3>검색 시험</h3>
-          <p className="help">고객 대화와 같은 순서로 찾고 답합니다 — 낱말(BM25)과 뜻(임베딩)으로 찾아 섞은 뒤, 근거가 기준 이상이면 언어 모델이 답합니다. 저장한 초안 문서도 넣어 찾습니다.</p>
+          <p className="help">고객 대화와 같은 순서로 찾고 답합니다 — 낱말(BM25)과 뜻(임베딩)으로 찾아 섞은 뒤, 근거가 기준 이상이면 언어 모델이 답합니다. 키가 없으면 낱말로만 찾고 조각을 그대로 옮깁니다. 저장한 초안 문서도 넣어 찾습니다.</p>
           <input className="ctl" placeholder="예: 하루 전에 못 가게 되면 돈 돌려받나요?" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void probe(q); }} aria-label="검색 시험 문장" />
           <div><button className="btn" disabled={KNOW.probing} onClick={() => void probe(q)}>{KNOW.probing ? '찾는 중…' : '찾기'}</button></div>
           {KNOW.probeError && <p className="tag-err">찾지 못했습니다: {KNOW.probeError}</p>}
           {p && (
             <>
-              {p.service.fake && <p className="tag-warn">가짜 모델로 돌고 있습니다(임베딩 {p.service.embedding} · 답 {p.service.answer}). 뜻으로 찾지 못하고 조각을 그대로 옮깁니다 — 키를 넣으면 진짜로 바뀝니다.</p>}
+              {mode!.notice && <p className="tag-warn">{mode!.notice}</p>}
               {p.reply
-                ? <div className="bot" style={{ justifySelf: 'stretch', border: '1px solid var(--line)' }}>{p.reply.answer}<span className="src">근거: {p.reply.sources.join(' · ')} · 유사도 {p.reply.score}</span></div>
+                ? <div className="bot" style={{ justifySelf: 'stretch', border: '1px solid var(--line)' }}>{p.reply.answer}<span className="src">근거: {p.reply.sources.join(' · ')} · {mode!.score(p.reply.score)}</span></div>
                 : <p className="tag-warn">답하지 않습니다 — {p.notes.at(-1)}</p>}
               <div className="table-wrap"><table className="out">
-                <thead><tr><th>찾은 조각</th><th className="num">뜻</th><th className="num">낱말</th><th className="num">섞은 점수</th></tr></thead>
-                <tbody>{p.hits.map((h) => <tr key={h.id}><td>{h.heading}</td><td className="num">{h.cosine.toFixed(2)}</td><td className="num">{h.bm25.toFixed(1)}</td><td className="num">{h.rrf.toFixed(4)}</td></tr>)}</tbody>
+                <thead><tr><th>찾은 조각</th>{!mode!.byWords && <th className="num">뜻</th>}<th className="num">낱말</th><th className="num" title="질문의 내용 낱말 가운데 이 조각에 있는 몫. 드문 낱말일수록 무겁게 셉니다">낱말 겹침</th>{!mode!.byWords && <th className="num">섞은 점수</th>}</tr></thead>
+                <tbody>{p.hits.map((h) => (
+                  <tr key={h.id}>
+                    <td>{h.heading}</td>
+                    {!mode!.byWords && <td className="num">{h.cosine.toFixed(2)}</td>}
+                    <td className="num">{h.bm25.toFixed(1)}</td>
+                    <td className="num">{mode!.percent(h.coverage)}{h.coverage && !h.specific ? ' · 흔한 낱말만' : ''}</td>
+                    {!mode!.byWords && <td className="num">{h.rrf.toFixed(4)}</td>}
+                  </tr>
+                ))}</tbody>
               </table></div>
-              <p className="help">근거 기준(뜻) {p.minScore} · 모델 {p.service.answer} · 임베딩 {p.service.embedding}</p>
+              <p className="help">{mode!.criterion} · 답 {mode!.noModel ? '조각 옮기기(모델 없음)' : p.service.answer} · 임베딩 {mode!.byWords ? '없음(낱말로만)' : p.service.embedding}</p>
               <details><summary>실행 기록</summary><ol className="trace">{p.notes.map((n, i) => <li key={i}><b>검색</b><span>{n}</span></li>)}</ol></details>
             </>
           )}

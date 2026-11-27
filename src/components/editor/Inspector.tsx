@@ -241,7 +241,7 @@ export default function Inspector() {
               <option value="">기본(봇 설정)</option>
               {[0.3, 0.4, 0.5, 0.6, 0.7].map((x) => <option key={x} value={String(x)}>{x}</option>)}
             </select>
-            <span className="help">가장 가까운 조각의 코사인 유사도가 기준보다 낮으면 모델을 부르지 않고 「근거 없음」 출구로 갑니다. 높일수록 덜 답하고 더 정확합니다.</span>
+            <span className="help">가장 가까운 조각의 코사인 유사도가 기준보다 낮으면 모델을 부르지 않고 「근거 없음」 출구로 갑니다. 높일수록 덜 답하고 더 정확합니다. 임베딩 없이 낱말로만 찾을 때(키 없는 모드)는 이 값 대신 낱말 근거 기준으로 봅니다.</span>
             {typeof c.threshold === 'number' && <span className="help">예전 기준값({c.threshold})은 낱말 흉내 검색의 고정 점수 기준이라 새 검색에서는 쓰지 않습니다.</span>}
           </label>
           <p className="help">질문은 고객의 마지막 발화(<code>sys_utterance</code>)를 쓰고, 휴대폰 번호 같은 개인정보는 가린 뒤 보냅니다. 시나리오 중간 질문은 이 노드 없이도 문서로 답하고 하던 단계로 돌아옵니다(테스트에서 확인).</p>
