@@ -32,6 +32,9 @@ export const S = {
   entityOpen: '',
   loading: true,
   loadError: '',
+  /** 설계 서비스의 상태 — 읽기 전용 데모인지, 「처음 데이터로 되돌리기」를 쓸 수 있는 곳(로컬 개발 환경)인지 */
+  readOnly: false,
+  resettable: false,
   saving: false,
   /** 스킨 · 인트로를 저장할 때 서버가 돌려준 검사 문장 */
   settingsError: '',
