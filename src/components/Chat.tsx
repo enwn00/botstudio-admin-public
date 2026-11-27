@@ -43,7 +43,7 @@ function MsgView({ t, m }: { t: TestSession; m: ViewMessage }) {
       const showReplies = m.replies && w && w.index === m.index && (w.type === 'choice' || w.type === 'confirm');
       return (
         <>
-          <div className="bot">{m.text}{m.source && <span className="src">근거: {m.source}</span>}{m.via && <span className="via">{m.via}</span>}</div>
+          <div className="bot">{m.text}{m.source && <span className="src">근거: {m.source}{m.sources && m.sources.length > 1 ? ` 외 ${m.sources.slice(1).join(' · ')}` : ''}</span>}{m.via && <span className="via">{m.via}</span>}</div>
           {showReplies && <div className="qr">{m.replies!.map((r) => <button key={r} type="button" disabled={t.busy} onClick={() => chat.choose(t, r)}>{r}</button>)}</div>}
         </>
       );

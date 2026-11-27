@@ -11,7 +11,7 @@ export interface ListItem { no: string; [column: string]: string }
 
 export type ViewMessage =
   | { index: number; type: 'user'; text: string }
-  | { index: number; type: 'bot'; text: string; source?: string; replies?: string[]; via?: string }
+  | { index: number; type: 'bot'; text: string; source?: string; sources?: string[]; replies?: string[]; via?: string }
   | { index: number; type: 'notice'; text: string; tone?: 'warn' | 'err' }
   | { index: number; type: 'form'; title: string; desc: string; fields: FieldSpec[]; values: Record<string, string>; errors: Record<string, string>; verify: Record<string, { sent: boolean; ok: boolean; tries?: number }>; done: boolean; abandoned: boolean }
   | { index: number; type: 'list'; title: string; columns: { key: string; label: string }[]; items: ListItem[]; chosen: number | null; done: boolean };
@@ -42,7 +42,8 @@ export interface ClassifyResult {
   example?: string;
   flowId?: string;
   answer?: string;
-  doc?: { name: string; where: string; answer: string; score: number };
+  /** 문서로 갈 때 — 나누기 확인에서는 모델을 부르지 않으므로 answer 는 가장 가까운 조각이다 */
+  doc?: { label: string; source: string; answer: string; score: number };
   near?: string;
   candidates: { intent: string; conf: number; example: string; band: 'ok' | 'ask' | 'fail' }[];
   entities: { entity: string; name: string; value: string }[];

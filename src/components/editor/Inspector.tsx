@@ -2,7 +2,8 @@
 
 import { useRef } from 'react';
 import { armUndo, deleteSel, dupNode, go, markDirty, missingToHandoff, mutate, restartTest } from '@/lib/actions';
-import { DOCS, FIELD_TYPES, LIST_COLUMNS, PARTS, TYPES, moduleExits, partById, portTone, portsOf } from '@/lib/catalog';
+import { FIELD_TYPES, LIST_COLUMNS, PARTS, TYPES, moduleExits, partById, portTone, portsOf } from '@/lib/catalog';
+import { knowledgeDocs } from '@/lib/knowledge';
 import { ancestors, edgeFrom, setEdge, startOf } from '@/lib/graph';
 import { iga } from '@/lib/josa';
 import { OPS, OPS_BY_TYPE, allVars, branchSentence, isRegistered, moduleUsers, noValue, type Branch, type CondRow, visibleSentence } from '@/lib/rules';
@@ -224,20 +225,30 @@ export default function Inspector() {
       );
       break;
     }
-    case 'doc':
+    case 'doc': {
+      const docs = knowledgeDocs() ?? [];
+      const picked: string[] = c.sources || [];
+      const missing = picked.filter((id) => !docs.some((d) => d.id === id && d.live));
       body = (
         <>
           <div><span className="help" style={{ fontWeight: 600 }}>찾을 문서</span>
-            <div className="checks">{DOCS.map((d) => <label key={d.name}><input type="checkbox" checked={(c.sources || []).includes(d.name)} onChange={(e) => mutate(() => { const set = new Set(c.sources || []); if (e.target.checked) set.add(d.name); else set.delete(d.name); c.sources = DOCS.map((x) => x.name).filter((x) => set.has(x)); })} /> {d.name}</label>)}</div>
+            <div className="checks">{docs.map((d) => <label key={d.id}><input type="checkbox" checked={picked.includes(d.id)} onChange={(e) => mutate(() => { const set = new Set(picked); if (e.target.checked) set.add(d.id); else set.delete(d.id); c.sources = docs.map((x) => x.id).filter((x) => set.has(x)); })} /> {d.title}{!d.live && <small> (공개 전)</small>}</label>)}</div>
+            <span className="help">아무것도 고르지 않으면 공개된 문서 전부에서 찾습니다. 문서는 「지식(문서)」 화면에서 쓰고 공개합니다.</span>
+            {missing.length > 0 && <p className="tag-err">없거나 공개 전인 문서를 고르고 있습니다: {missing.join(', ')} — 이대로는 공개할 수 없습니다(서버 검사). 지식 화면에서 공개하거나 빼 주세요.</p>}
           </div>
-          <label className="f">근거 기준(유사도)
-            <select className="ctl sm" value={String(c.threshold)} onChange={(e) => mutate(() => { c.threshold = Number(e.target.value); })}>{[0.7, 0.75, 0.8, 0.85].map((x) => <option key={x} value={String(x)}>{x}</option>)}</select>
-            <span className="help">기준보다 낮으면 「근거 없음」 출구로 갑니다. 0.85로 올리면 시험 문서는 모두 근거 없음이 됩니다.</span>
+          <label className="f">근거 기준(뜻이 가까운 정도)
+            <select className="ctl sm" value={typeof c.minScore === 'number' ? String(c.minScore) : ''} onChange={(e) => mutate(() => { delete c.threshold; if (e.target.value) c.minScore = Number(e.target.value); else delete c.minScore; })}>
+              <option value="">기본(봇 설정)</option>
+              {[0.3, 0.4, 0.5, 0.6, 0.7].map((x) => <option key={x} value={String(x)}>{x}</option>)}
+            </select>
+            <span className="help">가장 가까운 조각의 코사인 유사도가 기준보다 낮으면 모델을 부르지 않고 「근거 없음」 출구로 갑니다. 높일수록 덜 답하고 더 정확합니다.</span>
+            {typeof c.threshold === 'number' && <span className="help">예전 기준값({c.threshold})은 낱말 흉내 검색의 고정 점수 기준이라 새 검색에서는 쓰지 않습니다.</span>}
           </label>
-          <p className="help">질문은 고객의 마지막 발화(<code>sys_utterance</code>)를 씁니다. 시나리오 중간 질문은 이 노드 없이도 문서로 답하고 하던 단계로 돌아옵니다(테스트에서 확인).</p>
+          <p className="help">질문은 고객의 마지막 발화(<code>sys_utterance</code>)를 쓰고, 휴대폰 번호 같은 개인정보는 가린 뒤 보냅니다. 시나리오 중간 질문은 이 노드 없이도 문서로 답하고 하던 단계로 돌아옵니다(테스트에서 확인).</p>
         </>
       );
       break;
+    }
     case 'handoff':
       body = (
         <>
