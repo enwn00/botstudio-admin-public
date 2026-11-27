@@ -89,10 +89,13 @@ const replaceDoc = (botId: string, doc: KnowledgeDoc) => {
   KNOW.docs[botId] = i < 0 ? [...list, doc] : list.map((d) => (d.id === doc.id ? doc : d));
 };
 
+/** 새 문서를 열면 처음 들어 있는 본문 */
+const NEW_BODY = '## 제목\n내용을 적어 주세요.';
+
 export function openDoc(id: string) {
   const doc = (KNOW.docs[S.botId] ?? []).find((d) => d.id === id);
   KNOW.open = id; KNOW.chunks = null;
-  KNOW.draft = doc ? { title: doc.title, body: doc.body } : { title: '', body: '## 제목\n내용을 적어 주세요.' };
+  KNOW.draft = doc ? { title: doc.title, body: doc.body } : { title: '', body: NEW_BODY };
   emit();
   if (doc) void loadChunks(id);
 }
@@ -101,6 +104,17 @@ export const draftChanged = () => {
   const doc = (KNOW.docs[S.botId] ?? []).find((d) => d.id === KNOW.open);
   return !doc || doc.title !== KNOW.draft.title || doc.body !== KNOW.draft.body;
 };
+/**
+ * 닫거나 다른 문서를 열면 사라질, 저장하지 않은 내용이 있는가.
+ * 새 문서는 처음 들어 있는 본문에서 아무것도 고치지 않았으면 없는 것으로 본다.
+ */
+export const hasUnsavedDraft = () => {
+  if (!KNOW.open) return false;
+  if (KNOW.open === '+') return KNOW.draft.title.trim() !== '' || KNOW.draft.body !== NEW_BODY;
+  return draftChanged();
+};
+/** 지금 열어 둔 문서(저장된 것). 새 문서이거나 열어 둔 것이 없으면 없다 */
+export const openedDoc = (): KnowledgeDoc | undefined => (KNOW.docs[S.botId] ?? []).find((d) => d.id === KNOW.open);
 
 async function loadChunks(id: string) {
   try { KNOW.chunks = await api.knowledgeChunks(S.botId, id); } catch { KNOW.chunks = null; }
