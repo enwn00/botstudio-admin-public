@@ -186,7 +186,7 @@ function previewTalk(bot: Bot, menus: BotSettings['intro']['menus']): { q: strin
 function MenuRow({ i, last, menu, moveMenu }: { i: number; last: boolean; menu: BotSettings['intro']['menus'][number]; moveMenu: (i: number, by: number) => void }) {
   const bot = curBot(), say = menu.say.trim();
   const { result: r, error } = say ? classified(say, bot) : { result: null, error: '' };
-  const where = !say ? '' : error ? `→ 확인하지 못함(${error})` : !r ? '→ 확인하는 중…' : r.kind === 'intent' ? intentWhere(bot, r) : r.kind === 'doc' ? `→ 문서로 답함(${r.doc!.name})` : r.kind === 'handoff' ? '→ 상담사 연결' : '→ 알아듣지 못함 — 인텐트 예시 문장과 맞춰 주세요';
+  const where = !say ? '' : error ? `→ 확인하지 못함(${error})` : !r ? '→ 확인하는 중…' : r.kind === 'intent' ? intentWhere(bot, r) : r.kind === 'doc' ? `→ 문서로 답함(${r.doc!.label})` : r.kind === 'handoff' ? '→ 상담사 연결' : '→ 알아듣지 못함 — 인텐트 예시 문장과 맞춰 주세요';
   return (
     <>
       <div className="mrow">

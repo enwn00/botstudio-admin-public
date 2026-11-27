@@ -1,6 +1,7 @@
 // Laravel API(/api/v1) 호출. 브라우저는 Next 와 같은 출처로 부르고, next.config.ts rewrites 가 nginx → Laravel 로 넘긴다.
 import { clone } from './util';
 import { normalizeGraph } from './graph';
+import type { KnowledgeChunk, KnowledgeDoc, ProbeResult } from './knowledge';
 import type { ClassifyResult, PreviewInput, PreviewView } from './preview';
 import type { BotSettings } from './settings';
 import type { Bot, Flow, FlowKind, Graph, PublishHistory } from './types';
@@ -13,10 +14,12 @@ export interface ReleaseStatus { number: number | null; deliveredAt: string; pen
 export interface ApiBot extends Omit<Bot, 'flows' | 'evalRun'> { flows: ApiFlow[]; settings: BotSettings }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  // 파일을 올릴 때는 FormData 를 그대로 보낸다(Content-Type 은 브라우저가 경계값과 함께 붙인다)
+  const isForm = body instanceof FormData;
   const res = await fetch(BASE + path, {
     method,
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: isForm ? { Accept: 'application/json' } : { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     cache: 'no-store',
   });
   const json = await res.json().catch(() => ({}));
@@ -44,6 +47,16 @@ export const api = {
   /** 테스트 대화 시작 — 초안 흐름을 대화 실행 서비스의 엔진으로 돌린다(공개 · 릴리스와 상관없다) */
   previewStart: (botId: string, body: { flows: PreviewFlow[]; from: string | null; toolResults: Record<string, string> }) => request<PreviewView & { sessionId: string }>('POST', `/bots/${botId}/preview/sessions`, body),
   previewInput: (botId: string, sessionId: string, body: { input: PreviewInput; toolResults: Record<string, string> }) => request<PreviewView>('POST', `/bots/${botId}/preview/sessions/${sessionId}/input`, body),
+  /** 지식 문서 — 초안을 고치고 [공개]하면 조각으로 나뉘어 릴리스에 실린다 */
+  knowledge: (botId: string) => request<KnowledgeDoc[]>('GET', `/bots/${botId}/knowledge`),
+  createKnowledge: (botId: string, doc: { title: string; body: string }) => request<KnowledgeDoc>('POST', `/bots/${botId}/knowledge`, doc),
+  uploadKnowledge: (botId: string, file: File) => { const form = new FormData(); form.append('file', file); return request<KnowledgeDoc>('POST', `/bots/${botId}/knowledge/upload`, form); },
+  saveKnowledge: (botId: string, docId: string, patch: { title?: string; body?: string }) => request<KnowledgeDoc>('PUT', `/bots/${botId}/knowledge/${docId}`, patch),
+  publishKnowledge: (botId: string, docId: string) => request<KnowledgeDoc>('POST', `/bots/${botId}/knowledge/${docId}/publish`),
+  deleteKnowledge: (botId: string, docId: string) => request<{ deleted: string }>('DELETE', `/bots/${botId}/knowledge/${docId}`),
+  knowledgeChunks: (botId: string, docId: string) => request<KnowledgeChunk[]>('GET', `/bots/${botId}/knowledge/${docId}/chunks`),
+  /** 검색 시험 — 고객 대화와 같은 순서로 찾고 답하되, 찾은 조각과 점수를 함께 받는다(초안 문서 포함) */
+  probeKnowledge: (botId: string, body: { query: string; minScore?: number }) => request<ProbeResult>('POST', `/bots/${botId}/preview/knowledge`, body),
   /** 문장들을 어디로 보낼지 — 대화를 만들지 않고 나누기만 한다 */
   classify: (botId: string, body: { flows: PreviewFlow[]; texts: string[] }) => request<{ results: ClassifyResult[] }>('POST', `/bots/${botId}/preview/classify`, body),
 };

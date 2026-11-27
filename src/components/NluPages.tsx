@@ -173,11 +173,11 @@ function IntentTest({ bot }: { bot: Bot }) {
       {r && (
         <div className="card flat">
           <p><Tagged text={q} entities={bot.entities} /></p>
-          <div className="rowline"><b>{r.kind === 'intent' ? `#${r.intent}` : r.kind === 'doc' ? `문서 · ${r.doc!.name}` : r.kind === 'handoff' ? '상담사 연결' : '근거 없음'}</b>{band && <span className={'chip ' + BAND_LABEL[band][0]}>{BAND_LABEL[band][1]}</span>}</div>
+          <div className="rowline"><b>{r.kind === 'intent' ? `#${r.intent}` : r.kind === 'doc' ? `문서 · ${r.doc!.label}` : r.kind === 'handoff' ? '상담사 연결' : '근거 없음'}</b>{band && <span className={'chip ' + BAND_LABEL[band][0]}>{BAND_LABEL[band][1]}</span>}</div>
           <p>
             {r.kind === 'intent' && r.band === 'ok' && (flow ? `시나리오 「${flow.name}」${eulreul(flow.name)} 시작합니다.` : r.answer ? '간편 답변으로 바로 답합니다.' : '연결된 시나리오도 간편 답변도 없어 답하지 못합니다.')}
             {r.kind === 'intent' && r.band === 'ask' && `확신이 부족해 「${r.intent}${eulreul(r.intent!)} 도와드릴까요?」 하고 되묻습니다.`}
-            {r.kind === 'doc' && `맞는 인텐트가 없어 문서에서 찾았습니다: ${r.doc!.name} ${r.doc!.where}, 유사도 ${r.doc!.score}`}
+            {r.kind === 'doc' && `맞는 인텐트가 없어 문서에서 찾았습니다: ${r.doc!.source}, 유사도 ${r.doc!.score} — 실제 대화에서는 언어 모델이 이 근거로 답합니다`}
             {r.kind === 'handoff' && '상담사 연결 흐름으로 갑니다.'}
             {r.kind === 'none' && `인텐트에도 문서에도 없습니다. 「${KIND_NAME['폴백']}」 흐름이 모른다고 안내합니다.`}
           </p>
