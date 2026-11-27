@@ -3,9 +3,41 @@ import type { NextConfig } from "next";
 // 브라우저는 Next(3200) 하나만 부른다. /api/* 는 도커 안에서 nginx(web) → Laravel 로 넘긴다.
 const apiOrigin = process.env.API_INTERNAL_URL ?? "http://localhost:8200";
 
+// 보안 헤더 — 이 앱이 내는 화면 응답에 붙인다. 뒤의 서비스로 넘겨받은 API 응답에는 붙지 않으므로, 그 서비스가 직접 붙인다(nosniff · 저장 금지).
+//   X-Frame-Options · frame-ancestors  다른 사이트가 이 화면을 틀(iframe) 안에 넣어 누르게 하지 못한다
+//   X-Content-Type-Options            브라우저가 내용 종류를 짐작해 바꿔 읽지 않는다
+//   Referrer-Policy                   다른 사이트로 나갈 때 주소의 경로를 넘기지 않는다
+//   Permissions-Policy                카메라 · 마이크 · 위치를 쓰지 않는다고 밝힌다
+//   Content-Security-Policy           스크립트 · 글꼴 · 그림 · 요청을 이 사이트의 것만 허용한다(운영 빌드에서만 — 개발 서버는 고친 코드를 바로 넣느라 eval 과 웹소켓을 쓴다).
+//                                     인라인 스크립트는 허용한다('unsafe-inline') — Next 가 화면을 채우는 데 쓰고, 요청마다 nonce 를 붙이는 방식은 아직 넣지 않았다
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+].join("; ");
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+  ...(process.env.NODE_ENV === "production" ? [{ key: "Content-Security-Policy", value: contentSecurityPolicy }] : []),
+];
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  // 어떤 프레임워크로 만들었는지 응답으로 알리지 않는다
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: "/(.*)", headers: securityHeaders }];
+  },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${apiOrigin}/api/:path*` }];
   },
