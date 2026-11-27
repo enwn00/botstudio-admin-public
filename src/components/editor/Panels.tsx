@@ -127,7 +127,7 @@ export function AiPanel() {
         <p className="help">만들 시나리오를 문장으로 적으면 등록된 API 도구만 써서 노드를 만들고 검증합니다. 지금 시나리오를 바꾸므로 ⌘/Ctrl+Z로 되돌릴 수 있습니다.</p>
         <textarea className="ctl" rows={4} aria-label="요청 문장" value={ED.aiPrompt} onChange={(e) => { ED.aiPrompt = e.target.value; emit(); }} />
         <div className="var-chips">{AI_EXAMPLES.map(([label, text]) => <button key={label} type="button" onClick={() => { ED.aiPrompt = text; emit(); }}>{label}</button>)}</div>
-        <button className="btn sm pri" style={{ justifySelf: 'start' }} disabled={ED.aiBusy || !ED.aiPrompt.trim()} onClick={() => aiGenerate(ED.aiPrompt)}>{ED.aiBusy ? '만드는 중…' : '초안 만들기'}</button>
+        <button className="btn sm pri" style={{ justifySelf: 'start' }} disabled={ED.aiBusy || !ED.aiPrompt.trim()} onClick={() => void aiGenerate(ED.aiPrompt)}>{ED.aiBusy ? '만드는 중…' : '초안 만들기'}</button>
         {ED.aiLog.length > 0 && <ol className="glog">{ED.aiLog.map(([kind, text], k) => <li key={k} className={kind}><span className="d">{LOG_MARK[kind]}</span><span>{text}</span></li>)}</ol>}
       </div>
       {qs.length > 0 && (

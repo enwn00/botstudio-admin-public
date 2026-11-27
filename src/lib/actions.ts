@@ -2,7 +2,7 @@
 import { AI_RECIPES, READ_LINE, applyAiAnswer, applyAiFix } from './ai';
 import { api, toClientBot, toClientFlow } from './api';
 import { PARTS, TYPES, defaultCfg, portsOf } from './catalog';
-import { GB, NODE_W, TEMPLATES, autoLayout, gkey, nodeHeight, setEdge, edgeFrom, startOf, systemFlowPayloads, type NewFlowPayload } from './graph';
+import { GB, NODE_W, TEMPLATES, autoLayout, gkey, nodeHeight, normalizeGraph, setEdge, edgeFrom, startOf, systemFlowPayloads, type NewFlowPayload } from './graph';
 import { eulreul, eunneun } from './josa';
 import { classifyNow, expectOk, sendTest, startTest, type TestSession } from './preview';
 import { allVars, botVarUsage, isRegistered } from './rules';
@@ -260,7 +260,7 @@ export async function createFlow(m: Record<string, string | number | null | unde
     bot.flows.push(toClientFlow(res));
     S.modal = null;
     go('editor', res.id);
-    if (aiPrompt) { ED.aiPrompt = aiPrompt; aiGenerate(aiPrompt); }
+    if (aiPrompt) { ED.aiPrompt = aiPrompt; void aiGenerate(aiPrompt); }
     return null;
   } catch (e) { return message(e); }
 }
@@ -443,12 +443,39 @@ export async function runEval(): Promise<boolean> {
 
 /* ── 말로 만들기 ── */
 let aiTimers: ReturnType<typeof setTimeout>[] = [];
-export function aiGenerate(prompt: string) {
-  const recipe = AI_RECIPES.find((r) => r.test(prompt));
+/**
+ * 문장으로 시나리오 초안을 만든다. 설계 서비스가 언어 모델로 만들고 공개 검사로 본 뒤(막히면 오류를 넣어 다시 만듦) 돌려준다.
+ * 언어 모델 키가 없으면(503) 정해 둔 예시(AI_RECIPES)로 만든다 — 그때는 기록 첫 줄에 그렇다고 적는다.
+ */
+export async function aiGenerate(prompt: string) {
   aiTimers.forEach(clearTimeout); aiTimers = [];
-  ED.aiBusy = true; ED.aiLog = []; ED.tab = 'ai'; emit();
+  const f = curFlow(), botId = S.botId;
+  ED.aiBusy = true; ED.aiLog = [['ok', '언어 모델에게 요청했습니다 — 만들고 검사하는 데 수십 초 걸릴 수 있습니다']]; ED.tab = 'ai'; emit();
+  try {
+    const tools = PARTS.map((p) => ({ id: p.id, name: p.name, desc: p.desc, inputs: p.inputs, outputs: p.outputs, results: p.results }));
+    const draft = await api.aiDraft(botId, { prompt, tools });
+    ED.aiLog = [...draft.log, ['ok', `만든 모델: ${draft.model}`]];
+    if (f && curFlow() === f) {
+      pushUndo();
+      const g = normalizeGraph(draft.graph);
+      autoLayout(g);
+      f.graph = g;
+      markDirty();
+    }
+  } catch (e) {
+    if ((e as { status?: number }).status === 503) { aiRecipe(prompt); return; }
+    ED.aiLog.push(['err', '만들지 못했습니다: ' + message(e)]);
+  }
+  ED.aiBusy = false; ED.sel = null; SESS.test = null; ED.fitPending = true;
+  emit();
+}
+
+/** 언어 모델 키가 없을 때 — 정해 둔 예시 문장만 동작하는 레시피로 만든다(예전 동작) */
+function aiRecipe(prompt: string) {
+  const recipe = AI_RECIPES.find((r) => r.test(prompt));
   const counts = (text: string) => text.replace('{tools}', String(PARTS.length)).replace('{intents}', String(curBot().intents.length));
-  const lines: [string, string][] = (recipe ? recipe.log : [['ok', READ_LINE], ['warn', '지금은 예시 문장(예약 변경·환불)만 실제로 만듭니다. 시작 노드만 남겼습니다']] as [string, string][]).map(([tone, text]) => [tone, counts(text)]);
+  const lines: [string, string][] = [['warn', '언어 모델 키가 없어 정해 둔 예시로 만듭니다(실제 언어 모델이 아님)'], ...(recipe ? recipe.log : [['ok', READ_LINE], ['warn', '지금은 예시 문장(예약 변경·환불)만 실제로 만듭니다. 시작 노드만 남겼습니다']] as [string, string][]).map(([tone, text]): [string, string] => [tone, counts(text)])];
+  ED.aiLog = [];
   lines.forEach((l, i) => aiTimers.push(setTimeout(() => {
     ED.aiLog.push(l);
     if (i === lines.length - 1) {

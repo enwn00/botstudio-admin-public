@@ -25,7 +25,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
     const errors = json?.errors ? Object.values(json.errors as Record<string, string[]>).flat() : [];
-    throw new Error(errors.length ? errors.join(' / ') : json?.message || `요청 실패(${res.status})`);
+    // 상태 코드를 붙여 던진다 — 부르는 쪽이 「키가 없어 쓸 수 없음(503)」 같은 경우를 가를 수 있게
+    throw Object.assign(new Error(errors.length ? errors.join(' / ') : json?.message || `요청 실패(${res.status})`), { status: res.status });
   }
   return json.data as T;
 }
@@ -47,6 +48,8 @@ export const api = {
   /** 테스트 대화 시작 — 초안 흐름을 대화 실행 서비스의 엔진으로 돌린다(공개 · 릴리스와 상관없다) */
   previewStart: (botId: string, body: { flows: PreviewFlow[]; from: string | null; toolResults: Record<string, string> }) => request<PreviewView & { sessionId: string }>('POST', `/bots/${botId}/preview/sessions`, body),
   previewInput: (botId: string, sessionId: string, body: { input: PreviewInput; toolResults: Record<string, string> }) => request<PreviewView>('POST', `/bots/${botId}/preview/sessions/${sessionId}/input`, body),
+  /** 말로 만들기 — 언어 모델이 만들고 서버의 공개 검사로 본 초안 그래프(저장하지 않음) */
+  aiDraft: (botId: string, body: { prompt: string; tools: unknown[] }) => request<{ name: string; intent: string; graph: Graph; log: [string, string][]; model: string }>('POST', `/bots/${botId}/ai/draft`, body),
   /** 지식 문서 — 초안을 고치고 [공개]하면 조각으로 나뉘어 릴리스에 실린다 */
   knowledge: (botId: string) => request<KnowledgeDoc[]>('GET', `/bots/${botId}/knowledge`),
   createKnowledge: (botId: string, doc: { title: string; body: string }) => request<KnowledgeDoc>('POST', `/bots/${botId}/knowledge`, doc),
