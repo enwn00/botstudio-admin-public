@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { addExample, copyFlow, deleteFlow, go, registerAllContexts, registerContext, resetDemo, runEval, switchBot, toggleFlow, untrainedCount } from '@/lib/actions';
 import { BASIC_PARTS, PARTS } from '@/lib/catalog';
 import { gkey, startIntent, startOf, versionLabel } from '@/lib/graph';
-import { CONV, OUTCOME_LABEL, conversations, loadConversations, openConversation, shortTime } from '@/lib/conversations';
+import { CONV, OUTCOME_LABEL, conversationStats, conversations, loadConversations, openConversation, shortTime } from '@/lib/conversations';
 import { KNOW, closeDoc, deleteDoc, draftChanged, knowledgeDocs, openDoc, probe, probeMode, publishDoc, saveDoc, uploadDoc } from '@/lib/knowledge';
 import { KIND_NAME, KIND_WHEN, isBasicFlow, isModule, kindLabel, kindTone } from '@/lib/labels';
 import { chatUrl } from '@/lib/links';
@@ -91,7 +91,7 @@ function HomePage() {
         <button type="button" className="metric" onClick={() => go('flows')}><small>고쳐야 하는 오류</small><b className={errs ? 'bad' : undefined}>{errs}</b><span>확인해 볼 곳 {warns}건</span></button>
         <button type="button" className="metric" onClick={() => go('intents')}><small>인텐트</small><b>{bot.intents.length}</b><span>예시 문장 {examples}개{pending > 0 && ` · 학습 전 ${pending}개`}</span></button>
       </div>
-      <p className="help">대화 수 · 완료율 같은 통계는 아직 없습니다. 대화를 서버에 저장하는 단계에서 붙입니다.</p>
+      <RecentTalks />
       <div className="grid2">
         <div className="card">
           <h3>손볼 곳 <span className="chip">{issues.length}</span></h3>
@@ -363,6 +363,39 @@ function ReleasePage() {
   );
 }
 
+/* ── 최근 대화 통계 — 대시보드에 한 줄로. 대화 실행 서비스가 가진 대화를 결과별로 센 것이다 ── */
+function RecentTalks() {
+  const stats = conversationStats();
+  if (stats === undefined) return <p className="help">최근 대화를 세는 중…</p>;
+  if (stats === null) return <p className="help">최근 대화 통계를 읽지 못했습니다(대화 실행 서비스가 꺼져 있거나, 읽기 전용 데모입니다).</p>;
+  const o = stats.byOutcome;
+  const solved = o.done + o.doc + o.answered;
+  return (
+    <div className="kpis">
+      <button type="button" className="metric" onClick={() => go('logs')}><small>최근 {stats.days}일 대화</small><b>{stats.total}{stats.truncated && '+'}</b><span>고객이 한 번이라도 입력한 대화</span></button>
+      <button type="button" className="metric" onClick={() => go('logs')}><small>챗봇이 답한 대화</small><b>{solved}</b><span>시나리오 완료 {o.done} · 문서 {o.doc} · 간편 답변 {o.answered}</span></button>
+      <button type="button" className="metric" onClick={() => go('logs')}><small>못 알아들은 대화</small><b className={o.missed ? 'bad' : undefined}>{o.missed}</b><span>못 알아들은 말 {stats.missed.length}가지 — 대화 기록에서 보기</span></button>
+      <button type="button" className="metric" onClick={() => go('logs')}><small>상담사 연결 · 중간에 멈춤</small><b>{o.handoff + o.waiting}</b><span>상담사 연결 {o.handoff} · 입력 중 멈춤 {o.waiting}{o.limited > 0 && ` · 상한 안내 ${o.limited}`}</span></button>
+    </div>
+  );
+}
+
+/** 못 알아들은 말 — 인텐트의 예시 문장이나 지식 문서로 넣어 주면 알아듣게 된다 */
+function MissedCard() {
+  const stats = conversationStats();
+  if (!stats || !stats.missed.length) return null;
+  return (
+    <div className="card">
+      <h3>못 알아들은 말 <span className="chip">{stats.missed.length}</span> <span className="help">최근 {stats.days}일 · 많이 나온 순</span></h3>
+      <p className="help">인텐트로도 문서로도 답하지 못한 고객의 말입니다. 자주 나오는 말은 <button className="linkbtn" onClick={() => go('intents')}>인텐트</button>의 예시 문장이나 <button className="linkbtn" onClick={() => go('knowledge')}>지식 문서</button>에 넣어 주면 알아듣게 됩니다. 휴대폰 번호 같은 값은 가려서 보여 줍니다.</p>
+      <div className="table-wrap"><table className="out">
+        <thead><tr><th>고객의 말</th><th className="num">횟수</th><th>마지막</th></tr></thead>
+        <tbody>{stats.missed.map((m) => <tr key={m.text}><td>{m.text}</td><td className="num">{m.count}</td><td style={{ whiteSpace: 'nowrap' }}>{shortTime(m.lastAt)}</td></tr>)}</tbody>
+      </table></div>
+    </div>
+  );
+}
+
 /* ── 대화 기록 — 고객과 실제로 나눈 대화. 대화 실행 서비스가 가진 것을 설계 서비스가 읽어다 준다 ── */
 function LogMessage({ m }: { m: ViewMessage }) {
   if (m.type === 'user') return <div className="me">{m.text}</div>;
@@ -427,6 +460,7 @@ function LogsPage() {
             </div>
           </div>
         )}
+      {!CONV.hidden && <MissedCard />}
     </div>
   );
 }
