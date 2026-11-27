@@ -177,7 +177,7 @@ function IntentTest({ bot }: { bot: Bot }) {
           <p>
             {r.kind === 'intent' && r.band === 'ok' && (flow ? `시나리오 「${flow.name}」${eulreul(flow.name)} 시작합니다.` : r.answer ? '간편 답변으로 바로 답합니다.' : '연결된 시나리오도 간편 답변도 없어 답하지 못합니다.')}
             {r.kind === 'intent' && r.band === 'ask' && `확신이 부족해 「${r.intent}${eulreul(r.intent!)} 도와드릴까요?」 하고 되묻습니다.`}
-            {r.kind === 'doc' && `맞는 인텐트가 없어 문서에서 찾았습니다: ${r.doc!.source}, 유사도 ${r.doc!.score} — 실제 대화에서는 언어 모델이 이 근거로 답합니다`}
+            {r.kind === 'doc' && `맞는 인텐트가 없어 문서에서 찾았습니다: ${r.doc!.source}, 근거 점수 ${r.doc!.score} — 실제 대화에서는 이 근거로 답합니다`}
             {r.kind === 'handoff' && '상담사 연결 흐름으로 갑니다.'}
             {r.kind === 'none' && `인텐트에도 문서에도 없습니다. 「${KIND_NAME['폴백']}」 흐름이 모른다고 안내합니다.`}
           </p>
