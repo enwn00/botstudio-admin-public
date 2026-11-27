@@ -380,6 +380,34 @@ function RecentTalks() {
   );
 }
 
+/** 못 알아들은 말 한 줄 — 인텐트를 골라 그 말을 예시 문장으로 넣는다([학습]을 눌러야 반영된다) */
+function MissedRow({ text, count, lastAt }: { text: string; count: number; lastAt: string }) {
+  const bot = curBot();
+  const [intent, setIntent] = useState('');
+  const [added, setAdded] = useState('');
+  // 가려진 값이 든 말([휴대폰 번호] …)은 예시로 넣지 않는다 — 표시가 그대로 예시 문장이 된다
+  const masked = /\[[^\]]+\]/.test(text);
+  const already = bot.intents.find((i) => i.examples.some((e) => e.text === text))?.name ?? added;
+  return (
+    <tr>
+      <td>{text}</td>
+      <td className="num">{count}</td>
+      <td style={{ whiteSpace: 'nowrap' }}>{shortTime(lastAt)}</td>
+      <td style={{ whiteSpace: 'nowrap' }}>
+        {already ? <span className="chip ok">#{already} 예시에 있음</span> : masked ? <small>가려진 값이 있어 넣지 않음</small> : (
+          <span className="rowline" style={{ flexWrap: 'nowrap' }}>
+            <select className="ctl sm" value={intent} onChange={(e) => setIntent(e.target.value)} aria-label={`「${text}」을 넣을 인텐트`}>
+              <option value="">인텐트 고르기</option>
+              {bot.intents.map((i) => <option key={i.name} value={i.name}>#{i.name}</option>)}
+            </select>
+            <button className="btn sm" disabled={!intent} onClick={() => void addExample(intent, text).then((ok) => { if (ok) setAdded(intent); })}>예시로 넣기</button>
+          </span>
+        )}
+      </td>
+    </tr>
+  );
+}
+
 /** 못 알아들은 말 — 인텐트의 예시 문장이나 지식 문서로 넣어 주면 알아듣게 된다 */
 function MissedCard() {
   const stats = conversationStats();
@@ -387,10 +415,10 @@ function MissedCard() {
   return (
     <div className="card">
       <h3>못 알아들은 말 <span className="chip">{stats.missed.length}</span> <span className="help">최근 {stats.days}일 · 많이 나온 순</span></h3>
-      <p className="help">인텐트로도 문서로도 답하지 못한 고객의 말입니다. 자주 나오는 말은 <button className="linkbtn" onClick={() => go('intents')}>인텐트</button>의 예시 문장이나 <button className="linkbtn" onClick={() => go('knowledge')}>지식 문서</button>에 넣어 주면 알아듣게 됩니다. 휴대폰 번호 같은 값은 가려서 보여 줍니다.</p>
+      <p className="help">인텐트로도 문서로도 답하지 못한 고객의 말입니다. 인텐트를 골라 [예시로 넣기]를 누르면 그 인텐트의 예시 문장이 되고, <button className="linkbtn" onClick={() => go('intents')}>인텐트</button> 화면에서 [학습]을 누르면 다음부터 알아듣습니다. 규정 · 안내를 묻는 말이면 <button className="linkbtn" onClick={() => go('knowledge')}>지식 문서</button>에 내용을 넣어 주세요. 휴대폰 번호 같은 값은 가려서 보여 줍니다.</p>
       <div className="table-wrap"><table className="out">
-        <thead><tr><th>고객의 말</th><th className="num">횟수</th><th>마지막</th></tr></thead>
-        <tbody>{stats.missed.map((m) => <tr key={m.text}><td>{m.text}</td><td className="num">{m.count}</td><td style={{ whiteSpace: 'nowrap' }}>{shortTime(m.lastAt)}</td></tr>)}</tbody>
+        <thead><tr><th>고객의 말</th><th className="num">횟수</th><th>마지막</th><th>인텐트 예시로</th></tr></thead>
+        <tbody>{stats.missed.map((m) => <MissedRow key={m.text} text={m.text} count={m.count} lastAt={m.lastAt} />)}</tbody>
       </table></div>
     </div>
   );
