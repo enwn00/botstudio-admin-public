@@ -1,6 +1,7 @@
 // Laravel API(/api/v1) 호출. 브라우저는 Next 와 같은 출처로 부르고, next.config.ts rewrites 가 nginx → Laravel 로 넘긴다.
 import { clone } from './util';
 import { normalizeGraph } from './graph';
+import type { ConversationDetail, ConversationSummary } from './conversations';
 import type { KnowledgeChunk, KnowledgeDoc, ProbeResult } from './knowledge';
 import type { ClassifyResult, PreviewInput, PreviewView } from './preview';
 import type { BotSettings } from './settings';
@@ -60,6 +61,9 @@ export const api = {
   knowledgeChunks: (botId: string, docId: string) => request<KnowledgeChunk[]>('GET', `/bots/${botId}/knowledge/${docId}/chunks`),
   /** 검색 시험 — 고객 대화와 같은 순서로 찾고 답하되, 찾은 조각과 점수를 함께 받는다(초안 문서 포함) */
   probeKnowledge: (botId: string, body: { query: string; minScore?: number }) => request<ProbeResult>('POST', `/bots/${botId}/preview/knowledge`, body),
+  /** 대화 기록 — 고객과 실제로 나눈 대화(대화 실행 서비스가 가진 것). 읽기 전용 데모에서는 403 */
+  conversations: (botId: string, limit = 50) => request<{ botId: string; sessions: ConversationSummary[] }>('GET', `/bots/${botId}/conversations?limit=${limit}`),
+  conversation: (botId: string, sessionId: string) => request<ConversationDetail>('GET', `/bots/${botId}/conversations/${sessionId}`),
   /** 문장들을 어디로 보낼지 — 대화를 만들지 않고 나누기만 한다 */
   classify: (botId: string, body: { flows: PreviewFlow[]; texts: string[] }) => request<{ results: ClassifyResult[] }>('POST', `/bots/${botId}/preview/classify`, body),
 };

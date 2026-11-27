@@ -30,7 +30,6 @@ export const S = {
   /** 인텐트 화면에서 펼쳐 보는 인텐트 · 엔터티 화면에서 고치는 엔터티(id, 새로 만들 때는 '+') */
   intentOpen: '',
   entityOpen: '',
-  logOpen: 0,
   loading: true,
   loadError: '',
   saving: false,

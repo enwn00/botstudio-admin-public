@@ -4,9 +4,11 @@ import { useRef, useState } from 'react';
 import { addExample, copyFlow, deleteFlow, go, registerAllContexts, registerContext, resetDemo, runEval, switchBot, toggleFlow, untrainedCount } from '@/lib/actions';
 import { BASIC_PARTS, PARTS } from '@/lib/catalog';
 import { gkey, startIntent, startOf, versionLabel } from '@/lib/graph';
+import { CONV, OUTCOME_LABEL, conversations, loadConversations, openConversation, shortTime } from '@/lib/conversations';
 import { KNOW, closeDoc, deleteDoc, draftChanged, knowledgeDocs, openDoc, probe, probeMode, publishDoc, saveDoc, uploadDoc } from '@/lib/knowledge';
 import { KIND_NAME, KIND_WHEN, isBasicFlow, isModule, kindLabel, kindTone } from '@/lib/labels';
 import { chatUrl } from '@/lib/links';
+import type { ViewMessage } from '@/lib/preview';
 import { SYS_VARS, botVarUsage, errCount, isRegistered, moduleUsers, warnCount } from '@/lib/rules';
 import { ED, S, curBot, emit } from '@/lib/store';
 import type { Flow } from '@/lib/types';
@@ -361,28 +363,70 @@ function ReleasePage() {
   );
 }
 
-/* ── 대화 기록 — 화면 모양만 있다. 대화를 서버에 저장하기 전까지는 아래 예시를 보여 준다 ── */
-const SAMPLE_LOGS = [
-  { at: '11/12 14:02', ch: '웹 채팅', path: '시작 인사 › 예약 변경 › 회원 확인 › 회원 찾기 › 예약 내역 › 바꿀 일시 › 변경 완료', result: ['ok', '시나리오 완료'], talk: [['me', '예약 변경'], ['bot', '먼저 회원 확인이 필요해요.'], ['me', '개인 · 홍길동 · 010-****-5678'], ['bot', '예약 일시를 바꿨어요.']] },
-  { at: '11/12 13:47', ch: '카카오톡', path: '못 알아들었을 때 › 문서에서 찾기(환불규정.pdf 2조)', result: ['info', '문서로 답함'], talk: [['me', '취소 수수료 있어요?'], ['bot', '예약 시작 24시간 전까지는 무료로…']] },
-  { at: '11/12 13:30', ch: '웹 채팅', path: '예약 변경 › 회원 확인 › 회원 찾기(대상 없음) › 회원 없음 안내 › 회원 확인', result: ['warn', '중간 이탈'], talk: [['me', '예약 바꾸고 싶어요'], ['bot', '입력하신 정보로 회원을 찾지 못했어요.']] },
-  { at: '11/12 12:58', ch: '웹 채팅', path: '못 알아들었을 때 › 문서에서 찾기(근거 없음) › 모름 안내', result: ['warn', '근거 없음'], talk: [['me', '오늘 점심 뭐 먹지?'], ['bot', '잘 이해하지 못했어요.']] },
-  { at: '11/12 11:15', ch: '카카오톡', path: '예약 변경 › 회원 확인(인증 3회 실패) › 상담사 연결', result: ['err', '상담사 연결'], talk: [['me', '예약 변경'], ['bot', '상담사에게 연결할게요.']] },
-];
+/* ── 대화 기록 — 고객과 실제로 나눈 대화. 대화 실행 서비스가 가진 것을 설계 서비스가 읽어다 준다 ── */
+function LogMessage({ m }: { m: ViewMessage }) {
+  if (m.type === 'user') return <div className="me">{m.text}</div>;
+  if (m.type === 'notice') return <div className="sysline">{m.text}</div>;
+  if (m.type === 'form') {
+    const filled = m.fields.filter((f) => m.values[f.key]).map((f) => `${f.label} ${m.values[f.key]}`);
+    return <div className="sysline">입력 폼 「{m.title}」 · {m.done ? (m.abandoned ? '다른 문의로 넘어가 닫음' : `낸 값: ${filled.join(' · ') || '없음'}`) : '입력을 기다리는 중'}</div>;
+  }
+  if (m.type === 'list') {
+    const chosen = m.chosen === null ? null : m.items[m.chosen];
+    return <div className="sysline">목록 「{m.title}」 {m.items.length}건 · {chosen ? `고른 것: ${m.columns.map((c) => chosen[c.key]).filter(Boolean).join(' · ')}` : m.done ? '고르지 않고 넘어감' : '고르기를 기다리는 중'}</div>;
+  }
+  return (
+    <div className="bot">
+      {m.text}
+      {(m.sources?.length || m.source) && <span className="src">근거 · {(m.sources?.length ? m.sources : [m.source]).join(' · ')}</span>}
+      {m.via && <span className="via">{m.via}</span>}
+    </div>
+  );
+}
 
 function LogsPage() {
-  const cur = SAMPLE_LOGS[S.logOpen] || SAMPLE_LOGS[0];
+  const list = conversations();
+  const loading = CONV.loading === S.botId;
+  const detail = CONV.detail;
   return (
     <div className="pg">
-      <PageHead title="대화 기록" group="운영" desc="대화마다 어느 시나리오와 노드를 지나갔는지 보여 줍니다." />
-      <div className="notice warn"><Icon name="alert" /><span><b>아래는 예시 데이터입니다.</b> 대화를 서버에 저장하는 기능이 아직 없어, 화면 모양만 먼저 만들어 두었습니다.</span></div>
-      <div className="grid2">
-        <div className="table-wrap"><table className="out">
-          <thead><tr><th>시간</th><th>채널</th><th>지나간 길</th><th>결과</th></tr></thead>
-          <tbody>{SAMPLE_LOGS.map((l, i) => <tr key={l.at} className={i === S.logOpen ? 'on' : undefined}><td style={{ whiteSpace: 'nowrap' }}><button className="linkbtn" onClick={() => { S.logOpen = i; emit(); }}>{l.at}</button></td><td style={{ whiteSpace: 'nowrap' }}>{l.ch}</td><td>{l.path}</td><td><span className={'chip ' + l.result[0]}>{l.result[1]}</span></td></tr>)}</tbody>
-        </table></div>
-        <div className="card"><h3>대화 보기 · {cur.at}</h3><div className="chat" style={{ background: 'var(--chat-bg)', borderRadius: 10 }}>{cur.talk.map(([w, t], i) => <div key={i} className={w}>{t}</div>)}</div></div>
-      </div>
+      <PageHead title="대화 기록" group="운영" desc="고객과 실제로 나눈 대화입니다. 어느 시나리오를 지나갔고 어떻게 끝났는지 보여 줍니다.">
+        <button className="btn" disabled={loading} onClick={() => void loadConversations()}>{loading ? '불러오는 중…' : '새로 고침'}</button>
+      </PageHead>
+      <p className="help">대화 실행 서비스가 가진 대화 가운데 고객이 한 번이라도 입력한 것을 최근 순으로 50개까지 보여 줍니다. 휴대폰 번호 · 사업자등록번호는 가려서 저장되고, 고객이 직접 친 문장은 그대로 보입니다. 오래된 대화는 설정한 시간이 지나면 지워집니다.</p>
+      {CONV.hidden ? <div className="notice warn"><Icon name="alert" /><span>{CONV.hidden}</span></div>
+        : CONV.error ? <div className="notice warn"><Icon name="alert" /><span><b>대화 기록을 불러오지 못했습니다.</b> {CONV.error}</span></div>
+        : !list ? <div className="empty">불러오는 중…</div>
+        : !list.length ? <div className="empty">아직 대화가 없습니다. 챗봇 페이지에서 말을 걸면 여기에 보입니다.</div>
+        : (
+          <div className="grid2">
+            <div className="table-wrap"><table className="out">
+              <thead><tr><th>마지막 입력</th><th>처음 한 말</th><th>지나간 길</th><th className="num">입력</th><th>결과</th></tr></thead>
+              <tbody>{list.map((c) => (
+                <tr key={c.id} className={c.id === CONV.open ? 'on' : undefined}>
+                  <td style={{ whiteSpace: 'nowrap' }}><button className="linkbtn" onClick={() => void openConversation(c.id)}>{shortTime(c.updatedAt) || '시각 없음'}</button></td>
+                  <td>{c.firstText || <small>말 없이 보기 · 폼만</small>}</td>
+                  <td>{c.path.length ? c.path.join(' › ') : <small>시나리오 없음</small>}</td>
+                  <td className="num">{c.turns}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}><span className={'chip ' + OUTCOME_LABEL[c.outcome]?.[0]}>{OUTCOME_LABEL[c.outcome]?.[1] ?? c.outcome}</span></td>
+                </tr>
+              ))}</tbody>
+            </table></div>
+            <div className="card" style={{ alignSelf: 'start' }}>
+              {!CONV.open ? <p className="help">왼쪽에서 시각을 누르면 그 대화를 보여 줍니다.</p>
+                : CONV.detailLoading ? <p className="help">대화를 불러오는 중…</p>
+                : CONV.detailError ? <p className="tag-err">대화를 불러오지 못했습니다: {CONV.detailError}</p>
+                : detail && (
+                  <>
+                    <h3>대화 보기 · {shortTime(detail.summary.startedAt)} 시작</h3>
+                    <p className="help">{detail.summary.channel || '채널 없음'} · 릴리스 {detail.summary.release} · 입력 {detail.summary.turns}번 · <span className={'chip ' + OUTCOME_LABEL[detail.summary.outcome]?.[0]}>{OUTCOME_LABEL[detail.summary.outcome]?.[1]}</span></p>
+                    <div className="chat" style={{ background: 'var(--chat-bg)', borderRadius: 10 }}>{detail.messages.map((m) => <LogMessage key={m.index} m={m} />)}</div>
+                    <details><summary>실행 기록 {detail.trace.length}줄</summary><ol className="trace">{detail.trace.map((line, i) => <li key={i}><b>{line.kind}</b><span>{line.text}</span></li>)}</ol></details>
+                  </>
+                )}
+            </div>
+          </div>
+        )}
     </div>
   );
 }
