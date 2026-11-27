@@ -62,7 +62,11 @@ const statusOf = (e: unknown) => (typeof e === 'object' && e !== null && 'status
 
 /** 지금 봇의 대화 목록. 처음 보면 받아 온다(그동안 undefined) */
 export function conversations(botId = S.botId): ConversationSummary[] | undefined {
-  if (!CONV.list[botId] && CONV.loading !== botId && !CONV.error && !CONV.hidden) void loadConversations(botId);
+  if (!CONV.list[botId] && CONV.loading !== botId && !CONV.error && !CONV.hidden) {
+    // 화면을 그리는 도중에 불리므로, 상태를 알리는 일(emit)은 그리기가 끝난 뒤로 미룬다 — 그리는 중에 다른 부품의 상태를 바꾸면 React 가 경고한다
+    CONV.loading = botId;
+    queueMicrotask(() => void loadConversations(botId));
+  }
   return CONV.list[botId];
 }
 
