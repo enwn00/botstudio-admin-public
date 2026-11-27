@@ -2,10 +2,10 @@
 import { AI_RECIPES, READ_LINE, applyAiAnswer, applyAiFix } from './ai';
 import { api, toClientBot, toClientFlow } from './api';
 import { PARTS, TYPES, defaultCfg, portsOf } from './catalog';
-import { checkCode, choose, exitForm, newSession, pickItem, sendCode, sessStart, submitForm, userText, type Session } from './engine';
 import { GB, NODE_W, TEMPLATES, autoLayout, gkey, nodeHeight, setEdge, edgeFrom, startOf, systemFlowPayloads, type NewFlowPayload } from './graph';
 import { eulreul, eunneun } from './josa';
-import { allVars, botVarUsage, classify, evalExpectOk, isRegistered } from './rules';
+import { classifyNow, expectOk, sendTest, startTest, type TestSession } from './preview';
+import { allVars, botVarUsage, isRegistered } from './rules';
 import type { BotSettings } from './settings';
 import { ED, RELEASES, S, SESS, SETTINGS, curBot, curFlow, emit, flowById, selNode, toast, type RightTab, type Route } from './store';
 import type { Entity, Flow, FlowKind, GNode, Graph, Intent, NodeType } from './types';
@@ -362,7 +362,7 @@ async function saveNlu(patch: Parameters<typeof api.patchBot>[1], done: string):
   try {
     const res = await api.patchBot(bot.id, patch);
     Object.assign(bot, { intents: res.intents, entities: res.entities, nlu: res.nlu });
-    if (bot.evalRun) runEval();
+    if (bot.evalRun) void runEval();
     toast(done);
     void refreshRelease();
     return true;
@@ -402,7 +402,7 @@ export async function trainBot() {
   try {
     const res = await api.trainBot(bot.id);
     Object.assign(bot, { intents: res.intents, entities: res.entities, nlu: res.nlu });
-    if (bot.evalRun) runEval();
+    if (bot.evalRun) void runEval();
     SESS.test = null;
     toast(n ? `학습했습니다 — 예시 ${n}개가 새로 반영됐습니다` : '학습했습니다');
     void refreshRelease();
@@ -427,10 +427,18 @@ export function registerFlowContexts() {
   void patchBot({ contexts: bot.contexts }, `변수 ${add.length}개를 등록했습니다`);
 }
 
-export function runEval() {
+/** 평가 세트를 대화 실행 서비스의 엔진으로 돌린다. 실패하면 그 이유를 알리고 지난 결과는 그대로 둔다 */
+export async function runEval(): Promise<boolean> {
   const bot = curBot();
-  bot.evalRun = bot.evals.map(([q, expect]) => ({ q, expect, ok: evalExpectOk(bot, q, expect), got: classify(q, bot).label }));
-  emit();
+  try {
+    const results = await classifyNow(bot.evals.map(([q]) => q), bot);
+    bot.evalRun = bot.evals.map(([q, expect], i) => ({ q, expect, ok: expectOk(results[i], expect), got: results[i].label }));
+    emit();
+    return true;
+  } catch (e) {
+    toast('평가를 돌리지 못했습니다: ' + message(e));
+    return false;
+  }
 }
 
 /* ── 말로 만들기 ── */
@@ -480,21 +488,20 @@ export function missingToHandoff() {
   });
 }
 
-/* ── 테스트 대화 ── */
-export function testSession(): Session {
-  if (!SESS.test) { const s = newSession('test', 'draft', ED.toolResults); sessStart(s, ED.testFrom === 'flow' ? S.flowId : null); SESS.test = s; }
-  return SESS.test;
+/* ── 테스트 대화 — 대화 실행 서비스의 미리보기 세션(R4). 화면은 보낸 것과 받은 것만 그린다 ── */
+export function testSession(): TestSession {
+  return SESS.test && SESS.test.botId === S.botId ? SESS.test : startTest(ED.testFrom === 'flow' ? S.flowId : null, ED.toolResults);
 }
 export function restartTest(from?: 'flow' | 'bot') { if (from) ED.testFrom = from; SESS.test = null; testSession(); emit(); }
-export function setToolResult(s: Session, part: string, value: string) { s.toolResults[part] = value; emit(); }
+/** 시험 상황 — 다음 입력부터 쓴다 */
+export function setToolResult(part: string, value: string) { ED.toolResults[part] = value; emit(); }
 
 export const chat = {
-  say(s: Session, text: string) { userText(s, text); emit(); },
-  choose(s: Session, label: string) { choose(s, label); emit(); },
-  submit(s: Session, mi: number) { submitForm(s, mi); emit(); },
-  exit(s: Session, mi: number) { exitForm(s, mi); emit(); },
-  sendCode(s: Session, mi: number, key: string) { sendCode(s, mi, key); emit(); },
-  // 치고 있던 인증번호는 화면이 인증 상태(code)에 잠깐 둔 값이다 — 엔진에는 값으로 넘기고, 엔진이 확인하면서 지운다
-  checkCode(s: Session, mi: number, key: string) { checkCode(s, mi, key, s.msgs[mi].verify?.[key]?.code || ''); emit(); },
-  pick(s: Session, mi: number, j: number) { pickItem(s, mi, j); emit(); },
+  say(t: TestSession, text: string) { if (text.trim()) void sendTest(t, { type: 'text', text }, ED.toolResults); },
+  choose(t: TestSession, label: string) { void sendTest(t, { type: 'choice', label }, ED.toolResults); },
+  submit(t: TestSession, values: Record<string, string>) { void sendTest(t, { type: 'form', values }, ED.toolResults); },
+  exit(t: TestSession) { void sendTest(t, { type: 'form_exit' }, ED.toolResults); },
+  sendCode(t: TestSession, field: string, phone: string) { void sendTest(t, { type: 'send_code', field, phone }, ED.toolResults); },
+  checkCode(t: TestSession, field: string, code: string) { void sendTest(t, { type: 'check_code', field, code }, ED.toolResults); },
+  pick(t: TestSession, index: number) { void sendTest(t, { type: 'pick', index }, ED.toolResults); },
 };

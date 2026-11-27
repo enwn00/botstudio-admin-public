@@ -1,0 +1,181 @@
+// 미리보기 — 테스트 탭 · 의도 테스트 · 평가 세트 · 빠른 메뉴 확인은 대화 실행 서비스의 엔진으로 돌린다(설계_MSA_전환.md R4).
+// 화면에는 엔진이 없다. 설계 서비스(/api/v1/bots/{봇}/preview/*)가 초안 스냅샷을 만들어 실행 서비스로 넘긴다.
+// 아래 모양은 botstudio-runtime/src/conversation.ts 의 ViewMessage · PreviewView · ClassifyResult 와 같다.
+import { api } from './api';
+import { startIntent } from './graph';
+import { S, SESS, curBot, emit } from './store';
+import type { Bot } from './types';
+
+export interface FieldSpec { key: string; label: string; type: string; required?: boolean; options?: string[]; visible?: { target: string; op: string; value: string } | null }
+export interface ListItem { no: string; [column: string]: string }
+
+export type ViewMessage =
+  | { index: number; type: 'user'; text: string }
+  | { index: number; type: 'bot'; text: string; source?: string; replies?: string[]; via?: string }
+  | { index: number; type: 'notice'; text: string; tone?: 'warn' | 'err' }
+  | { index: number; type: 'form'; title: string; desc: string; fields: FieldSpec[]; values: Record<string, string>; errors: Record<string, string>; verify: Record<string, { sent: boolean; ok: boolean; tries?: number }>; done: boolean; abandoned: boolean }
+  | { index: number; type: 'list'; title: string; columns: { key: string; label: string }[]; items: ListItem[]; chosen: number | null; done: boolean };
+
+export interface PreviewView {
+  messages: ViewMessage[];
+  wait: { type: 'choice' | 'confirm' | 'form' | 'list'; index: number } | null;
+  ended: boolean;
+  debug: { trace: { kind: string; text: string }[]; vars: Record<string, unknown>; at: { flow: string; node: string } | null; toolResults: Record<string, string> };
+}
+
+export type PreviewInput =
+  | { type: 'text'; text: string }
+  | { type: 'choice'; label: string }
+  | { type: 'form'; values: Record<string, string> }
+  | { type: 'form_exit' }
+  | { type: 'send_code'; field: string; phone: string }
+  | { type: 'check_code'; field: string; code: string }
+  | { type: 'pick'; index: number };
+
+export interface ClassifyResult {
+  text: string;
+  kind: 'handoff' | 'intent' | 'doc' | 'none';
+  label: string;
+  conf: number;
+  intent?: string;
+  band?: 'ok' | 'ask';
+  example?: string;
+  flowId?: string;
+  answer?: string;
+  doc?: { name: string; where: string; answer: string; score: number };
+  near?: string;
+  candidates: { intent: string; conf: number; example: string; band: 'ok' | 'ask' | 'fail' }[];
+  entities: { entity: string; name: string; value: string }[];
+}
+
+/** 관리자 화면이 들고 있는 초안 흐름(저장 전 편집 포함) — 미리보기 스냅샷의 흐름이 된다 */
+export const draftFlows = (bot: Bot) => bot.flows.map((f) => ({ id: f.id, name: f.name, kind: f.kind, active: f.active, graph: f.graph }));
+
+const errorText = (e: unknown) => (e instanceof Error ? e.message : '대화 실행 서비스에 닿지 못했습니다.');
+
+/* ── 테스트 대화 ── */
+
+/** 테스트 탭의 대화 한 벌. 폼에 치는 값(drafts)과 인증번호(codes)는 낼 때까지 화면에만 둔다 */
+export interface TestSession {
+  botId: string;
+  id: string | null;
+  view: PreviewView | null;
+  busy: boolean;
+  error: string;
+  /** 폼 메시지(index)마다 치는 중인 값 */
+  drafts: Record<number, Record<string, string>>;
+  /** `${index}:${항목}` 마다 치는 중인 인증번호 */
+  codes: Record<string, string>;
+}
+
+/** 테스트 대화를 시작한다. from 은 시작할 흐름(없으면 시작 인사), toolResults 는 도구가 돌려줄 결과 */
+export function startTest(from: string | null, toolResults: Record<string, string>): TestSession {
+  const t: TestSession = { botId: S.botId, id: null, view: null, busy: true, error: '', drafts: {}, codes: {} };
+  SESS.test = t;
+  void (async () => {
+    try {
+      const started = await api.previewStart(t.botId, { flows: draftFlows(curBot()), from, toolResults });
+      if (SESS.test !== t) return;
+      t.id = started.sessionId;
+      t.view = started;
+    } catch (e) {
+      if (SESS.test === t) t.error = errorText(e);
+    } finally {
+      if (SESS.test === t) { t.busy = false; emit(); }
+    }
+  })();
+  return t;
+}
+
+/** 입력 하나를 보낸다. 앞의 입력을 처리하는 동안에는 받지 않는다 */
+export async function sendTest(t: TestSession, input: PreviewInput, toolResults: Record<string, string>): Promise<void> {
+  if (!t.id || t.busy) return;
+  t.busy = true; t.error = ''; emit();
+  try {
+    const next = await api.previewInput(t.botId, t.id, { input, toolResults });
+    if (SESS.test === t) t.view = next;
+  } catch (e) {
+    if (SESS.test === t) t.error = errorText(e);
+  } finally {
+    t.busy = false; emit();
+  }
+}
+
+/* ── 문장 나누기(의도 테스트 · 평가 세트 · 빠른 메뉴 확인) ── */
+
+/** 나누는 결과를 바꾸는 것만 모은 열쇠 — 학습된 예시, 엔터티, 추론 기준, 흐름의 켜짐과 시작 인텐트 */
+function botKey(bot: Bot): string {
+  const basis = JSON.stringify({
+    id: bot.id,
+    intents: bot.intents.map((i) => [i.name, i.examples.filter((e) => e.trained).map((e) => e.text), i.slots, i.answer]),
+    entities: bot.entities,
+    nlu: [bot.nlu.ok, bot.nlu.ask],
+    flows: bot.flows.map((f) => [f.id, f.kind, f.active, startIntent(f)]),
+  });
+  let h = 5381;
+  for (let i = 0; i < basis.length; i++) h = ((h << 5) + h + basis.charCodeAt(i)) | 0;
+  return `${bot.id}:${(h >>> 0).toString(36)}:${basis.length}`;
+}
+
+const cache = new Map<string, ClassifyResult>();
+const failed = new Map<string, string>();
+let queued: { key: string; botId: string; text: string }[] = [];
+let timer: ReturnType<typeof setTimeout> | null = null;
+
+async function flush() {
+  timer = null;
+  const batch = queued; queued = [];
+  const byBot = new Map<string, typeof batch>();
+  batch.forEach((q) => byBot.set(q.botId, [...(byBot.get(q.botId) || []), q]));
+  for (const [botId, items] of byBot) {
+    const bot = S.bots.find((b) => b.id === botId);
+    if (!bot) continue;
+    for (let i = 0; i < items.length; i += 100) {
+      const part = items.slice(i, i + 100);
+      try {
+        const { results } = await api.classify(botId, { flows: draftFlows(bot), texts: part.map((q) => q.text) });
+        part.forEach((q, j) => { cache.set(q.key, results[j]); failed.delete(q.key); });
+      } catch (e) {
+        part.forEach((q) => failed.set(q.key, errorText(e)));
+      }
+    }
+  }
+  emit();
+}
+
+/**
+ * 그리면서 쓰는 나누기 결과. 처음 보는 문장이면 null 을 돌려주고 모아서 물어본 뒤 다시 그린다.
+ * 실패했으면 그 이유를 error 로 돌려준다(다시 그려도 계속 묻지 않는다).
+ */
+export function classified(text: string, bot: Bot = curBot()): { result: ClassifyResult | null; error: string } {
+  const t = text.trim();
+  if (!t) return { result: null, error: '' };
+  const key = `${botKey(bot)}|${t}`;
+  const hit = cache.get(key);
+  if (hit) return { result: hit, error: '' };
+  if (failed.has(key)) return { result: null, error: failed.get(key)! };
+  if (!queued.some((q) => q.key === key)) {
+    queued.push({ key, botId: bot.id, text: t });
+    if (!timer) timer = setTimeout(() => void flush(), 30);
+  }
+  return { result: null, error: '' };
+}
+
+/** 지금 바로 나눠 본다(평가 실행처럼 결과를 기다려야 할 때) */
+export async function classifyNow(texts: string[], bot: Bot = curBot()): Promise<ClassifyResult[]> {
+  const out: ClassifyResult[] = [];
+  for (let i = 0; i < texts.length; i += 100) {
+    const { results } = await api.classify(bot.id, { flows: draftFlows(bot), texts: texts.slice(i, i + 100) });
+    results.forEach((r) => cache.set(`${botKey(bot)}|${r.text.trim()}`, r));
+    out.push(...results);
+  }
+  return out;
+}
+
+/** 평가 세트의 기대(인텐트 이름 · 문서 · 상담사 · 근거 없음)와 맞는지 */
+export function expectOk(r: ClassifyResult, expect: string): boolean {
+  if (expect === '문서') return r.kind === 'doc';
+  if (expect === '상담사') return r.kind === 'handoff';
+  if (expect === '근거 없음') return r.kind === 'none';
+  return r.kind === 'intent' && r.intent === expect;
+}

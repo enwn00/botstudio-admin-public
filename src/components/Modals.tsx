@@ -4,7 +4,8 @@ import { useEffect, useRef } from 'react';
 import { createBot, createFlow, leave, publishFlow } from '@/lib/actions';
 import { AI_EXAMPLES, AI_RECIPES } from '@/lib/ai';
 import { TEMPLATES } from '@/lib/graph';
-import { evalExpectOk, moduleUsers, problems } from '@/lib/rules';
+import { classified, expectOk } from '@/lib/preview';
+import { moduleUsers, problems } from '@/lib/rules';
 import { S, curBot, curFlow, emit, flowById, toast, type ModalState } from '@/lib/store';
 import type { Flow, GNode } from '@/lib/types';
 import { ErrLine } from './Chat';
@@ -136,8 +137,11 @@ function publish(m: NonNullable<ModalState>) {
   if (!f) return null;
   const bot = curBot(), ps = problems(f, bot), errs = ps.filter((p) => p.level === 'err'), warns = ps.filter((p) => p.level === 'warn');
   const d = diffOf(f), ver = f.live ? f.live.ver + 1 : 1;
-  const res = bot.evals.map(([q, e]) => evalExpectOk(bot, q, e));
-  const rate = res.length ? Math.round((res.filter(Boolean).length / res.length) * 100) : null;
+  // 평가 세트는 대화 실행 서비스의 엔진으로 나눈다. 다 오기 전에는 「확인하는 중」, 실패하면 그 이유를 보여 준다
+  const checked = bot.evals.map(([q, e]) => { const c = classified(q, bot); return { ok: c.result ? expectOk(c.result, e) : null, error: c.error }; });
+  const evalError = checked.find((x) => x.error)?.error || '';
+  const res = checked.every((x) => x.ok !== null) ? checked.map((x) => x.ok!) : null;
+  const rate = !bot.evals.length ? null : res ? Math.round((res.filter(Boolean).length / res.length) * 100) : undefined;
   const names = (xs: GNode[]) => xs.map((n) => n.title).join(', ') || '-';
   const callers = f.kind === '모듈' ? moduleUsers(bot, f.id) : [];
   return {
@@ -152,7 +156,7 @@ function publish(m: NonNullable<ModalState>) {
         <table className="out"><tbody>
           <tr><td>검사 오류</td><td>{errs.length ? <><span className="tag-err">{errs.length}건 — 고쳐야 공개할 수 있습니다</span><br /><small>{errs.slice(0, 3).map((p) => p.text).join(' / ')}</small></> : <span className="tag-ok">0건</span>}</td></tr>
           <tr><td>확인</td><td>{warns.length ? <><span className="tag-warn">{warns.length}건</span> <small>공개는 되지만 그 자리에서 대화가 끝날 수 있습니다</small></> : <span className="tag-ok">0건</span>}</td></tr>
-          <tr><td>평가 세트</td><td>{rate === null ? <small>평가 세트 없음</small> : <><span className={rate >= 90 ? 'tag-ok' : 'tag-warn'}>정답률 {rate}%</span> <small>({res.length}문장 · 기준 90%)</small></>}</td></tr>
+          <tr><td>평가 세트</td><td>{rate === null ? <small>평가 세트 없음</small> : rate === undefined ? (evalError ? <span className="tag-warn">확인하지 못함 — {evalError}</span> : <small>확인하는 중…</small>) : <><span className={rate >= 90 ? 'tag-ok' : 'tag-warn'}>정답률 {rate}%</span> <small>({bot.evals.length}문장 · 기준 90%)</small></>}</td></tr>
           {f.kind === '모듈' && <tr><td>영향 범위</td><td>{callers.length ? <><b>{callers.map((x) => x.name).join(', ')}</b> <small>— 이 모듈을 부르는 시나리오에 바로 반영됩니다(따로 공개하지 않아도)</small></> : <small>아직 이 모듈을 부르는 시나리오가 없습니다</small>}</td></tr>}
           <tr><td>저장</td><td>{f.dirty ? <span className="tag-warn">저장 안 된 변경이 있어 공개하면서 함께 저장합니다</span> : <span className="tag-ok">저장됨</span>}</td></tr>
         </tbody></table>
