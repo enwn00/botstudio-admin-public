@@ -1,14 +1,9 @@
 import type { Metadata } from "next";
-import { Noto_Sans_KR } from "next/font/google";
+// 글꼴은 npm 꾸러미(@fontsource-variable/noto-sans-kr, OFL)에서 가져와 화면과 함께 묶는다.
+// next/font/google 은 빌드할 때 Google 글꼴 서버에서 받아 오는데, 그 요청이 끊기면 빌드가 실패한다(맥이 바쁠 때 실제로 실패했다).
+import "@fontsource-variable/noto-sans-kr";
 import "./globals.css";
 import "./editor.css";
-
-const noto = Noto_Sans_KR({
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-  preload: false,
-  variable: "--font-noto",
-});
 
 export const metadata: Metadata = {
   title: "봇 스튜디오 · 관리자",
@@ -17,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="ko" className={noto.variable}>
+    <html lang="ko">
       <body>{children}</body>
     </html>
   );
