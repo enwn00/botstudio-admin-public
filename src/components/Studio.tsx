@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { go, loadBots, settingsDirty, untrainedCount } from '@/lib/actions';
 import { chatUrl } from '@/lib/links';
 import { errCount } from '@/lib/rules';
-import { S, curBot, useStudio, type Route } from '@/lib/store';
+import { S, curBot, emit, useStudio, type Route } from '@/lib/store';
 import Editor from './editor/Editor';
 import { Icon } from './icons';
 import Modals from './Modals';
@@ -32,12 +32,13 @@ function toggleTheme() {
 
 export default function Studio() {
   useStudio();
-  // 읽기 전용 데모(설계 서비스의 DEMO_READ_ONLY)면 위에 안내를 띄운다. 막는 것은 서버가 하고, 여기는 알리기만 한다
-  const [readOnly, setReadOnly] = useState(false);
+  // 읽기 전용 데모(설계 서비스의 DEMO_READ_ONLY)면 위에 안내를 띄운다. 막는 것은 서버가 하고, 여기는 알리기만 한다.
+  // 「처음 데이터로 되돌리기」는 쓸 수 있는 곳(로컬 개발 환경)에서만 단추를 보인다
+  const readOnly = S.readOnly;
   useEffect(() => {
     fetch('/api/v1/health', { cache: 'no-store' })
       .then((res) => res.json())
-      .then((json: { data?: { readOnly?: boolean } }) => setReadOnly(!!json.data?.readOnly))
+      .then((json: { data?: { readOnly?: boolean; resettable?: boolean } }) => { S.readOnly = !!json.data?.readOnly; S.resettable = !!json.data?.resettable; emit(); })
       .catch(() => { /* 상태를 못 읽어도 화면은 그대로 쓴다 */ });
   }, []);
   useEffect(() => {
