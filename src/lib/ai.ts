@@ -1,4 +1,5 @@
-// 말로 만들기 — 정해 둔 레시피(실제 LLM 연결 전). 재료는 API 도구 목록과 인텐트뿐이고, 없는 도구는 지어내지 않고 빈 도구 노드로 남긴다.
+// 말로 만들기 — 실제로는 설계 서비스가 언어 모델로 만든다(actions.ts 의 aiGenerate → /ai/draft).
+// 여기의 레시피는 언어 모델 키가 없을 때만 쓰는 정해 둔 예시다. 없는 도구는 지어내지 않고 빈 도구 노드로 남긴다(언어 모델도 같은 원칙).
 import { portTone, portsOf } from './catalog';
 import { ancestors, buildChangeAI, buildRefund, buildRefundHandoff, edgeFrom, setEdge } from './graph';
 import { allVars } from './rules';
