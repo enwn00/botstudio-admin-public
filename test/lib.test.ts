@@ -1,0 +1,107 @@
+// 화면 없이 돌릴 수 있는 로직의 테스트 — 색 대비 검사, 조사 붙이기, 검색 시험 · 대화 기록의 표시 규칙.
+// 화면 동작(누르고 보는 것)은 여기서 보지 않는다. 대화 엔진과 그래프 검사는 대화 실행 서비스 · 설계 서비스의 테스트가 본다.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { OUTCOME_LABEL, shortTime, type ConversationOutcome } from '@/lib/conversations';
+import { eulreul, eunneun, euro, iga } from '@/lib/josa';
+import { probeMode, type ProbeResult } from '@/lib/knowledge';
+import { isBasicFlow, kindLabel } from '@/lib/labels';
+import { contrast, contrastWarnings, isHex, type Skin } from '@/lib/settings';
+
+test('색 대비: 검정과 흰색은 21:1, 같은 색은 1:1, 모양이 틀린 색은 0', () => {
+  assert.equal(Math.round(contrast('#000000', '#FFFFFF')), 21);
+  assert.equal(contrast('#336699', '#336699'), 1);
+  assert.equal(contrast('#fff', '#000000'), 0, '세 자리 색은 받지 않는다');
+  assert.equal(isHex('#12ab9F'), true);
+  assert.equal(isHex('12ab9f'), false);
+});
+
+test('색 대비: 순서를 바꿔도 값이 같다', () => {
+  assert.equal(contrast('#1F6FEB', '#FFFFFF'), contrast('#FFFFFF', '#1F6FEB'));
+});
+
+const skin = (over: Partial<Skin> = {}): Skin => ({
+  botFg: '#111111', botBg: '#FFFFFF', meFg: '#FFFFFF', meBg: '#1F4FBF', headerFg: '#FFFFFF', headerBg: '#1F4FBF', brand: '#1F4FBF', sheetBg: '#FFFFFF', ...over,
+} as Skin);
+
+test('스킨 검사: 글자와 배경의 대비가 기준보다 낮은 곳만 알려 준다', () => {
+  assert.deepEqual(contrastWarnings(skin()), []);
+
+  const warnings = contrastWarnings(skin({ botFg: '#BBBBBB', meFg: '#9DB7F5' }));
+
+  assert.equal(warnings.length, 2);
+  assert.match(warnings[0], /^봇 말풍선: 글자와 배경의 대비가 \d\.\d:1 입니다\. 4\.5:1 이상이어야 읽기 편합니다\.$/);
+  assert.match(warnings[1], /^고객 말풍선: /);
+});
+
+test('스킨 검사: 굵고 큰 강조 글자는 3:1 을 기준으로 본다', () => {
+  // 대비가 3:1 과 4.5:1 사이인 대표색 — 본문 기준으로는 모자라지만 강조 글자 기준은 넘는다
+  const brand = '#5B8DEF';
+  assert.ok(contrast(brand, '#FFFFFF') > 3 && contrast(brand, '#FFFFFF') < 4.5);
+  assert.deepEqual(contrastWarnings(skin({ brand })), []);
+  assert.match(contrastWarnings(skin({ brand: '#BFD3FA' }))[0], /^대표색 강조 글자: .* 3:1 이상/);
+});
+
+test('조사: 받침이 있고 없음에 따라 고른다', () => {
+  assert.equal('예약 변경' + eulreul('예약 변경'), '예약 변경을');
+  assert.equal('회의실 예약' + eulreul('회의실 예약'), '회의실 예약을');
+  assert.equal('환불 요청' + eulreul('환불 요청'), '환불 요청을');
+  assert.equal('인사' + eulreul('인사'), '인사를');
+  assert.equal('인사' + iga('인사'), '인사가');
+  assert.equal('본인 확인' + eunneun('본인 확인'), '본인 확인은');
+  assert.equal('상담사 연결' + euro('상담사 연결'), '상담사 연결로', 'ㄹ 받침 뒤에는 「로」');
+  assert.equal('본인 확인' + euro('본인 확인'), '본인 확인으로');
+  assert.equal('인사' + euro('인사'), '인사로');
+});
+
+test('흐름 종류: 시나리오 · 모듈 밖의 것은 기본 흐름이다', () => {
+  assert.equal(kindLabel('일반'), '시나리오');
+  assert.equal(kindLabel('모듈'), '모듈');
+  assert.equal(kindLabel('폴백'), '기본 흐름');
+  assert.equal(isBasicFlow('상담사'), true);
+  assert.equal(isBasicFlow('일반'), false);
+});
+
+const probe = (service: Partial<ProbeResult['service']>, over: Partial<ProbeResult> = {}): ProbeResult => ({
+  minScore: 0.5, minCoverage: 0.3, hits: [], reply: null, notes: [],
+  service: { embedding: 'keyword', answer: 'extractive', fake: true, minScore: 0, minCoverage: 0.3, ...service },
+  ...over,
+});
+
+test('검색 시험: 키 없는 모드에서는 낱말 겹침으로 설명하고 기준도 낱말 겹침이다', () => {
+  const mode = probeMode(probe({}));
+
+  assert.equal(mode.byWords, true);
+  assert.equal(mode.noModel, true);
+  assert.match(mode.notice, /^키 없는 모드입니다 — 임베딩 없이 낱말로 찾고, 찾은 조각을 그대로 옮깁니다/);
+  assert.equal(mode.score(0.58), '낱말 겹침 58%');
+  assert.match(mode.criterion, /^근거 기준\(낱말 겹침\) 30% 이상/);
+});
+
+test('검색 시험: 임베딩과 모델이 다 있으면 안내가 없고 유사도로 보여 준다', () => {
+  const mode = probeMode(probe({ embedding: 'voyage-4@1024', answer: 'claude-opus-5-5', fake: false, minScore: 0.45 }, { minScore: 0.45 }));
+
+  assert.equal(mode.byWords, false);
+  assert.equal(mode.noModel, false);
+  assert.equal(mode.notice, '');
+  assert.equal(mode.score(0.71), '유사도 0.71');
+  assert.equal(mode.criterion, '근거 기준(뜻) 0.45');
+});
+
+test('검색 시험: 임베딩은 있고 모델이 없으면 조각을 옮긴다고 알린다', () => {
+  const mode = probeMode(probe({ embedding: 'ollama:bge-m3', answer: 'extractive', fake: true, minScore: 0.5 }));
+
+  assert.equal(mode.byWords, false);
+  assert.match(mode.notice, /^언어 모델 없이 돌고 있습니다\(임베딩 ollama:bge-m3\)/);
+});
+
+test('대화 기록: 결과마다 표시가 있고, 시각은 월/일 시:분으로 줄인다', () => {
+  const outcomes: ConversationOutcome[] = ['waiting', 'done', 'handoff', 'doc', 'answered', 'missed', 'limited'];
+  for (const outcome of outcomes) assert.equal(OUTCOME_LABEL[outcome].length, 2, outcome);
+  assert.deepEqual(OUTCOME_LABEL.done, ['ok', '시나리오 완료']);
+
+  const local = new Date(2026, 10, 27, 9, 5); // 보는 사람의 시간대로 11월 27일 09:05
+  assert.equal(shortTime(local.toISOString()), '11/27 09:05');
+  assert.equal(shortTime(''), '');
+  assert.equal(shortTime('시각 아님'), '');
+});

@@ -61,6 +61,7 @@ docker/                  개발용 이미지 · entrypoint
 ```bash
 docker compose exec admin npm run typecheck   # TS 7
 docker compose exec admin npm run lint
+docker compose exec admin npm test            # 화면 없이 돌릴 수 있는 로직의 테스트(색 대비 검사 · 조사 · 검색 시험 표시 · 편집기 규칙) — 화면 동작(E2E)은 보지 않는다
 docker compose exec admin npx next build
 ```
 

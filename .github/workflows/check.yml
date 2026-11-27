@@ -1,4 +1,4 @@
-# 관리자 페이지 검사 — main 에 올리거나 PR 을 열 때 타입 검사와 린트를 돌린다. 화면 동작 테스트(E2E)는 아직 없다.
+# 관리자 페이지 검사 — main 에 올리거나 PR 을 열 때 타입 검사 · 린트 · 테스트를 돌린다. 테스트는 화면 없이 돌릴 수 있는 로직만 본다(화면 동작 테스트 E2E 는 아직 없다).
 name: 검사
 
 on:
@@ -26,6 +26,9 @@ jobs:
 
       - name: 린트
         run: npm run lint
+
+      - name: 테스트
+        run: npm test
 
   # 운영 이미지(docker/Dockerfile.prod)가 계속 만들어지고(next build 포함), 만든 것이 실제로 뜨는지 본다
   image:
