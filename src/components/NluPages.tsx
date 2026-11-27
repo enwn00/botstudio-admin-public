@@ -14,6 +14,9 @@ import type { Bot, Entity, Intent, Slot } from '@/lib/types';
 import { Icon } from './icons';
 import { PageHead } from './PageHead';
 
+/** 이 시나리오가 지금 고객에게 나가는가 — 공개돼 있고 사용이 켜져 있다(릴리스에 실리는 조건과 같다) */
+const serving = (flow: { live: unknown; active: boolean }) => !!flow.live && flow.active;
+
 const BAND_LABEL = { ok: ['ok', '바로 시작'], ask: ['warn', '되묻기'], fail: ['err', '못 알아들음'] } as const;
 const flowOfIntent = (bot: Bot, name: string) => bot.flows.find((f) => f.kind === '일반' && startIntent(f) === name);
 
@@ -71,7 +74,12 @@ export function IntentsPage() {
                     <td style={{ whiteSpace: 'nowrap' }}><button className="linkbtn" onClick={() => { S.intentOpen = S.intentOpen === i.name ? '' : i.name; emit(); }}>#{i.name}</button></td>
                     <td>{i.desc || <small>설명 없음</small>}</td>
                     <td className="num" style={{ whiteSpace: 'nowrap' }}>{i.examples.length}{wait > 0 && <> <span className="chip warn">학습 전 {wait}</span></>}</td>
-                    <td style={{ whiteSpace: 'nowrap' }}>{f ? <button className="linkbtn" onClick={() => go('editor', f.id)}>{f.name}</button> : i.answer ? <span className="chip info">간편 답변</span> : <span className="tag-warn">없음</span>}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      {f && <button className="linkbtn" onClick={() => go('editor', f.id)}>{f.name}</button>}
+                      {f && !serving(f) && <> <span className="chip warn" title="시나리오가 공개 전이거나 꺼져 있어 고객에게는 나가지 않습니다">{f.live ? '사용 끔' : '공개 전'}</span></>}
+                      {(!f || !serving(f)) && i.answer && <> <span className="chip info" title={f ? '시나리오가 고객에게 나가기 전까지 이 답이 나갑니다' : undefined}>간편 답변</span></>}
+                      {!f && !i.answer && <span className="tag-warn">없음</span>}
+                    </td>
                   </tr>
                 );
               }) : <tr><td colSpan={4}><div className="empty">인텐트가 없습니다. [인텐트 추가]로 만들고 예시 문장을 넣어 주세요.</div></td></tr>}
@@ -144,8 +152,9 @@ function IntentDetail({ bot, intent }: { bot: Bot; intent: Intent }) {
       </div>
 
       <h3 style={{ marginTop: 8 }}>간편 답변 <span className="help">시나리오 없이 바로 답하는 말</span></h3>
-      {flow ? <p className="help">시나리오 「{flow.name}」이 연결되어 있어 간편 답변은 쓰이지 않습니다.</p> : (
+      {flow && serving(flow) ? <p className="help">시나리오 「{flow.name}」이 고객에게 나가고 있어 간편 답변은 쓰이지 않습니다.</p> : (
         <>
+          {flow && <p className="help">시나리오 「{flow.name}」이 {flow.live ? '꺼져 있어' : '아직 공개 전이라'}, 고객에게는 이 간편 답변이 나갑니다. 시나리오를 공개하고 켜면 시나리오가 대신 시작됩니다.</p>}
           <textarea className="ctl" rows={3} value={answer} maxLength={500} placeholder="비워 두면 답하지 않고 「못 알아들었을 때」 흐름으로 갑니다" onChange={(e) => setAnswer(e.target.value)} aria-label="간편 답변" />
           <div><button className="btn sm" disabled={answer === intent.answer} onClick={() => void updateIntent(intent.name, { answer }, '간편 답변을 저장했습니다')}>저장</button></div>
         </>
