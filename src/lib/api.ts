@@ -14,16 +14,39 @@ export interface ApiFlow { id: string; name: string; kind: FlowKind; active: boo
 export interface ReleaseStatus { number: number | null; deliveredAt: string; pending: number; error: string }
 export interface ApiBot extends Omit<Bot, 'flows' | 'evalRun'> { flows: ApiFlow[]; settings: BotSettings }
 
+/** 로그인한 관리자 */
+export interface AdminUser { name: string; email: string }
+
+/**
+ * 쿠키 문자열에서 요청 위조 방지 토큰(XSRF-TOKEN)을 꺼낸다. 없으면 빈 값.
+ * 서버는 같은 출처에서 온 요청(브라우저가 알려 주는 Sec-Fetch-Site)이면 받지만, 그 표시가 없는 브라우저에서는 이 토큰을 본다.
+ */
+export function xsrfTokenFrom(cookie: string): string {
+  const found = cookie.split(';').map((part) => part.trim()).find((part) => part.startsWith('XSRF-TOKEN='));
+  if (!found) return '';
+  try { return decodeURIComponent(found.slice('XSRF-TOKEN='.length)); } catch { return ''; }
+}
+
+let onUnauthorized: () => void = () => {};
+/** 로그인이 풀렸을 때(401) 부를 것을 정한다 — 화면이 로그인 화면으로 돌아가게 */
+export const setUnauthorizedHandler = (handler: () => void) => { onUnauthorized = handler; };
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   // 파일을 올릴 때는 FormData 를 그대로 보낸다(Content-Type 은 브라우저가 경계값과 함께 붙인다)
   const isForm = body instanceof FormData;
+  const headers: Record<string, string> = isForm ? { Accept: 'application/json' } : { 'Content-Type': 'application/json', Accept: 'application/json' };
+  // 바꾸는 요청에는 요청 위조 방지 토큰을 싣는다
+  const token = method === 'GET' || typeof document === 'undefined' ? '' : xsrfTokenFrom(document.cookie);
+  if (token) headers['X-XSRF-TOKEN'] = token;
   const res = await fetch(BASE + path, {
     method,
-    headers: isForm ? { Accept: 'application/json' } : { 'Content-Type': 'application/json', Accept: 'application/json' },
+    headers,
     body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     cache: 'no-store',
   });
   const json = await res.json().catch(() => ({}));
+  // 로그인이 풀렸으면(세션이 끝났거나 다른 창에서 로그아웃) 화면을 로그인으로 돌린다. 로그인 요청 자체의 실패는 여기 오지 않는다(422)
+  if (res.status === 401) onUnauthorized();
   if (!res.ok) {
     const errors = json?.errors ? Object.values(json.errors as Record<string, string[]>).flat() : [];
     // 상태 코드를 붙여 던진다 — 부르는 쪽이 「키가 없어 쓸 수 없음(503)」 같은 경우를 가를 수 있게
@@ -33,6 +56,10 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 }
 
 export const api = {
+  /** 지금 누구로 들어와 있는지와, 로그인이 필요한 곳인지(읽기 전용 데모는 필요 없다) */
+  me: () => request<{ user: AdminUser | null; loginRequired: boolean }>('GET', '/auth/me'),
+  login: (email: string, password: string) => request<{ user: AdminUser }>('POST', '/auth/login', { email, password }),
+  logout: () => request<{ user: null }>('POST', '/auth/logout'),
   bots: () => request<ApiBot[]>('GET', '/bots'),
   createBot: (bot: unknown) => request<ApiBot>('POST', '/bots', bot),
   patchBot: (botId: string, patch: Partial<Pick<Bot, 'name' | 'desc' | 'channels' | 'intents' | 'entities' | 'contexts' | 'evals'>> & { settings?: BotSettings; nlu?: { ok: number; ask: number } }) => request<ApiBot>('PATCH', `/bots/${botId}`, patch),

@@ -194,6 +194,13 @@ button.metric:hover { border-color: var(--brand); }
 .rowline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .loading { padding: 56px 24px; text-align: center; color: var(--muted); display: grid; gap: 12px; justify-items: center; }
 .loading.err { color: var(--error); }
+/* 로그인 화면 — 한가운데 카드 하나 */
+.login { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; background: var(--bg); }
+.login-card { width: min(380px, 100%); gap: 14px; padding: 28px 26px; }
+.login-card h1 { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 800; }
+.login-card h1 .mk { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--brand); color: #fff; }
+.login-card .btn { justify-content: center; height: 40px; }
+.gnb-tools .who { color: var(--ink-2); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
 
 /* ── 스킨 · 인트로 설정 ── */
 .sked { display: grid; grid-template-columns: minmax(0, 1fr) 392px; gap: 24px; align-items: start; }
