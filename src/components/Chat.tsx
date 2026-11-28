@@ -4,7 +4,7 @@
 // 대화는 대화 실행 서비스의 미리보기 세션이 돌린다. 여기서는 받은 메시지를 그리고, 친 것을 보낸다.
 import { Fragment, useLayoutEffect, useRef } from 'react';
 import { chat, setToolResult } from '@/lib/actions';
-import { partById } from '@/lib/catalog';
+import { FIELD_HINTS, partById } from '@/lib/catalog';
 import type { FieldSpec, TestSession, ViewMessage } from '@/lib/preview';
 import { evalRow } from '@/lib/rules';
 import { ED, emit } from '@/lib/store';
@@ -111,7 +111,7 @@ function FormCard({ t, m }: { t: TestSession; m: Extract<ViewMessage, { type: 'f
         return (
           <div key={fl.key} className="f-field">{lab}
             <input className="f-in" aria-label={fl.label} value={v} onChange={(e) => set(fl.key, e.target.value)}
-              inputMode={fl.type === 'bizno' || fl.type === 'number' ? 'numeric' : undefined} placeholder={fl.type === 'bizno' ? '숫자 10자리' : undefined} />
+              inputMode={fl.type === 'bizno' || fl.type === 'number' ? 'numeric' : undefined} placeholder={FIELD_HINTS[fl.type]} />
             <ErrLine text={error} />
           </div>
         );
