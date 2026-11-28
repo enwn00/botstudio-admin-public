@@ -7,6 +7,7 @@ import { chat, setToolResult } from '@/lib/actions';
 import { FIELD_HINTS, partById } from '@/lib/catalog';
 import type { FieldSpec, TestSession, ViewMessage } from '@/lib/preview';
 import { evalRow } from '@/lib/rules';
+import { ListView } from './rich/ListView';
 import { ED, emit } from '@/lib/store';
 
 export const CheckIcon = () => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>;
@@ -38,7 +39,7 @@ function MsgView({ t, m }: { t: TestSession; m: ViewMessage }) {
     case 'user': return <div className="me">{m.text}</div>;
     case 'notice': return <div className={'sysline ' + (m.tone || '')}>{m.text}</div>;
     case 'form': return <FormCard t={t} m={m} />;
-    case 'list': return <ListCard t={t} m={m} />;
+    case 'list': return <div className="lwrap"><ListView m={m} waiting={!!w && w.type === 'list' && w.index === m.index} busy={t.busy} onPick={(j) => chat.pick(t, j)} /></div>;
     case 'bot': {
       const showReplies = m.replies && w && w.index === m.index && (w.type === 'choice' || w.type === 'confirm');
       return (
@@ -120,21 +121,6 @@ function FormCard({ t, m }: { t: TestSession; m: Extract<ViewMessage, { type: 'f
         <button type="button" className="fbtn sec2" disabled={t.busy} onClick={() => chat.exit(t)}>나가기</button>
         <button type="button" className="fbtn pri" disabled={t.busy} onClick={() => chat.submit(t, { ...values })}>확인</button>
       </div>
-    </div>
-  );
-}
-
-function ListCard({ t, m }: { t: TestSession; m: Extract<ViewMessage, { type: 'list' }> }) {
-  const cols = m.columns;
-  return (
-    <div className="lcard">
-      <h3>{m.title} · {m.items.length}건</h3>
-      {m.items.map((it, j) => (
-        <button key={it.no} type="button" className={'litem' + (m.chosen === j ? ' on' : '')} disabled={m.done || t.busy} onClick={() => chat.pick(t, j)}>
-          <span>{cols.slice(0, 2).map((c) => it[c.key]).join(' · ') || '(칸 없음)'}</span>
-          {cols.length > 2 && <span className="s">{cols.slice(2).map((c) => `${c.label} ${it[c.key]}`).join(' · ')}</span>}
-        </button>
-      ))}
     </div>
   );
 }

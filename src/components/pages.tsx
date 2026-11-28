@@ -13,6 +13,7 @@ import { SYS_VARS, botVarUsage, errCount, isRegistered, moduleUsers, warnCount }
 import { ED, S, curBot, emit } from '@/lib/store';
 import type { ApiTool, Flow } from '@/lib/types';
 import { Icon } from './icons';
+import { ListView } from './rich/ListView';
 import { ReleaseLine } from './ReleaseLine';
 import { EntitiesPage, IntentsPage } from './NluPages';
 import { PageHead } from './PageHead';
@@ -543,8 +544,14 @@ function LogMessage({ m }: { m: ViewMessage }) {
     return <div className="sysline">입력 폼 「{m.title}」 · {m.done ? (m.abandoned ? '다른 문의로 넘어가 닫음' : `낸 값: ${filled.join(' · ') || '없음'}`) : '입력을 기다리는 중'}</div>;
   }
   if (m.type === 'list') {
-    const chosen = m.chosen === null ? null : m.items[m.chosen];
-    return <div className="sysline">목록 「{m.title}」 {m.items.length}건 · {chosen ? `고른 것: ${m.columns.map((c) => chosen[c.key]).filter(Boolean).join(' · ')}` : m.done ? '고르지 않고 넘어감' : '고르기를 기다리는 중'}</div>;
+    // 고객에게 보인 모양 그대로(그때 그린 결과) — 누를 수는 없다
+    const chosen = m.chosen === null ? null : m.names[m.chosen];
+    return (
+      <div className="lwrap">
+        <ListView m={m} />
+        <div className="sysline">{chosen ? `고른 것: ${chosen}` : m.pick !== 'next' ? (m.pick === 'link' ? '링크 목록(누르면 새 창)' : '보여 주기만 한 목록') : m.done ? '고르지 않고 넘어감' : '고르기를 기다리는 중'}</div>
+      </div>
+    );
   }
   return (
     <div className="bot">
