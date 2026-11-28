@@ -2,6 +2,7 @@
 // 화면 동작(누르고 보는 것)은 여기서 보지 않는다. 대화 엔진과 그래프 검사는 대화 실행 서비스 · 설계 서비스의 테스트가 본다.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { api, setUnauthorizedHandler, xsrfTokenFrom } from '@/lib/api';
 import { OUTCOME_LABEL, shortTime, type ConversationOutcome } from '@/lib/conversations';
 import { eulreul, eunneun, euro, iga } from '@/lib/josa';
 import { KNOW, hasUnsavedDraft, openDoc, probeMode, type KnowledgeDoc, type ProbeResult } from '@/lib/knowledge';
@@ -140,4 +141,24 @@ test('테스트할 때 지나갈 수 있는 노드: 부르는 모듈과 넘어�
   const ids = testableNodes(booking, [verify, handoff, booking, other]).map((n) => n.id);
 
   assert.deepEqual(ids, ['b1', 'b2', 'b3', 'b4', 'v1', 'v2', 'h1', 'h2'], '부르지 않는 시나리오(f_other)와 없는 모듈(f_gone)은 들어가지 않는다');
+});
+
+test('요청 위조 방지 토큰: 쿠키에서 꺼내고(주소용 표기는 풀어서), 없으면 빈 값', () => {
+  assert.equal(xsrfTokenFrom('theme=dark; XSRF-TOKEN=eyJpdiI6IkFiYz0%3D; other=1'), 'eyJpdiI6IkFiYz0=');
+  assert.equal(xsrfTokenFrom('theme=dark'), '');
+  assert.equal(xsrfTokenFrom('XSRF-TOKEN=%E0%A4%A'), '', '깨진 값은 쓰지 않는다');
+});
+
+test('로그인이 풀리면(401) 정해 둔 처리를 부르고, 서버가 준 문장으로 던진다', async () => {
+  const realFetch = globalThis.fetch;
+  let called = 0;
+  setUnauthorizedHandler(() => { called++; });
+  globalThis.fetch = (async () => new Response(JSON.stringify({ message: '로그인이 필요합니다.' }), { status: 401 })) as typeof fetch;
+  try {
+    await assert.rejects(api.bots(), (e: Error & { status?: number }) => e.message === '로그인이 필요합니다.' && e.status === 401);
+    assert.equal(called, 1);
+  } finally {
+    globalThis.fetch = realFetch;
+    setUnauthorizedHandler(() => {});
+  }
 });

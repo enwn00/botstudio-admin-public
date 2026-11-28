@@ -2,11 +2,13 @@
 
 import { useEffect } from 'react';
 import { go, loadBots, settingsDirty, untrainedCount } from '@/lib/actions';
+import { AUTH, checkAuth, logout, signedIn } from '@/lib/auth';
 import { chatUrl } from '@/lib/links';
 import { errCount } from '@/lib/rules';
 import { S, curBot, emit, useStudio, type Route } from '@/lib/store';
 import Editor from './editor/Editor';
 import { Icon } from './icons';
+import LoginPage from './LoginPage';
 import Modals from './Modals';
 import { Page } from './pages';
 import RefsTab from './RefsTab';
@@ -43,7 +45,8 @@ export default function Studio() {
   }, []);
   useEffect(() => {
     try { const saved = localStorage.getItem(THEME_KEY); if (saved === 'dark' || saved === 'light') document.documentElement.dataset.theme = saved; } catch { /* 기기 설정을 따른다 */ }
-    void loadBots();
+    // 로그인해 있는지부터 묻는다 — 로그인해 있을 때(또는 읽기 전용 데모처럼 필요 없을 때)만 봇을 불러온다
+    void checkAuth(() => void loadBots());
   }, []);
 
   const ready = !S.loading && !S.loadError, bot = ready ? curBot() : undefined;
@@ -56,6 +59,9 @@ export default function Studio() {
     return () => window.removeEventListener('beforeunload', ask);
   }, [unsaved]);
   const refs = S.route === 'refs', noLnb = refs || S.route === 'editor' || !bot;
+
+  if (!AUTH.checked) return <div className="shell"><div className="loading">불러오는 중…</div></div>;
+  if (!signedIn()) return <LoginPage onSignedIn={() => void loadBots()} />;
 
   return (
     <div className="shell">
@@ -70,6 +76,8 @@ export default function Studio() {
         <div className="gnb-tools">
           {bot && <a className="btn sm" href={chatUrl(bot.id)} target="_blank" rel="noreferrer" title="공개된 버전으로 대화하는 고객 화면을 새 창으로 엽니다"><Icon name="external" size={16} /><span className="txt">챗봇 페이지 열기</span></a>}
           <button type="button" className="iconbtn" onClick={toggleTheme} aria-label="밝게 · 어둡게 바꾸기" title="밝게 · 어둡게 바꾸기"><Icon name="sun" /></button>
+          {AUTH.user && <span className="who" title={AUTH.user.email}>{AUTH.user.name}</span>}
+          {AUTH.user && <button type="button" className="btn sm ghost" onClick={() => { if (!unsaved || window.confirm('저장하지 않은 변경이 있습니다. 버리고 로그아웃할까요?')) void logout(); }}>로그아웃</button>}
         </div>
       </header>
 
