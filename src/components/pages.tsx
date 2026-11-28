@@ -182,7 +182,7 @@ function VariablesPage() {
       )}
       <p className="count">총 <b>{SYS_VARS.length + bot.contexts.length}</b>개 <span className="help">· 시스템 {SYS_VARS.length}개 포함</span></p>
       <div className="table-wrap"><table className="out">
-        <thead><tr><th>이름</th><th>설명</th><th>묶음</th><th>만드는 곳</th><th>쓰는 곳</th></tr></thead>
+        <thead><tr><th>이름</th><th style={{ minWidth: '8em' }}>설명</th><th>묶음</th><th>만드는 곳</th><th>쓰는 곳</th></tr></thead>
         <tbody>
           {SYS_VARS.map((v) => <tr key={v.key}><td><code>{v.key}</code></td><td>{v.label}</td><td><span className="chip info">시스템</span></td><td><small>봇이 채움</small></td><td><small>{(use[v.key]?.used || []).join(', ') || '-'}</small></td></tr>)}
           {bot.contexts.map((c) => { const u = use[c.name] || { made: [], used: [] }; return <tr key={c.name}><td><code>{c.name}</code></td><td>{c.desc}</td><td><span className="chip">{c.group}</span></td><td><small>{u.made.join(', ') || '-'}</small></td><td><small>{u.used.join(', ') || '-'}</small></td></tr>; })}
