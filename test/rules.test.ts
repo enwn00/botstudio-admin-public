@@ -118,3 +118,32 @@ test('문제 탭: 도구를 고르지 않은 도구 노드는 오류다', () => 
   assert.ok(problems(flow, botOf([flow])).some((p) => p.level === 'err' && p.node === 'n_tool'));
   assert.ok(errCount(flow, botOf([flow])) >= 1);
 });
+
+test('문제 탭: 목록 — 옛 설정은 지금까지의 규칙, 새 설정은 설계 서비스와 같은 저장 규칙(틀 · CSS)을 오류로 알려 준다', () => {
+  const graphWith = (cfg: Record<string, unknown>) => {
+    const b = GB();
+    const start = b.n('start', '시작', { intent: '예약 변경' }, 0, 0);
+    const list = b.n('list', '고르기', cfg, 300, 0);
+    b.e(start, '다음', list);
+    return b.g;
+  };
+  const manual = { from: 'manual', fields: [{ key: 'name', label: '이름', type: 'text' }], rows: [{ name: '강남점' }], html: '<b>{name}</b>', css: '', pick: 'none' };
+  const errs = (cfg: Record<string, unknown>) => problems(flowOf(graphWith(cfg)), botOf([])).filter((p) => p.level === 'err').map((p) => p.text);
+
+  assert.deepEqual(errs(manual), []);
+  assert.ok(errs({ ...manual, css: '@import url(https://e.test/a.css);' }).some((t) => t.includes('@규칙')), '관리자 CSS 의 @import 는 오류');
+  assert.ok(errs({ ...manual, html: '<img src="x" onerror="alert(1)">' }).some((t) => t.includes('이벤트 속성')));
+  assert.ok(errs({ ...manual, html: '' }).some((t) => t.includes('항목 HTML 이 비어')), '틀이 비면 [기본 틀 넣기]를 알려 준다');
+  assert.ok(errs({ source: 'reservations', columns: [], saveTo: 'x' }).some((t) => t.includes('보여 줄 칸이 없습니다')), '옛 설정은 지금까지의 규칙');
+});
+
+test('목록: 누른 값 변수({접두어}_{칸})가 이 흐름의 변수로 잡힌다 — 다음 노드의 문구에서 쓰면 확인이 뜨지 않는다', () => {
+  const b = GB();
+  const start = b.n('start', '시작', { intent: '예약 변경' }, 0, 0);
+  const list = b.n('list', '고르기', { from: 'manual', fields: [{ key: 'name', label: '이름', type: 'text' }, { key: 'price', label: '가격', type: 'number' }], rows: [{ name: '강남점', price: '1000' }], html: '<b>{name}</b>', css: '', pick: 'next', as: 'picked', maps: [{ field: 'price', how: 'amount', codes: [], missing: 'keep', emptyLabel: '', suffix: '원' }] }, 300, 0);
+  const said = b.n('message', '안내', { text: '{picked_name} · {picked_price_label} · {picked_no}' }, 600, 0);
+  b.e(start, '다음', list);
+  b.e(list, '고름', said);
+  const found = problems(flowOf(b.g), botOf([])).filter((p) => p.text.includes('변수 「picked'));
+  assert.deepEqual(found, [], '누른 값 변수는 이 흐름에 있는 변수다');
+});

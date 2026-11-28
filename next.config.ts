@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 // 브라우저는 Next(3200) 하나만 부른다. /api/* 는 도커 안에서 nginx(web) → Laravel 로 넘긴다.
 const apiOrigin = process.env.API_INTERNAL_URL ?? "http://localhost:8200";
+// 이미지 대신 받기(목록 · 웹 콘텐츠의 이미지)만 대화 실행 서비스로 넘긴다 — 관리자 화면이 실행 서비스에 직접 닿는 유일한 길이다.
+// 실행 서비스가 서명한 주소만 받으므로(/v1/media?u=…&s=…), 이 길로 다른 것을 부를 수 없다. 운영 구성에도 RUNTIME_INTERNAL_URL 을 준다
+const runtimeOrigin = process.env.RUNTIME_INTERNAL_URL ?? "http://localhost:8300";
 
 // 보안 헤더 — 이 앱이 내는 화면 응답에 붙인다. 뒤의 서비스로 넘겨받은 API 응답에는 붙지 않으므로, 그 서비스가 직접 붙인다(nosniff · 저장 금지).
 //   X-Frame-Options · frame-ancestors  다른 사이트가 이 화면을 틀(iframe) 안에 넣어 누르게 하지 못한다
@@ -39,7 +42,10 @@ const nextConfig: NextConfig = {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },
   async rewrites() {
-    return [{ source: "/api/:path*", destination: `${apiOrigin}/api/:path*` }];
+    return [
+      { source: "/api/:path*", destination: `${apiOrigin}/api/:path*` },
+      { source: "/runtime/v1/media", destination: `${runtimeOrigin}/v1/media` },
+    ];
   },
 };
 

@@ -11,7 +11,9 @@ RUN mkdir -p public
 # 주소는 빌드할 때 굳는다 — /api/* 를 넘길 곳(도커 안의 nginx)과, 화면의 「챗봇 페이지 열기」가 가리킬 공개 주소
 ARG API_INTERNAL_URL=http://api-web
 ARG NEXT_PUBLIC_CHAT_URL=http://localhost:3300
-ENV API_INTERNAL_URL=$API_INTERNAL_URL NEXT_PUBLIC_CHAT_URL=$NEXT_PUBLIC_CHAT_URL
+# 이미지 대신 받기(/runtime/v1/media)만 넘길 대화 실행 서비스 — 관리자 화면이 실행 서비스에 닿는 유일한 길(서명한 주소만 받는다)
+ARG RUNTIME_INTERNAL_URL=http://runtime:3000
+ENV API_INTERNAL_URL=$API_INTERNAL_URL NEXT_PUBLIC_CHAT_URL=$NEXT_PUBLIC_CHAT_URL RUNTIME_INTERNAL_URL=$RUNTIME_INTERNAL_URL
 # 빌드는 바깥에 닿지 않고 돈다 — 의존성은 위에서 다 받았고, 글꼴도 그 안에 있다. 빌드가 몰래 바깥(글꼴 서버 등)에 기대게 되면 여기서 실패한다
 RUN --network=none npm run build
 
@@ -24,7 +26,8 @@ COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/.next ./.next
 COPY --from=build --chown=node:node /app/public ./public
 ARG API_INTERNAL_URL=http://api-web
-ENV API_INTERNAL_URL=$API_INTERNAL_URL
+ARG RUNTIME_INTERNAL_URL=http://runtime:3000
+ENV API_INTERNAL_URL=$API_INTERNAL_URL RUNTIME_INTERNAL_URL=$RUNTIME_INTERNAL_URL
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=6 \
