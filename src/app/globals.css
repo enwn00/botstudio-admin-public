@@ -224,7 +224,7 @@ button.metric:hover { border-color: var(--brand); }
 .pvwrap { position: sticky; top: 20px; display: grid; gap: 10px; }
 .pvwrap > .cap { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--ink-2); font-size: 13.5px; font-weight: 600; }
 /* 미리보기는 챗봇 페이지(botstudio-chat)의 모양을 줄여 그린 것 — 관리자 화면이 어두워도 고객 화면 색 그대로 보여 준다 */
-.pv { height: 640px; border-radius: 22px; overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--pv-header-bg); color: #16191D; font-size: var(--pv-fs); line-height: 1.55; box-shadow: var(--shadow-pop); word-break: normal; }
+.pv { height: 640px; border-radius: 22px; overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--pv-header-bg); color: #16191D; font-size: var(--pv-fs); line-height: 1.55; box-shadow: var(--shadow-pop); }
 .pv-band { height: 44px; padding: 0 18px 6px; display: flex; align-items: center; color: var(--pv-header-fg); font-weight: 700; font-size: 15px; }
 .pv-sheet { min-height: 0; background: var(--pv-sheet-bg); border-radius: 22px 22px 0 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
 .pv-scroll { overflow-y: auto; padding: 14px 18px 18px; display: grid; grid-auto-rows: max-content; gap: 14px; align-content: start; }
