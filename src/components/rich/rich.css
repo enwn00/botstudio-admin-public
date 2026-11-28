@@ -49,3 +49,52 @@
 .rich-yt iframe { width: 100%; height: 100%; border: 0; }
 .rich-play { position: absolute; inset: 0; margin: auto; display: grid; place-items: center; width: 56px; height: 40px; border-radius: 10px; background: rgb(0 0 0 / 70%); color: #fff; font-size: 18px; }
 .rich-yt:focus-visible { outline: 3px solid var(--brand, #3b5bdb); outline-offset: 2px; }
+
+/* 웹 콘텐츠 — 대화창 카드 · 시트 입구 · 전체 화면 시트. 본문은 실행 서비스가 정리한 나무라 여기서 글 · 표 · 이미지의 기본 모양을 준다.
+   색은 화면의 테마 변수(--ink 등)를 따르지 않고 고객 화면의 색(--web-*)을 쓴다 — 관리자 화면이 어두운 모드여도 고객이 보는 모양 그대로 */
+.web-wrap, .web-sheet-back { --web-fg: #16191d; --web-sub: #5f6973; --web-line: #d0d5dd; --web-bg: var(--sheet-bg, #fff); }
+.web-wrap { width: 100%; min-width: 0; }
+.webbox { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--web-line); border-radius: 12px; background: var(--web-bg); color: var(--web-fg); min-width: 0; }
+.webbox.is-fail { border-style: dashed; }
+.web-site { margin: 0; color: var(--web-sub); font-size: 0.8em; overflow-wrap: anywhere; }
+.web-title { margin: 0; font-weight: 700; line-height: 1.4; }
+.web-desc, .web-lead { margin: 0; color: var(--web-sub); font-size: 0.92em; line-height: 1.5; }
+.web-lead { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.web-fail, .web-note { margin: 0; color: var(--web-sub); font-size: 0.9em; }
+.web-body { position: relative; min-width: 0; line-height: 1.6; overflow-wrap: anywhere; }
+.web-body.is-folded { max-height: 250px; overflow: hidden; }
+.web-body.is-folded::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 56px; background: linear-gradient(to bottom, transparent, var(--web-bg)); pointer-events: none; }
+.web-body p, .web-body ul, .web-body ol, .web-body blockquote, .web-body pre, .web-body table { margin: 0 0 0.7em; }
+.web-body h1, .web-body h2, .web-body h3, .web-body h4 { margin: 0.8em 0 0.4em; font-size: 1.05em; line-height: 1.4; }
+.web-body h1 { font-size: 1.15em; }
+.web-body ul, .web-body ol { padding-left: 1.3em; }
+.web-body img { display: block; max-width: 100%; height: auto; margin: 6px 0; border-radius: 6px; }
+.web-body a { color: var(--brand, #3b5bdb); text-decoration: underline; }
+.web-body table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; font-size: 0.92em; }
+.web-body th, .web-body td { padding: 4px 8px; border: 1px solid var(--web-line); text-align: left; vertical-align: top; }
+.web-body blockquote { padding-left: 10px; border-left: 3px solid var(--web-line); color: var(--web-sub); }
+.web-body pre { padding: 8px; overflow-x: auto; border-radius: 6px; background: rgb(127 127 127 / 10%); white-space: pre-wrap; }
+.web-body hr { border: 0; border-top: 1px solid var(--web-line); }
+.web-body > div > :last-child, .web-body > :last-child { margin-bottom: 0; }
+.web-btn { justify-self: start; display: inline-flex; align-items: center; min-height: 40px; padding: 6px 16px; border: 1px solid var(--brand, #3b5bdb); border-radius: 999px; background: var(--web-bg); color: var(--brand, #3b5bdb); font: inherit; font-size: 0.93em; font-weight: 600; text-decoration: none; cursor: pointer; }
+.web-btn.pri { background: var(--brand, #3b5bdb); color: #fff; }
+.web-btn:disabled { cursor: default; opacity: 0.8; }
+.web-btn:focus-visible, .web-src:focus-visible, .web-x:focus-visible { outline: 3px solid var(--brand, #3b5bdb); outline-offset: 2px; }
+.web-src { justify-self: start; color: var(--brand, #3b5bdb); font-size: 0.9em; font-weight: 600; }
+
+/* 시트 입구 — 섬네일 · 출처 · 제목 · 앞부분 · [자세히 보기] */
+.webbox.is-entry { padding: 0; overflow: hidden; gap: 0; }
+.web-cover { display: block; width: 100%; max-height: 180px; object-fit: cover; }
+.web-entry { display: grid; gap: 6px; padding: 12px 14px; }
+.web-inline-sheet { margin-top: 8px; padding: 12px 14px; border: 1px solid var(--web-line); border-radius: 12px; background: var(--web-bg); color: var(--web-fg); }
+.web-inline-sheet::before { content: '시트로 열렸을 때'; display: block; margin-bottom: 6px; color: var(--web-sub); font-size: 0.78em; }
+
+/* 전체 화면 시트 — 휴대전화는 화면 전체, 넓은 화면은 가운데 640px */
+.web-sheet-back { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: end center; background: rgb(0 0 0 / 45%); }
+.web-sheet { position: relative; display: grid; grid-template-rows: 1fr auto; width: 100%; max-width: 640px; height: 100%; max-height: 100dvh; background: var(--web-bg); color: var(--web-fg); font-size: var(--fs, 15px); }
+@media (min-width: 700px) { .web-sheet-back { place-items: center; } .web-sheet { height: auto; max-height: min(86dvh, 900px); border-radius: 16px; } }
+.web-sheet-scroll { overflow-y: auto; overscroll-behavior: contain; padding: 20px 18px 12px; display: grid; gap: 8px; align-content: start; }
+.web-sheet-title { margin: 0; padding-right: 36px; font-size: 1.15em; line-height: 1.4; }
+.web-sheet-title:focus { outline: none; }
+.web-x { position: absolute; top: 10px; right: 10px; z-index: 1; width: 40px; height: 40px; border: 0; border-radius: 999px; background: rgb(127 127 127 / 14%); color: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
+.web-sheet-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 18px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--web-line); }

@@ -14,6 +14,7 @@ import { ED, S, curBot, emit } from '@/lib/store';
 import type { ApiTool, Flow } from '@/lib/types';
 import { Icon } from './icons';
 import { ListView } from './rich/ListView';
+import { WebView } from './rich/WebView';
 import { ReleaseLine } from './ReleaseLine';
 import { EntitiesPage, IntentsPage } from './NluPages';
 import { PageHead } from './PageHead';
@@ -542,6 +543,15 @@ function LogMessage({ m }: { m: ViewMessage }) {
   if (m.type === 'form') {
     const filled = m.fields.filter((f) => m.values[f.key]).map((f) => `${f.label} ${m.values[f.key]}`);
     return <div className="sysline">입력 폼 「{m.title}」 · {m.done ? (m.abandoned ? '다른 문의로 넘어가 닫음' : `낸 값: ${filled.join(' · ') || '없음'}`) : '입력을 기다리는 중'}</div>;
+  }
+  if (m.type === 'web') {
+    // 고객에게 보인 모양 그대로(그때 정리한 본문) — 시트였던 것은 입구 카드로, 누르면 시트로 연다
+    return (
+      <div className="lwrap">
+        <WebView m={m} />
+        <div className="sysline">{m.ok ? `웹 콘텐츠 · ${m.display === 'sheet' ? '전체 화면 시트' : '대화창 카드'}${m.truncated ? ' · 앞부분만' : ''}` : '웹 콘텐츠를 불러오지 못함'}</div>
+      </div>
+    );
   }
   if (m.type === 'list') {
     // 고객에게 보인 모양 그대로(그때 그린 결과) — 누를 수는 없다

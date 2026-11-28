@@ -179,7 +179,7 @@ input.f-in[readonly] { background: var(--surface-2); color: var(--muted); }
 .lm-h .sp { flex: 1; }
 .lm-body { display: grid; grid-template-columns: minmax(0, 1fr) 420px; min-height: 0; }
 .lm-left { overflow: auto; padding: 16px 20px 24px; display: grid; gap: 14px; align-content: start; }
-.lm-right { overflow: auto; padding: 16px; border-left: 1px solid var(--line); background: var(--surface-2); display: grid; gap: 10px; align-content: start; }
+.lm-right { overflow: auto; padding: 16px; border-left: 1px solid var(--line); background: var(--surface-2); display: grid; grid-auto-rows: max-content; gap: 10px; align-content: start; }
 .lm-right h3 { font-size: 15px; display: flex; gap: 8px; align-items: baseline; justify-content: space-between; }
 .lm-phone { width: 100%; max-width: 400px; min-height: 240px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: #f4f6f8; color: #101828; --sub: #5d6676; --brand: #3b5bdb; display: grid; gap: 8px; align-content: start; justify-self: center; }
 .lm-phone .bot { justify-self: start; }

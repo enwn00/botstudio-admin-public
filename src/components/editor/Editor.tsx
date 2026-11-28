@@ -11,6 +11,8 @@ import Canvas from './Canvas';
 import Inspector from './Inspector';
 import ListModal from './ListModal';
 import { LM } from '@/lib/listEdit';
+import WebModal from './WebModal';
+import { WM } from '@/lib/webEdit';
 import { AiPanel, ProblemsPanel, TestPanel, VarsPanel } from './Panels';
 
 export default function Editor() {
@@ -18,7 +20,7 @@ export default function Editor() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (S.route !== 'editor' || S.modal || LM.open) return;
+      if (S.route !== 'editor' || S.modal || LM.open || WM.open) return;
       const t = e.target as HTMLElement | null;
       const typing = t && t.closest ? t.closest('input, textarea, select, [contenteditable]') : null;
       const mod = e.metaKey || e.ctrlKey, key = e.key.toLowerCase();
@@ -88,6 +90,7 @@ export default function Editor() {
         </aside>
             </div>
       {LM.open && <ListModal />}
+      {WM.open && <WebModal />}
     </div>
   );
 }

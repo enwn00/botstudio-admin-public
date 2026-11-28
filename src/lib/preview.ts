@@ -6,6 +6,7 @@ import { startIntent } from './graph';
 import { S, SESS, curBot, emit } from './store';
 import type { Bot, Flow, GNode } from './types';
 import type { ListMessage } from '@/components/rich/ListView';
+import type { WebMessage } from '@/components/rich/WebView';
 
 export interface FieldSpec { key: string; label: string; type: string; required?: boolean; options?: string[]; visible?: { target: string; op: string; value: string } | null }
 
@@ -15,7 +16,8 @@ export type ViewMessage =
   | { index: number; type: 'notice'; text: string; tone?: 'warn' | 'err' }
   | { index: number; type: 'form'; title: string; desc: string; fields: FieldSpec[]; values: Record<string, string>; errors: Record<string, string>; verify: Record<string, { sent: boolean; ok: boolean; tries?: number; testCode?: string }>; done: boolean; abandoned: boolean }
   /** 목록 — 그린 카드와 범위를 묶은 CSS(원래 항목 값은 오지 않는다). 모양은 components/rich/ListView.tsx */
-  | ListMessage;
+  | ListMessage
+  | WebMessage;
 
 export interface PreviewView {
   messages: ViewMessage[];

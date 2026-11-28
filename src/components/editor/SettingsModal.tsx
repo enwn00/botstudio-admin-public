@@ -6,6 +6,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { PreviewState } from '@/lib/nodePreview';
 import { ListView } from '../rich/ListView';
+import { WebView } from '../rich/WebView';
 
 /** 포커스 가두기 · Esc */
 function useDialog(ref: React.RefObject<HTMLDivElement | null>, onCancel: () => void) {
@@ -90,7 +91,7 @@ export default function SettingsModal({ title, summary, onCancel, onDone, childr
 
 /**
  * 고객 화면 미리보기 — 실행 서비스가 실제로 그린 메시지(목록 · 봇 말 · 안내)를 그린다. 미리보기에서는 누를 수 없다.
- * 웹 콘텐츠 · 입력 폼의 메시지 모양이 생기면 여기에 더한다
+ * 웹 콘텐츠는 시트로 열리는 것도 그 자리에 펼쳐 보인다. 입력 폼의 메시지 모양이 생기면 여기에 더한다
  */
 export function PreviewPane({ state, empty, note }: { state: PreviewState; empty: string; note?: ReactNode }) {
   return (
@@ -99,6 +100,7 @@ export function PreviewPane({ state, empty, note }: { state: PreviewState; empty
       <div className="lm-phone">
         {state.error ? <p className="sysline err" role="alert">{state.error}</p> : state.messages.map((m) => (m.type === 'list'
           ? <ListView key={m.index} m={m} waiting={false} />
+          : m.type === 'web' ? <WebView key={m.index} m={m} inline />
           : m.type === 'bot' ? <div key={m.index} className="bot">{m.text}</div> : m.type === 'notice' ? <div key={m.index} className="sysline">{m.text}</div> : null))}
         {!state.error && !state.busy && !state.messages.length && <p className="help">{empty}</p>}
       </div>
