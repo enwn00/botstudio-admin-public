@@ -1,6 +1,6 @@
 // 변수 · 조건 · 검사 · 발화 나누기. 서버(GraphValidator)는 이 중 저장 · 공개를 막는 일부만 다시 본다.
 // 서버가 공개를 막는 것은 여기서도 오류(err)로 보여 준다 — 화면이 「공개는 된다」고 했는데 서버가 거절하는 일이 없게 한다.
-import { ENDABLE, LIST_COLUMNS, partById, portTone, portsOf } from './catalog';
+import { ENDABLE, LIST_COLUMNS, listColumnsOf, partById, portTone, portsOf } from './catalog';
 import { ancestors, edgeFrom, reachable, startOf } from './graph';
 import { eulreul, euro, iga } from './josa';
 import { entityName } from './nlu';
@@ -248,4 +248,4 @@ export function moduleReach(id: string, flows: Flow[], seen = new Set<string>())
 /** 이 모듈을 부르는 흐름들 */
 export const moduleUsers = (bot: Bot, id: string) => bot.flows.filter((f) => moduleCalls(f).includes(id));
 
-export { eulreul, portTone, LIST_COLUMNS };
+export { eulreul, portTone, LIST_COLUMNS, listColumnsOf };

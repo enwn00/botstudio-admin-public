@@ -1,14 +1,14 @@
 // 화면에서 부르는 동작. 시나리오 편집은 화면에서만 바뀌고, [저장]·[공개]·흐름 추가·삭제·봇 설정은 서버(botstudio-api)로 보낸다.
 import { AI_RECIPES, READ_LINE, applyAiAnswer, applyAiFix } from './ai';
 import { api, toClientBot, toClientFlow } from './api';
-import { PARTS, TYPES, defaultCfg, portsOf } from './catalog';
+import { TYPES, allParts, defaultCfg, portsOf } from './catalog';
 import { GB, NODE_W, TEMPLATES, autoLayout, gkey, nodeHeight, normalizeGraph, setEdge, edgeFrom, startOf, systemFlowPayloads, type NewFlowPayload } from './graph';
 import { eulreul, eunneun } from './josa';
 import { classifyNow, expectOk, sendTest, startTest, type TestSession } from './preview';
 import { allVars, botVarUsage, isRegistered } from './rules';
 import type { BotSettings } from './settings';
 import { ED, RELEASES, S, SESS, SETTINGS, curBot, curFlow, emit, flowById, selNode, toast, type RightTab, type Route } from './store';
-import type { Entity, Flow, FlowKind, GNode, Graph, Intent, NodeType } from './types';
+import type { ApiTool, Entity, Flow, FlowKind, GNode, Graph, Intent, NodeType } from './types';
 import { clone, newId } from './util';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -452,7 +452,7 @@ export async function aiGenerate(prompt: string) {
   const f = curFlow(), botId = S.botId;
   ED.aiBusy = true; ED.aiLog = [['ok', '언어 모델에게 요청했습니다 — 만들고 검사하는 데 수십 초 걸릴 수 있습니다']]; ED.tab = 'ai'; emit();
   try {
-    const tools = PARTS.map((p) => ({ id: p.id, name: p.name, desc: p.desc, inputs: p.inputs, outputs: p.outputs, results: p.results }));
+    const tools = allParts().map((p) => ({ id: p.id, name: p.name, desc: p.desc, inputs: p.inputs, outputs: p.outputs, results: p.results }));
     const draft = await api.aiDraft(botId, { prompt, tools });
     ED.aiLog = [...draft.log, ['ok', `만든 모델: ${draft.model}`]];
     if (f && curFlow() === f) {
@@ -473,7 +473,7 @@ export async function aiGenerate(prompt: string) {
 /** 언어 모델 키가 없을 때 — 정해 둔 예시 문장만 동작하는 레시피로 만든다(예전 동작) */
 function aiRecipe(prompt: string) {
   const recipe = AI_RECIPES.find((r) => r.test(prompt));
-  const counts = (text: string) => text.replace('{tools}', String(PARTS.length)).replace('{intents}', String(curBot().intents.length));
+  const counts = (text: string) => text.replace('{tools}', String(allParts().length)).replace('{intents}', String(curBot().intents.length));
   const lines: [string, string][] = [['warn', '언어 모델 키가 없어 정해 둔 예시로 만듭니다(실제 언어 모델이 아님)'], ...(recipe ? recipe.log : [['ok', READ_LINE], ['warn', '지금은 예시 문장(예약 변경·환불)만 실제로 만듭니다. 시작 노드만 남겼습니다']] as [string, string][]).map(([tone, text]): [string, string] => [tone, counts(text)])];
   ED.aiLog = [];
   lines.forEach((l, i) => aiTimers.push(setTimeout(() => {
@@ -532,3 +532,21 @@ export const chat = {
   checkCode(t: TestSession, field: string, code: string) { void sendTest(t, { type: 'check_code', field, code }, ED.toolResults); },
   pick(t: TestSession, index: number) { void sendTest(t, { type: 'pick', index }, ED.toolResults); },
 };
+
+/**
+ * 등록 API 도구를 저장한다(봇 설정의 tools). 스킨 · 인트로는 저장된 값 그대로 함께 보낸다.
+ * 저장하면 새 릴리스가 생겨 대화 실행 서비스가 새 정의로 부른다. 실패하면 사람이 읽을 문장을 돌려준다.
+ */
+export async function saveTools(tools: ApiTool[]): Promise<string | null> {
+  const id = S.botId, saved = SETTINGS.saved[id];
+  if (!saved) return '설정을 아직 불러오지 못했습니다.';
+  try {
+    const res = await api.patchBot(id, { settings: { skin: saved.skin, intro: saved.intro, tools } });
+    SETTINGS.saved[id] = res.settings;
+    curBot().tools = res.settings.tools ?? [];
+    await refreshRelease(id);
+    toast('API 도구를 저장했습니다. 시나리오의 「도구 호출」 노드에서 고를 수 있습니다.');
+    emit();
+    return null;
+  } catch (e) { return message(e); }
+}
