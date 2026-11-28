@@ -4,7 +4,7 @@
 import { api } from './api';
 import { startIntent } from './graph';
 import { S, SESS, curBot, emit } from './store';
-import type { Bot } from './types';
+import type { Bot, Flow, GNode } from './types';
 
 export interface FieldSpec { key: string; label: string; type: string; required?: boolean; options?: string[]; visible?: { target: string; op: string; value: string } | null }
 export interface ListItem { no: string; [column: string]: string }
@@ -50,6 +50,20 @@ export interface ClassifyResult {
 }
 
 /** 관리자 화면이 들고 있는 초안 흐름(저장 전 편집 포함) — 미리보기 스냅샷의 흐름이 된다 */
+/**
+ * 이 흐름을 테스트할 때 지나갈 수 있는 노드 — 이 흐름의 노드와, 이 흐름이 부르는 모듈 · 넘어가는 시나리오의 노드(그 안에서 또 부르는 것까지).
+ * 테스트 탭의 「시험 상황」이 쓴다. 모듈 안의 도구(본인 확인의 「회원 찾기」)가 실패하는 경우도 부르는 쪽에서 시험할 수 있어야 한다.
+ */
+export function testableNodes(flow: Flow, flows: Flow[]): GNode[] {
+  const seen = new Set([flow.id]), nodes = [...flow.graph.nodes];
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i];
+    const next = n.type === 'module' ? flows.find((f) => f.id === n.cfg.module && f.kind === '모듈') : n.type === 'jump' ? flows.find((f) => f.id === n.cfg.flow) : undefined;
+    if (next && !seen.has(next.id)) { seen.add(next.id); nodes.push(...next.graph.nodes); }
+  }
+  return nodes;
+}
+
 export const draftFlows = (bot: Bot) => bot.flows.map((f) => ({ id: f.id, name: f.name, kind: f.kind, active: f.active, graph: f.graph }));
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : '대화 실행 서비스에 닿지 못했습니다.');

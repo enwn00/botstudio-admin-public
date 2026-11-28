@@ -6,8 +6,10 @@ import { OUTCOME_LABEL, shortTime, type ConversationOutcome } from '@/lib/conver
 import { eulreul, eunneun, euro, iga } from '@/lib/josa';
 import { KNOW, hasUnsavedDraft, openDoc, probeMode, type KnowledgeDoc, type ProbeResult } from '@/lib/knowledge';
 import { isBasicFlow, kindLabel } from '@/lib/labels';
+import { testableNodes } from '@/lib/preview';
 import { contrast, contrastWarnings, isHex, type Skin } from '@/lib/settings';
 import { S } from '@/lib/store';
+import type { Flow, GNode } from '@/lib/types';
 
 test('색 대비: 검정과 흰색은 21:1, 같은 색은 1:1, 모양이 틀린 색은 0', () => {
   assert.equal(Math.round(contrast('#000000', '#FFFFFF')), 21);
@@ -125,4 +127,17 @@ test('지식 문서: 저장하지 않은 내용이 있는지 — 새 문서는 �
   assert.equal(hasUnsavedDraft(), true, '본문을 고쳤다');
   KNOW.draft.body = saved.body;
   assert.equal(hasUnsavedDraft(), false, '원래대로 되돌렸다');
+});
+
+test('테스트할 때 지나갈 수 있는 노드: 부르는 모듈과 넘어가는 시나리오의 노드까지, 돌고 도는 호출에도 한 번씩만', () => {
+  const node = (id: string, type: GNode['type'], cfg: GNode['cfg'] = {}): GNode => ({ id, type, title: id, cfg, x: 0, y: 0 });
+  const flow = (id: string, kind: Flow['kind'], nodes: GNode[]): Flow => ({ id, name: id, kind, active: true, graph: { nodes, edges: [] }, saved: { nodes, edges: [] }, savedName: id, live: null, updated: '', dirty: false });
+  const verify = flow('f_verify', '모듈', [node('v1', 'tool', { part: 'member_find' }), node('v2', 'module', { module: 'f_verify' })]);
+  const handoff = flow('f_handoff', '일반', [node('h1', 'handoff'), node('h2', 'jump', { flow: 'f_booking' })]);
+  const booking = flow('f_booking', '일반', [node('b1', 'module', { module: 'f_verify' }), node('b2', 'tool', { part: 'reservation_create' }), node('b3', 'jump', { flow: 'f_handoff' }), node('b4', 'module', { module: 'f_gone' })]);
+  const other = flow('f_other', '일반', [node('o1', 'tool', { part: 'reservation_list' })]);
+
+  const ids = testableNodes(booking, [verify, handoff, booking, other]).map((n) => n.id);
+
+  assert.deepEqual(ids, ['b1', 'b2', 'b3', 'b4', 'v1', 'v2', 'h1', 'h2'], '부르지 않는 시나리오(f_other)와 없는 모듈(f_gone)은 들어가지 않는다');
 });
