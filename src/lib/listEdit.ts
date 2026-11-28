@@ -4,7 +4,7 @@ import { mutate } from './actions';
 import { api } from './api';
 import { listColumnsOf, partById } from './catalog';
 import { LEGACY_CSS, defaultTemplate, listSpec, type ListField, type ListLayout } from './list';
-import { draftFlows, type ViewMessage } from './preview';
+import { createNodePreview } from './nodePreview';
 import { curBot, curFlow, emit } from './store';
 import type { Cfg, GNode } from './types';
 import { clone } from './util';
@@ -19,7 +19,6 @@ export const LM = {
   /** 옛 설정을 같은 모양 · 동작의 새 설정으로 옮겨 열었다 */
   migrated: false,
   sample: { mode: 'auto' as SampleMode, json: '', tool: '', inputs: {} as Record<string, string>, rows: null as unknown[] | null, msg: '' },
-  preview: { busy: false, error: '', messages: [] as ViewMessage[], port: null as string | null, trace: [] as { kind: string; text: string }[] },
 };
 
 const nodeOf = (): GNode | undefined => curFlow()?.graph.nodes.find((n) => n.id === LM.nodeId);
@@ -44,7 +43,7 @@ export function openListEdit(n: GNode) {
   }
   Object.assign(LM, { open: true, nodeId: n.id, title: n.title, draft, migrated });
   LM.sample = { mode: 'auto', json: '', tool: toolOfSource(draft.source), inputs: {}, rows: null, msg: '' };
-  LM.preview = { busy: false, error: '', messages: [], port: null, trace: [] };
+  listPreview.reset();
   emit();
   schedulePreview(0);
 }
@@ -130,30 +129,17 @@ function sampleRows(): unknown[] | null {
   return autoRows(fieldsOf(c));
 }
 
-let timer: ReturnType<typeof setTimeout> | null = null;
-let seq = 0;
+/** 이 창의 미리보기 — 설정 창 공통 부품(nodePreview)을 쓴다 */
+export const listPreview = createNodePreview();
 export function schedulePreview(delay = 350) {
-  if (timer) clearTimeout(timer);
-  timer = setTimeout(() => { void runPreview(); }, delay);
-}
-
-async function runPreview() {
-  const bot = curBot(), c = LM.draft;
-  if (!LM.open || !bot) return;
-  const rows = sampleRows();
-  const vars: Record<string, unknown> = {};
-  if (c.from !== 'manual' && c.source) vars[c.source] = rows ?? (LM.sample.mode === 'json' ? 'JSON 이 배열이 아님' : []);
-  const mine = ++seq;
-  LM.preview.busy = true; emit();
-  try {
-    const got = await api.previewNode(bot.id, { flows: draftFlows(bot), node: { id: LM.nodeId, type: 'list', title: LM.title, cfg: c }, vars });
-    if (mine !== seq) return;
-    LM.preview = { busy: false, error: '', messages: got.messages, port: got.port, trace: got.trace };
-  } catch (e) {
-    if (mine !== seq) return;
-    LM.preview = { ...LM.preview, busy: false, error: e instanceof Error ? e.message : '미리보기를 불러오지 못했습니다.' };
-  }
-  emit();
+  listPreview.schedule(() => {
+    const c = LM.draft;
+    if (!LM.open) return null;
+    const rows = sampleRows();
+    const vars: Record<string, unknown> = {};
+    if (c.from !== 'manual' && c.source) vars[c.source] = rows ?? (LM.sample.mode === 'json' ? 'JSON 이 배열이 아님' : []);
+    return { node: { id: LM.nodeId, type: 'list', title: LM.title, cfg: c }, vars };
+  }, delay);
 }
 
 /** 도구 시험 호출 — 원본 변수를 담는 등록 도구를 시험 값으로 실제로 불러, 받은 목록으로 미리 본다 */

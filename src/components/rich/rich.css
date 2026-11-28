@@ -2,8 +2,10 @@
    카드의 모양(테두리 · 색 · 글자 · 여백)은 관리자가 쓴 CSS 가 정한다. 여기에는 표시 방식의 틀(세로 · 가로로 넘기기 · 바둑판),
    누르는 곳의 초점 · 고른 표시, 「더보기」 버튼만 둔다. 색은 화면의 변수(--brand 등)를 따르고, 없으면 기본값. */
 
-/* 상자 — 관리자 CSS 가 position: fixed 로 상자 밖(채팅창)을 덮지 못하게 가둔다 */
-.lstbox { position: relative; width: 100%; display: grid; gap: 8px; contain: layout paint; min-width: 0; }
+/* 감싸개 — 관리자 CSS 는 안쪽 상자([data-lst])와 그 안에만 닿는다. 상자 자신이 position: fixed 여도 감싸개 밖(채팅창)을 덮지 못하게 가두고(layout),
+   감싸개 밖으로 그려지지 않게 자른다(paint). z-index 도 감싸개 안에서만 겨룬다 */
+.lst-wrap { position: relative; width: 100%; min-width: 0; contain: layout paint; isolation: isolate; }
+.lstbox { position: relative; width: 100%; display: grid; gap: 8px; min-width: 0; }
 .lstbox .lst-title { margin: 0; font-weight: 700; line-height: 1.4; }
 .lstbox .lst-title small { margin-left: 4px; color: var(--sub, #667085); font-weight: 500; font-size: 0.85em; }
 .lstbox .lst-note { margin: 0; color: var(--sub, #667085); font-size: 0.9em; }
