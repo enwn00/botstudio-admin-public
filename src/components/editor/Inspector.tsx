@@ -2,7 +2,8 @@
 
 import { useRef } from 'react';
 import { armUndo, deleteSel, dupNode, go, markDirty, missingToHandoff, mutate, restartTest } from '@/lib/actions';
-import { FIELD_TYPES, TYPES, allParts, listColumnsOf, moduleExits, partById, portTone, portsOf } from '@/lib/catalog';
+import { FIELD_TYPES, TYPES, allParts, moduleExits, partById, portTone, portsOf } from '@/lib/catalog';
+import { openListEdit, summaryOf } from '@/lib/listEdit';
 import { knowledgeDocs } from '@/lib/knowledge';
 import { ancestors, edgeFrom, setEdge, startOf } from '@/lib/graph';
 import { iga } from '@/lib/josa';
@@ -226,15 +227,13 @@ export default function Inspector() {
       break;
     }
     case 'list': {
-      const cols = listColumnsOf(c.source);
+      const legacy = typeof c.html !== 'string';
       body = (
         <>
-          <label className="f">목록 원본<select className="ctl sm" value={c.source || ''} onChange={(e) => mutate(() => { c.source = e.target.value; c.columns = listColumnsOf(e.target.value).slice(0, 3).map((x) => x[0]); })}>{varOptions(f, vars, { node: n.id, only: (v) => v.type === 'list' })}</select></label>
-          <label className="f">위에 보일 말<input className="ctl sm" {...text(c.title, (v) => { c.title = v; })} /></label>
-          <div><span className="help" style={{ fontWeight: 600 }}>보여 줄 칸 (앞의 두 칸이 굵게 보입니다)</span>
-            <div className="checks">{cols.length ? cols.map(([k, l]) => <label key={k}><input type="checkbox" checked={(c.columns || []).includes(k)} onChange={(e) => mutate(() => { const set = new Set(c.columns || []); if (e.target.checked) set.add(k); else set.delete(k); c.columns = cols.map((x) => x[0]).filter((x) => set.has(x)); })} /> {l}</label>) : <span className="help">원본을 먼저 고르세요</span>}</div>
-          </div>
-          <label className="f">고른 항목 저장 이름<input className="ctl sm mono" {...text(c.saveTo, (v) => { c.saveTo = v.trim(); })} /></label>
+          <p className="help">{summaryOf(c)}</p>
+          {legacy && <p className="help">옛 설정(보여 줄 칸 고르기)입니다. 지금 모양 · 동작 그대로 돕니다. 설정 창을 열면 같은 모양의 새 설정으로 옮겨 열고, 모양 3종 · 항목 틀 · 코드 값 바꾸기 · 누른 값 넘기기를 쓸 수 있습니다.</p>}
+          <button type="button" className="btn sm pri" onClick={() => openListEdit(n)}>목록 설정 열기</button>
+          <p className="help">데이터(목록 변수 · 직접 입력), 보이는 모양(세로 · 가로로 넘기기 · 바둑판, 항목 HTML · CSS), 안내 문구, 누르면 할 일을 전체 창에서 정하고 고객 화면을 바로 봅니다.</p>
         </>
       );
       break;

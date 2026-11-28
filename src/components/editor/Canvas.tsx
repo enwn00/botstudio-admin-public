@@ -22,7 +22,7 @@ function summary(n: GNode, flowName: (id: string) => string | undefined): string
     case 'message': return String(c.text || '').replace(/\n/g, ' ');
     case 'choice': return (c.options || []).map((o: { label: string }) => o.label).join(' · ') || '보기 없음';
     case 'form': return `항목 ${(c.fields || []).length}개` + ((c.fields || []).some((f: { type: string }) => f.type === 'phone_verify') ? ' · 휴대폰 인증' : '');
-    case 'list': return `${c.source || '-'} · 칸 ${(c.columns || []).length}개`;
+    case 'list': return typeof c.html === 'string' ? `${c.from === 'manual' ? `직접 입력 ${(c.rows || []).length}개` : c.source || '-'} · ${({ vertical: '세로', carousel: '가로', grid: '바둑판' } as Record<string, string>)[c.layout] || '세로'}` : `${c.source || '-'} · 칸 ${(c.columns || []).length}개`;
     case 'condition': return `분기 ${(c.branches || []).length}개 + 그 외`;
     case 'set': return `${c.key || '?'} = ${c.value || ''}`;
     case 'jump': { const name = flowName(c.flow); return name ? `→ ${name}` : '넘어갈 시나리오 없음'; }

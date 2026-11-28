@@ -3,9 +3,9 @@ import { clone } from './util';
 import { normalizeGraph } from './graph';
 import type { ConversationDetail, ConversationStats, ConversationSummary } from './conversations';
 import type { KnowledgeChunk, KnowledgeDoc, ProbeResult } from './knowledge';
-import type { ClassifyResult, PreviewInput, PreviewView } from './preview';
+import type { ClassifyResult, PreviewInput, PreviewView, ViewMessage } from './preview';
 import type { BotSettings } from './settings';
-import type { Bot, Flow, FlowKind, Graph, PublishHistory } from './types';
+import type { Bot, Flow, FlowKind, GNode, Graph, PublishHistory } from './types';
 
 const BASE = '/api/v1';
 
@@ -76,6 +76,10 @@ export const api = {
   /** 테스트 대화 시작 — 초안 흐름을 대화 실행 서비스의 엔진으로 돌린다(공개 · 릴리스와 상관없다) */
   previewStart: (botId: string, body: { flows: PreviewFlow[]; from: string | null; toolResults: Record<string, string> }) => request<PreviewView & { sessionId: string }>('POST', `/bots/${botId}/preview/sessions`, body),
   previewInput: (botId: string, sessionId: string, body: { input: PreviewInput; toolResults: Record<string, string> }) => request<PreviewView>('POST', `/bots/${botId}/preview/sessions/${sessionId}/input`, body),
+  /** 노드 하나의 미리보기(목록 설정 창) — 저장하기 전의 설정과 시험 값으로 고객에게 보일 메시지와 나간 출구 */
+  previewNode: (botId: string, body: { flows: PreviewFlow[]; node: Pick<GNode, 'id' | 'type' | 'title' | 'cfg'>; vars: Record<string, unknown> }) => request<{ messages: ViewMessage[]; port: string | null; trace: { kind: string; text: string }[] }>('POST', `/bots/${botId}/preview/node`, body),
+  /** 등록 도구 시험 호출 — 저장된 봇 설정의 도구를 시험 값으로 부른다 */
+  previewTool: (botId: string, body: { tool: string; inputs: Record<string, string> }) => request<{ result: string; vars: Record<string, unknown>; why?: string }>('POST', `/bots/${botId}/preview/tool`, body),
   /** 말로 만들기 — 언어 모델이 만들고 서버의 공개 검사로 본 초안 그래프(저장하지 않음) */
   aiDraft: (botId: string, body: { prompt: string; tools: unknown[] }) => request<{ name: string; intent: string; graph: Graph; log: [string, string][]; model: string }>('POST', `/bots/${botId}/ai/draft`, body),
   /** 지식 문서 — 초안을 고치고 [공개]하면 조각으로 나뉘어 릴리스에 실린다 */

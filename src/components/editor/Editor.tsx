@@ -9,6 +9,8 @@ import { errCount, warnCount } from '@/lib/rules';
 import { ED, S, curBot, curFlow, emit, type RightTab } from '@/lib/store';
 import Canvas from './Canvas';
 import Inspector from './Inspector';
+import ListModal from './ListModal';
+import { LM } from '@/lib/listEdit';
 import { AiPanel, ProblemsPanel, TestPanel, VarsPanel } from './Panels';
 
 export default function Editor() {
@@ -16,7 +18,7 @@ export default function Editor() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (S.route !== 'editor' || S.modal) return;
+      if (S.route !== 'editor' || S.modal || LM.open) return;
       const t = e.target as HTMLElement | null;
       const typing = t && t.closest ? t.closest('input, textarea, select, [contenteditable]') : null;
       const mod = e.metaKey || e.ctrlKey, key = e.key.toLowerCase();
@@ -84,7 +86,8 @@ export default function Editor() {
             {ED.tab === 'ai' && <AiPanel />}
           </div>
         </aside>
-      </div>
+            </div>
+      {LM.open && <ListModal />}
     </div>
   );
 }
