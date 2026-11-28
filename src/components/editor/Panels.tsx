@@ -5,14 +5,17 @@ import { aiAnswer, aiFix, aiGenerate, chat, gotoNode, registerContext, registerF
 import { AI_EXAMPLES, aiQuestions } from '@/lib/ai';
 import { TYPES, partById } from '@/lib/catalog';
 import { allVars, isRegistered, problems, varsUsed } from '@/lib/rules';
+import { testableNodes } from '@/lib/preview';
 import { ED, curBot, curFlow, emit, flowById, selNode } from '@/lib/store';
 import type { Problem } from '@/lib/types';
 import { ChatInput, ChatLog, ToolSegs, Trace } from '../Chat';
 
 export function TestPanel() {
   const f = curFlow()!, t = testSession(), v = t.view;
-  const parts = [...new Set(f.graph.nodes.filter((n) => n.type === 'tool' && partById(n.cfg.part)).map((n) => String(n.cfg.part)))];
-  const hasHandoff = f.graph.nodes.some((n) => n.type === 'handoff');
+  // 부르는 모듈 · 넘어가는 시나리오의 도구까지 — 「본인 확인」 모듈 안의 「회원 찾기」가 실패하는 경우도 여기서 시험한다
+  const reachable = testableNodes(f, curBot().flows);
+  const parts = [...new Set(reachable.filter((n) => n.type === 'tool' && partById(n.cfg.part)).map((n) => String(n.cfg.part)))];
+  const hasHandoff = reachable.some((n) => n.type === 'handoff');
   let cur = '-';
   const at = v?.debug.at;
   if (at) {
