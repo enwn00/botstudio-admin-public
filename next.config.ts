@@ -20,6 +20,8 @@ const contentSecurityPolicy = [
   "img-src 'self' data:",
   "font-src 'self'",
   "connect-src 'self'",
+  // 웹 콘텐츠의 유튜브 영상 — 섬네일을 누른 뒤에만 쿠키 없는 재생기(youtube-nocookie)를 띄운다
+  "frame-src https://www.youtube-nocookie.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

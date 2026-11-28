@@ -4,6 +4,7 @@ import { useRef } from 'react';
 import { armUndo, deleteSel, dupNode, go, markDirty, missingToHandoff, mutate, restartTest } from '@/lib/actions';
 import { FIELD_TYPES, TYPES, allParts, moduleExits, partById, portTone, portsOf } from '@/lib/catalog';
 import { openListEdit, summaryOf } from '@/lib/listEdit';
+import { openWebEdit, webSummaryOf } from '@/lib/webEdit';
 import { knowledgeDocs } from '@/lib/knowledge';
 import { ancestors, edgeFrom, setEdge, startOf } from '@/lib/graph';
 import { iga } from '@/lib/josa';
@@ -234,6 +235,16 @@ export default function Inspector() {
           {legacy && <p className="help">옛 설정(보여 줄 칸 고르기)입니다. 지금 모양 · 동작 그대로 돕니다. 설정 창을 열면 같은 모양의 새 설정으로 옮겨 열고, 모양 3종 · 항목 틀 · 코드 값 바꾸기 · 누른 값 넘기기를 쓸 수 있습니다.</p>}
           <button type="button" className="btn sm pri" onClick={() => openListEdit(n)}>목록 설정 열기</button>
           <p className="help">데이터(목록 변수 · 직접 입력), 보이는 모양(세로 · 가로로 넘기기 · 바둑판, 항목 HTML · CSS), 안내 문구, 누르면 할 일을 전체 창에서 정하고 고객 화면을 바로 봅니다.</p>
+        </>
+      );
+      break;
+    }
+    case 'web': {
+      body = (
+        <>
+          <p className="help">{webSummaryOf(c)}</p>
+          <button type="button" className="btn sm pri" onClick={() => openWebEdit(n)}>웹 콘텐츠 설정 열기</button>
+          <p className="help">가져올 곳(페이지 주소 · 붙여 넣은 HTML), 보여 줄 부분(선택자), 카드 문구, 보이는 방식(대화창 카드 · 전체 화면 시트)을 전체 창에서 정하고, 실행 서비스가 가져와 정리한 고객 화면을 바로 봅니다.</p>
         </>
       );
       break;

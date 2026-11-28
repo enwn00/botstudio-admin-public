@@ -147,3 +147,21 @@ test('목록: 누른 값 변수({접두어}_{칸})가 이 흐름의 변수로 �
   const found = problems(flowOf(b.g), botOf([])).filter((p) => p.text.includes('변수 「picked'));
   assert.deepEqual(found, [], '누른 값 변수는 이 흐름에 있는 변수다');
 });
+
+test('문제 탭: 웹 콘텐츠 — 주소 · 선택자 규칙은 설계 서비스와 같은 저장 규칙으로 오류, 주소에 쓴 변수가 없으면 확인', () => {
+  const graphWith = (cfg: Record<string, unknown>) => {
+    const b = GB();
+    const start = b.n('start', '시작', { intent: '예약 변경' }, 0, 0);
+    const web = b.n('web', '상세', cfg, 300, 0);
+    b.e(start, '다음', web);
+    return b.g;
+  };
+  const all = (cfg: Record<string, unknown>) => problems(flowOf(graphWith(cfg)), botOf([]));
+  const errs = (cfg: Record<string, unknown>) => all(cfg).filter((p) => p.level === 'err').map((p) => p.text);
+  assert.deepEqual(errs({ from: 'url', url: 'https://example.test/branch/1', selector: 'main#product' }), []);
+  assert.ok(errs({ from: 'url', url: 'https://{host}/b' }).some((t) => t.includes('호스트')), '호스트에는 변수를 못 넣는다');
+  assert.ok(errs({ from: 'url', url: '' }).some((t) => t.includes('주소를 넣어')));
+  assert.ok(errs({ from: 'url', url: 'https://example.test/', selector: 'a:hover' }).some((t) => t.includes('보여 줄 부분')));
+  assert.ok(errs({ from: 'html', html: ' ' }).some((t) => t.includes('비어')));
+  assert.ok(all({ from: 'url', url: 'https://example.test/b/{no_such_var}' }).some((p) => p.text.includes('no_such_var')), '주소에 쓴 변수도 「쓰는 곳」으로 잡힌다');
+});
