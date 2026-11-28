@@ -2,48 +2,24 @@
 
 // 목록 설정 창 — 왼쪽은 ① 데이터 ② 보이는 모양 ③ 안내 문구 ④ 누르면, 오른쪽은 실제로 그린 고객 화면 미리보기와 「저장되는 것」.
 // [편집 완료]는 노드에 넣고 닫기만 한다(서버 저장은 편집기의 [저장]). [변경 취소]는 열 때의 값으로 되돌린다.
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { allParts, partById } from '@/lib/catalog';
 import { FIELD_TYPE_LABELS, LAYOUT_LABELS, LIST_LIMITS, LIST_LAYOUTS, listCfgErrors, templateTokens, type CodeMap, type FieldType, type ListField } from '@/lib/list';
-import { LM, applyDefault, autoRows, callSampleTool, cancelListEdit, commitListEdit, fieldKey, fieldsOf, fillFromSource, schedulePreview, setDraft, setLayout, summaryOf } from '@/lib/listEdit';
+import { LM, applyDefault, autoRows, callSampleTool, cancelListEdit, commitListEdit, fieldKey, fieldsOf, fillFromSource, listPreview, schedulePreview, setDraft, setLayout, summaryOf } from '@/lib/listEdit';
 import { allVars } from '@/lib/rules';
 import { curFlow, emit } from '@/lib/store';
 import type { Cfg } from '@/lib/types';
-import { ListView } from '../rich/ListView';
+import SettingsModal, { PreviewPane } from './SettingsModal';
 
 const TYPES = Object.keys(FIELD_TYPE_LABELS) as FieldType[];
-const bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
-
-/** 포커스를 창 안에 가둔다(Tab · Shift+Tab), Esc 는 변경 취소 */
-function useDialog(ref: React.RefObject<HTMLDivElement | null>) {
-  useEffect(() => {
-    const el = ref.current;
-    const before = document.activeElement as HTMLElement | null;
-    el?.querySelector<HTMLElement>('h2')?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelListEdit(); return; }
-      if (e.key !== 'Tab' || !el) return;
-      const items = [...el.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]')].filter((x) => x.offsetParent !== null);
-      if (!items.length) return;
-      const first = items[0], last = items[items.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    };
-    document.addEventListener('keydown', onKey, true);
-    return () => { document.removeEventListener('keydown', onKey, true); before?.focus?.(); };
-  }, [ref]);
-}
 
 export default function ListModal() {
-  const box = useRef<HTMLDivElement>(null);
   const html = useRef<HTMLTextAreaElement>(null);
-  useDialog(box);
   const c = LM.draft, f = curFlow();
   if (!f) return null;
   const fields = fieldsOf(c);
   const maps: CodeMap[] = Array.isArray(c.maps) ? c.maps : [];
   const errors = listCfgErrors(c, `「${LM.title}」`);
-  const size = bytes(c);
   const vars = allVars(f);
   const listVars = Object.values(vars).filter((v) => v.type === 'list');
   const tokens = ['_no', ...fields.map((x) => x.key), ...maps.map((m) => `${m.field}_label`)];
@@ -61,19 +37,8 @@ export default function ListModal() {
   const asName = String(c.as || '');
 
   return (
-    <div className="lm-back" onMouseDown={(e) => { if (e.target === e.currentTarget) cancelListEdit(); }}>
-      <div className="lm" role="dialog" aria-modal="true" aria-labelledby="lm-title" ref={box}>
-        <header className="lm-h">
-          <div>
-            <h2 id="lm-title" tabIndex={-1}>목록 설정 · {LM.title}</h2>
-            <p>{summaryOf(c)} — [편집 완료] 뒤 편집기의 [저장]을 눌러야 서버에 남습니다</p>
-          </div>
-          <span className="sp" />
-          <button type="button" className="btn sm" onClick={cancelListEdit}>변경 취소</button>
-          <button type="button" className="btn sm pri" onClick={commitListEdit}>편집 완료</button>
-        </header>
-        <div className="lm-body">
-          <div className="lm-left">
+    <SettingsModal title={`목록 설정 · ${LM.title}`} summary={summaryOf(c)} onCancel={cancelListEdit} onDone={commitListEdit} saved={c} limitBytes={LIST_LIMITS.cfgBytes} errors={errors}
+      preview={<PreviewPane state={listPreview.state} empty="원본 변수를 고르거나 항목을 넣으면 여기에 고객 화면이 보입니다." />}>
             {LM.migrated && <p className="lm-note">옛 설정(보여 줄 칸 고르기)을 같은 모양 · 같은 동작의 새 설정으로 옮겨 열었습니다. [편집 완료]를 누르기 전에는 노드가 바뀌지 않습니다.</p>}
 
             <section className="lm-sec" aria-labelledby="lm-s1">
@@ -212,32 +177,7 @@ export default function ListModal() {
               )}
               {c.pick === 'none' && <p className="help">목록을 보여 주고 「다음」 출구로 바로 이어집니다.</p>}
             </section>
-          </div>
-
-          <aside className="lm-right" aria-label="고객 화면 미리보기">
-            <h3>고객 화면 미리보기 <span className="help" role="status">{LM.preview.busy ? '그리는 중…' : LM.preview.port ? `나간 출구 「${LM.preview.port}」` : ''}</span></h3>
-            <div className="lm-phone">
-              {LM.preview.error ? <p className="sysline err" role="alert">{LM.preview.error}</p> : LM.preview.messages.map((m) => (m.type === 'list'
-                ? <ListView key={m.index} m={m} waiting={false} />
-                : m.type === 'bot' ? <div key={m.index} className="bot">{m.text}</div> : m.type === 'notice' ? <div key={m.index} className="sysline">{m.text}</div> : null))}
-              {!LM.preview.error && !LM.preview.busy && !LM.preview.messages.length && <p className="help">원본 변수를 고르거나 항목을 넣으면 여기에 고객 화면이 보입니다.</p>}
-            </div>
-            <p className="help">실행 서비스가 실제로 그린 결과입니다(이미지는 대신 받아 보여 줍니다). 미리보기에서는 누를 수 없습니다 — 고르는 동작은 테스트 탭에서 확인합니다.</p>
-            <details className="lm-saved">
-              <summary>저장되는 것 · {(size / 1024).toFixed(1)}KB / {LIST_LIMITS.cfgBytes / 1024}KB</summary>
-              <meter min={0} max={LIST_LIMITS.cfgBytes} value={size} aria-label="설정 크기" />
-              <pre>{JSON.stringify(c, null, 2)}</pre>
-            </details>
-          </aside>
-        </div>
-        {errors.length > 0 && (
-          <footer className="lm-f" role="alert">
-            <b>고칠 것 {errors.length}개</b> — 이대로 [저장]하면 서버가 받지 않습니다.
-            <ul>{errors.slice(0, 8).map((e) => <li key={e}>{e}</li>)}</ul>
-          </footer>
-        )}
-      </div>
-    </div>
+    </SettingsModal>
   );
 }
 

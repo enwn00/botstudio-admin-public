@@ -78,7 +78,10 @@ export function ListView({ m, waiting = false, busy = false, onPick, fontScale =
     );
   };
 
+  // 바깥 감싸개(lst-wrap)가 상자를 가둔다 — 관리자 CSS 는 모두 안쪽 [data-lst] 와 그 안으로만 묶이므로 감싸개에는 닿지 못한다.
+  // 그래서 관리자 CSS 가 상자 자신에 position: fixed 를 줘도 채팅창을 덮지 못한다(contain: layout paint 가 감싸개 안에 가둔다)
   return (
+    <div className="lst-wrap">
     <section className={`lstbox lst-${m.layout}`} data-lst={m.scope} style={{ '--lst-cols': m.cols, '--lst-fs': fontScale } as CSSProperties} aria-label={m.title || '목록'}>
       {m.css ? <style>{m.css}</style> : null}
       {m.title && <p className="lst-title">{m.title} <small>{total}건</small></p>}
@@ -97,5 +100,6 @@ export function ListView({ m, waiting = false, busy = false, onPick, fontScale =
         ? <button type="button" className="lst-more" aria-expanded={false} onClick={() => setShown((n) => n + m.fold)}>더보기 ({total - visible}개 더)</button>
         : <button type="button" className="lst-more" aria-expanded onClick={() => setShown(m.fold)}>접기</button>)}
     </section>
+    </div>
   );
 }
