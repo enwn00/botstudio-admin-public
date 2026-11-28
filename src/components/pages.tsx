@@ -1,8 +1,8 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { addExample, copyFlow, deleteFlow, go, registerAllContexts, registerContext, resetDemo, runEval, switchBot, toggleFlow, untrainedCount } from '@/lib/actions';
-import { BASIC_PARTS, PARTS } from '@/lib/catalog';
+import { addExample, copyFlow, deleteFlow, go, registerAllContexts, registerContext, resetDemo, runEval, saveTools, switchBot, toggleFlow, untrainedCount } from '@/lib/actions';
+import { BASIC_PARTS, PARTS, toolPart } from '@/lib/catalog';
 import { gkey, startIntent, startOf, versionLabel } from '@/lib/graph';
 import { CONV, OUTCOME_LABEL, conversationStats, conversations, loadConversations, openConversation, shortTime } from '@/lib/conversations';
 import { KNOW, closeDoc, deleteDoc, draftChanged, hasUnsavedDraft, knowledgeDocs, openDoc, openedDoc, probe, probeMode, publishDoc, saveDoc, uploadDoc } from '@/lib/knowledge';
@@ -11,7 +11,7 @@ import { chatUrl } from '@/lib/links';
 import type { ViewMessage } from '@/lib/preview';
 import { SYS_VARS, botVarUsage, errCount, isRegistered, moduleUsers, warnCount } from '@/lib/rules';
 import { ED, S, curBot, emit } from '@/lib/store';
-import type { Flow } from '@/lib/types';
+import type { ApiTool, Flow } from '@/lib/types';
 import { Icon } from './icons';
 import { ReleaseLine } from './ReleaseLine';
 import { EntitiesPage, IntentsPage } from './NluPages';
@@ -193,22 +193,55 @@ function VariablesPage() {
 }
 
 /* ── API 도구 ── */
+const blankTool = (): ApiTool => ({ id: '', name: '', desc: '', method: 'GET', url: 'http://', body: '', inputs: [{ label: '', req: true }], outputs: [{ key: '', label: '', type: 'text', path: '' }] });
+
 function ToolsPage() {
   const view = S.partsView, cls = ['ok', 'warn', 'err'];
+  const tools = curBot().tools || [];
+  const [edit, setEdit] = useState<{ index: number; tool: ApiTool } | null>(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const save = async (next: ApiTool[]) => {
+    setBusy(true); setErr('');
+    const problem = await saveTools(next);
+    setBusy(false);
+    if (problem) setErr(problem); else setEdit(null);
+  };
   return (
     <div className="pg">
-      <PageHead title="API 도구" group="대화 설계" desc={<>바깥 시스템의 API를 <b>업무 이름</b>으로 한 번 감싼 것입니다. 모든 도구가 같은 모양(입력 · 출력 · 결과 3갈래)이라, 시나리오를 만드는 사람은 고르고 잇기만 합니다.</>}>
+      <PageHead title="API 도구" group="대화 설계" desc={<>바깥 시스템의 API를 <b>업무 이름</b>으로 한 번 감싼 것입니다. 주소 · 입력 · 응답에서 꺼낼 값을 여기서 등록하면, 시나리오의 「도구 호출」 노드에서 고르고 잇기만 합니다.</>}>
         <div className="seg">{([['planner', '기획자로 보기'], ['dev', '개발자로 보기']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={view === k} onClick={() => { S.partsView = k; emit(); }}>{l}</button>)}</div>
       </PageHead>
-      <p className="count">총 <b>{PARTS.length + BASIC_PARTS.length}</b>개 <span className="help">· 도구 호출 결과는 아직 정해진 값으로 돌려줍니다(실제 API 연결 전)</span></p>
+      <div className="rowline" style={{ justifyContent: 'space-between' }}>
+        <p className="count">등록 <b>{tools.length}</b>개 · 예시 <b>{PARTS.length}</b>개 <span className="help">· 등록 도구는 실제로 부르고(실행 서비스가 허용한 호스트만), 예시 도구는 정해진 값을 돌려줍니다</span></p>
+        <button className="btn pri" type="button" disabled={!!edit} onClick={() => { setErr(''); setEdit({ index: -1, tool: blankTool() }); }}>새 API 도구</button>
+      </div>
+      {edit && <ToolEditor key={edit.index} value={edit.tool} busy={busy} error={err} onCancel={() => { setEdit(null); setErr(''); }}
+        onSave={(t) => void save(edit.index < 0 ? [...tools, t] : tools.map((x, i) => (i === edit.index ? t : x)))} />}
       <div className="grid3">
+        {tools.map((t, i) => {
+          const p = toolPart(t);
+          return (
+            <div key={t.id} className="card">
+              <h3><span className="chip brand">등록</span>{t.name}</h3>{t.desc && <p>{t.desc}</p>}
+              <p><b>입력</b> {p.inputs.map((x) => x.label + (x.req ? '(필수)' : '')).join(', ') || '없음'}</p>
+              <p><b>출력</b> {t.outputs.map((o, j) => <span key={o.key}>{j > 0 && ', '}{o.label}{o.type === 'list' ? '(목록)' : ''}{view === 'dev' && <> <code>{o.key}</code></>}</span>)}</p>
+              <div className="rowline" style={{ gap: 6 }}>{p.results.map((r, j) => <span key={r} className={'chip ' + cls[Math.min(j, 2)]}>{r}</span>)}</div>
+              {view === 'dev' && <div className="card flat">{p.dev.map((d) => <code key={d}>{d}</code>)}</div>}
+              <div className="rowline" style={{ gap: 6 }}>
+                <button className="btn xs" type="button" disabled={!!edit} onClick={() => { setErr(''); setEdit({ index: i, tool: structuredClone(t) }); }}>고치기</button>
+                <button className="btn xs" type="button" disabled={!!edit || busy} onClick={() => { if (confirm(`「${t.name}」 도구를 지울까요? 이 도구를 쓰는 시나리오는 다시 공개할 수 없게 됩니다.`)) void save(tools.filter((_, j) => j !== i)); }}>지우기</button>
+              </div>
+            </div>
+          );
+        })}
         {PARTS.map((p) => (
           <div key={p.id} className="card">
-            <h3><span className="chip">도구</span>{p.name}</h3><p>{p.desc}</p>
+            <h3><span className="chip">예시</span>{p.name}</h3><p>{p.desc}</p>
             <p><b>입력</b> {p.inputs.map((i) => i.label + (i.req ? '(필수)' : '')).join(', ')}</p>
             <p><b>출력</b> {p.outputs.map((o, i) => <span key={o.key}>{i > 0 && ', '}{o.label}{view === 'dev' && <> <code>{o.key}</code></>}</span>)}</p>
             <div className="rowline" style={{ gap: 6 }}>{p.results.map((r, i) => <span key={r} className={'chip ' + cls[Math.min(i, 2)]}>{r}</span>)}</div>
-            {view === 'dev' && <div className="card flat"><p className="help">개발자 설정 · 기획자 화면에서는 숨깁니다</p>{p.dev.map((d) => <code key={d}>{d}</code>)}</div>}
+            {view === 'dev' && <div className="card flat"><p className="help">예시 도구 · 정해진 값을 돌려줍니다(실제 API 연결 전)</p>{p.dev.map((d) => <code key={d}>{d}</code>)}</div>}
           </div>
         ))}
         {BASIC_PARTS.map((p) => (
@@ -217,6 +250,74 @@ function ToolsPage() {
             {view === 'dev' && <div className="card flat">{p.dev.map((d) => <code key={d}>{d}</code>)}</div>}
           </div>
         ))}
+      </div>
+    </div>
+  );
+}
+
+/** API 도구 하나를 고치는 칸 — 저장 버튼을 누를 때 서버가 검사한다 */
+function ToolEditor({ value, busy, error, onSave, onCancel }: { value: ApiTool; busy: boolean; error: string; onSave: (t: ApiTool) => void; onCancel: () => void }) {
+  const [t, setT] = useState<ApiTool>(value);
+  const up = (fn: (d: ApiTool) => void) => setT((prev) => { const d = structuredClone(prev); fn(d); return d; });
+  const listOut = t.outputs.find((o) => o.type === 'list');
+  return (
+    <div className="card" style={{ display: 'grid', gap: 10 }}>
+      <h3>{value.id ? `「${value.name}」 고치기` : '새 API 도구'}</h3>
+      <div className="grid3" style={{ gridTemplateColumns: '1fr 1fr 2fr' }}>
+        <label className="f">아이디<input className="ctl sm mono" placeholder="shop_search" value={t.id} onChange={(e) => up((d) => { d.id = e.target.value.trim(); })} /><span className="help">영문 소문자 · 숫자 · 밑줄. 시나리오가 이 아이디로 부릅니다</span></label>
+        <label className="f">이름<input className="ctl sm" placeholder="상품 검색" value={t.name} onChange={(e) => up((d) => { d.name = e.target.value; })} /></label>
+        <label className="f">설명<input className="ctl sm" value={t.desc} onChange={(e) => up((d) => { d.desc = e.target.value; })} /></label>
+      </div>
+      <div className="grid3" style={{ gridTemplateColumns: '120px 1fr' }}>
+        <label className="f">방식<select className="ctl sm" value={t.method} onChange={(e) => up((d) => { d.method = e.target.value as ApiTool['method']; })}><option>GET</option><option>POST</option></select></label>
+        <label className="f">주소<input className="ctl sm mono" placeholder="http://host.docker.internal:8411/products?q={검색어}" value={t.url} onChange={(e) => up((d) => { d.url = e.target.value.trim(); })} /><span className="help">{'{입력 이름}'} 자리에 입력 값이 들어갑니다. 실행 서비스가 허용한 호스트(TOOL_ALLOWED_HOSTS)만 부릅니다</span></label>
+      </div>
+      {t.method === 'POST' && <label className="f">본문(JSON)<textarea className="ctl mono" rows={3} placeholder={'{"query": "{검색어}"}'} value={t.body || ''} onChange={(e) => up((d) => { d.body = e.target.value; })} /></label>}
+      <div style={{ display: 'grid', gap: 6 }}>
+        <span className="help" style={{ fontWeight: 600 }}>입력 — 시나리오에서 변수를 이어 줄 자리</span>
+        {t.inputs.map((inp, i) => (
+          <div key={i} className="maprow" style={{ gridTemplateColumns: '2fr auto auto' }}>
+            <input className="ctl sm" aria-label={`입력 ${i + 1} 이름`} placeholder="검색어" value={inp.label} onChange={(e) => up((d) => { d.inputs[i].label = e.target.value.trim(); })} />
+            <label><input type="checkbox" checked={inp.req} onChange={(e) => up((d) => { d.inputs[i].req = e.target.checked; })} /> 필수</label>
+            <button className="btn xs" type="button" onClick={() => up((d) => { d.inputs.splice(i, 1); })}>빼기</button>
+          </div>
+        ))}
+        <button className="btn xs" style={{ justifySelf: 'start' }} type="button" onClick={() => up((d) => { d.inputs.push({ label: '', req: false }); })}>입력 추가</button>
+      </div>
+      <div style={{ display: 'grid', gap: 6 }}>
+        <span className="help" style={{ fontWeight: 600 }}>출력 — 응답에서 꺼내 변수에 넣을 값(경로는 점으로 잇기, 예: data.items · 비우면 응답 전체)</span>
+        {t.outputs.map((o, i) => (
+          <div key={i} style={{ display: 'grid', gap: 6, borderLeft: '3px solid var(--line, #ddd)', paddingLeft: 8 }}>
+            <div className="maprow" style={{ gridTemplateColumns: '1fr 1fr 110px 1fr auto' }}>
+              <input className="ctl sm mono" aria-label={`출력 ${i + 1} 변수`} placeholder="변수(products)" value={o.key} onChange={(e) => up((d) => { d.outputs[i].key = e.target.value.trim(); })} />
+              <input className="ctl sm" aria-label={`출력 ${i + 1} 이름`} placeholder="이름(상품 목록)" value={o.label} onChange={(e) => up((d) => { d.outputs[i].label = e.target.value; })} />
+              <select className="ctl sm" aria-label={`출력 ${i + 1} 종류`} value={o.type} onChange={(e) => up((d) => { const x = d.outputs[i]; x.type = e.target.value as typeof x.type; if (x.type === 'list') { x.idPath ||= 'id'; x.columns ||= [{ key: 'name', label: '이름' }]; } else { delete x.idPath; delete x.columns; } })}><option value="text">글</option><option value="number">숫자</option><option value="list">목록</option></select>
+              <input className="ctl sm mono" aria-label={`출력 ${i + 1} 응답 경로`} placeholder="응답 경로(items)" value={o.path} onChange={(e) => up((d) => { d.outputs[i].path = e.target.value.trim(); })} />
+              <button className="btn xs" type="button" onClick={() => up((d) => { d.outputs.splice(i, 1); })}>빼기</button>
+            </div>
+            {o.type === 'list' && (
+              <div style={{ display: 'grid', gap: 6, paddingLeft: 12 }}>
+                <label className="f">고르면 저장할 값의 경로(항목 안)<input className="ctl sm mono" value={o.idPath || ''} placeholder="id" onChange={(e) => up((d) => { d.outputs[i].idPath = e.target.value.trim(); })} /></label>
+                <span className="help">목록에 보여 줄 칸 — 항목 안의 경로와 칸 이름(첫 칸이 고른 뒤 고객 말풍선에 남습니다)</span>
+                {(o.columns || []).map((c, j) => (
+                  <div key={j} className="maprow" style={{ gridTemplateColumns: '1fr 1fr auto' }}>
+                    <input className="ctl sm mono" aria-label={`칸 ${j + 1} 경로`} placeholder="name" value={c.key} onChange={(e) => up((d) => { d.outputs[i].columns![j].key = e.target.value.trim(); })} />
+                    <input className="ctl sm" aria-label={`칸 ${j + 1} 이름`} placeholder="상품명" value={c.label} onChange={(e) => up((d) => { d.outputs[i].columns![j].label = e.target.value; })} />
+                    <button className="btn xs" type="button" onClick={() => up((d) => { d.outputs[i].columns!.splice(j, 1); })}>빼기</button>
+                  </div>
+                ))}
+                <button className="btn xs" style={{ justifySelf: 'start' }} type="button" onClick={() => up((d) => { (d.outputs[i].columns ||= []).push({ key: '', label: '' }); })}>칸 추가</button>
+              </div>
+            )}
+          </div>
+        ))}
+        <button className="btn xs" style={{ justifySelf: 'start' }} type="button" onClick={() => up((d) => { d.outputs.push({ key: '', label: '', type: 'text', path: '' }); })}>출력 추가</button>
+      </div>
+      <p className="help">결과: 2xx는 「성공」{listOut ? `(「${listOut.label || listOut.key}」 목록이 비면 「대상 없음」)` : ''} · 404는 「대상 없음」 · 그 밖 · 3초 초과 · 허용 안 된 주소는 「시스템 오류」. 각 결과가 시나리오 노드의 출구가 됩니다.</p>
+      {error && <p className="tag-err" role="alert">{error}</p>}
+      <div className="rowline" style={{ gap: 6 }}>
+        <button className="btn pri" type="button" disabled={busy} onClick={() => onSave(t)}>{busy ? '저장하는 중…' : '저장'}</button>
+        <button className="btn" type="button" disabled={busy} onClick={onCancel}>취소</button>
       </div>
     </div>
   );

@@ -2,7 +2,7 @@
 
 import { useRef } from 'react';
 import { armUndo, deleteSel, dupNode, go, markDirty, missingToHandoff, mutate, restartTest } from '@/lib/actions';
-import { FIELD_TYPES, LIST_COLUMNS, PARTS, TYPES, moduleExits, partById, portTone, portsOf } from '@/lib/catalog';
+import { FIELD_TYPES, TYPES, allParts, listColumnsOf, moduleExits, partById, portTone, portsOf } from '@/lib/catalog';
 import { knowledgeDocs } from '@/lib/knowledge';
 import { ancestors, edgeFrom, setEdge, startOf } from '@/lib/graph';
 import { iga } from '@/lib/josa';
@@ -107,6 +107,20 @@ export default function Inspector() {
           )}
           <label className="f">{n.type === 'end' ? '마지막 말(비우면 말 없이 끝)' : '봇이 할 말'}<textarea ref={taRef} className="ctl" rows={4} {...text(c.text, (v) => { c.text = v; })} /></label>
           <div><p className="help">눌러서 변수 넣기</p><div className="var-chips">{Object.values(vars).filter((v) => v.type !== 'list').map((v) => <button key={v.key} type="button" title={v.label} onClick={() => insert(v.key)}>{`{${v.key}}`}</button>)}</div></div>
+          {n.type === 'message' && (
+            <div style={{ display: 'grid', gap: 6 }}>
+              <span className="help" style={{ fontWeight: 600 }}>링크 버튼 — 말 아래에 새 창으로 여는 버튼(주소에 {'{변수}'}를 넣을 수 있음, http(s)만)</span>
+              {(c.links || []).map((l: { label: string; url: string }, i: number) => (
+                <div key={i} className="maprow" style={{ gridTemplateColumns: '1fr 1fr auto' }}>
+                  <input className="ctl sm" aria-label={`링크 ${i + 1} 이름`} placeholder="버튼 이름" {...text(l.label, (v) => { c.links[i].label = v; })} />
+                  <input className="ctl sm mono" aria-label={`링크 ${i + 1} 주소`} placeholder="https://… 또는 {product_url}" {...text(l.url, (v) => { c.links[i].url = v.trim(); })} />
+                  <button className="btn xs" type="button" aria-label={`링크 ${i + 1} 빼기`} onClick={() => mutate(() => { c.links.splice(i, 1); if (!c.links.length) delete c.links; })}>빼기</button>
+                </div>
+              ))}
+              {(c.links || []).some((l: { url: string }) => l.url && !/^(https?:\/\/|\{[a-z_][a-z0-9_]*\})/.test(l.url)) && <p className="tag-err">주소는 http:// · https:// 또는 {'{변수}'}로 시작해야 합니다. 아니면 고객 화면에 버튼이 나오지 않습니다.</p>}
+              {(c.links || []).length < 3 && <button className="btn xs" style={{ justifySelf: 'start' }} type="button" onClick={() => mutate(() => { c.links = [...(c.links || []), { label: '자세히 보기', url: '' }]; })}>링크 버튼 추가</button>}
+            </div>
+          )}
         </>
       );
       break;
@@ -187,7 +201,7 @@ export default function Inspector() {
               fl.graph.edges = fl.graph.edges.filter((x) => x.from !== n.id || after.includes(x.port));
               if (p && before.join() !== after.join()) toast('입력은 이름이 맞는 앞 단계 값으로 미리 채웠습니다. 확인해 주세요');
             })}>
-              <option value="">(도구 고르기)</option>{PARTS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              <option value="">(도구 고르기)</option>{allParts().map((p) => <option key={p.id} value={p.id}>{p.name}{p.custom ? '' : ' (예시)'}</option>)}
             </select>
             {part && <span className="help">{part.desc}</span>}
           </label>
@@ -212,10 +226,10 @@ export default function Inspector() {
       break;
     }
     case 'list': {
-      const cols = LIST_COLUMNS[c.source] || [];
+      const cols = listColumnsOf(c.source);
       body = (
         <>
-          <label className="f">목록 원본<select className="ctl sm" value={c.source || ''} onChange={(e) => mutate(() => { c.source = e.target.value; c.columns = (LIST_COLUMNS[e.target.value] || []).slice(0, 2).map((x) => x[0]); })}>{varOptions(f, vars, { node: n.id, only: (v) => v.type === 'list' })}</select></label>
+          <label className="f">목록 원본<select className="ctl sm" value={c.source || ''} onChange={(e) => mutate(() => { c.source = e.target.value; c.columns = listColumnsOf(e.target.value).slice(0, 3).map((x) => x[0]); })}>{varOptions(f, vars, { node: n.id, only: (v) => v.type === 'list' })}</select></label>
           <label className="f">위에 보일 말<input className="ctl sm" {...text(c.title, (v) => { c.title = v; })} /></label>
           <div><span className="help" style={{ fontWeight: 600 }}>보여 줄 칸 (앞의 두 칸이 굵게 보입니다)</span>
             <div className="checks">{cols.length ? cols.map(([k, l]) => <label key={k}><input type="checkbox" checked={(c.columns || []).includes(k)} onChange={(e) => mutate(() => { const set = new Set(c.columns || []); if (e.target.checked) set.add(k); else set.delete(k); c.columns = cols.map((x) => x[0]).filter((x) => set.has(x)); })} /> {l}</label>) : <span className="help">원본을 먼저 고르세요</span>}</div>

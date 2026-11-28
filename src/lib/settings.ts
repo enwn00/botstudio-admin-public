@@ -1,3 +1,4 @@
+import type { ApiTool } from './types';
 // 챗봇 페이지에 보이는 설정(스킨 · 인트로).
 // 모양과 기본값, 저장할 때의 검사는 서버(botstudio-api 의 App\Support\BotSettings)가 정한다.
 // 여기에는 관리자 화면에서 고칠 때 필요한 것만 둔다: 타입, 색 묶음(프리셋), 대비 계산.
@@ -15,7 +16,8 @@ export interface Skin {
 }
 export interface IntroMenu { icon: string; label: string; say: string }
 export interface Intro { use: boolean; greeting: string; highlight: string; sub: string; menus: IntroMenu[] }
-export interface BotSettings { skin: Skin; intro: Intro }
+/** 스킨 · 인트로와 관리자가 등록한 API 도구(API 도구 화면에서 따로 저장) */
+export interface BotSettings { skin: Skin; intro: Intro; tools?: ApiTool[] }
 
 export type ColorKey = 'brand' | 'headerBg' | 'headerFg' | 'sheetBg' | 'botBg' | 'botFg' | 'meBg' | 'meFg';
 

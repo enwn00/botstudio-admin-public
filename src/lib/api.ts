@@ -107,6 +107,7 @@ export function toClientFlow(f: ApiFlow): Flow {
 /** 화면이 쓰는 봇 모양으로 바꾼다. 스킨 · 인트로(settings)는 봇에 넣지 않고 store 의 SETTINGS 에 따로 둔다. */
 export function toClientBot(b: ApiBot): Bot {
   const bot: Bot & { settings?: BotSettings } = { ...b, flows: b.flows.map(toClientFlow), evalRun: null };
+  bot.tools = b.settings?.tools ?? [];
   delete bot.settings;
   return bot;
 }
