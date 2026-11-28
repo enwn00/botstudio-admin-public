@@ -101,7 +101,7 @@ function FormCard({ t, m }: { t: TestSession; m: Extract<ViewMessage, { type: 'f
                       onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); check(); } }} />
                     <button type="button" disabled={t.busy} onClick={check}>확인</button>
                   </div>
-                  <p className="help">시험 인증번호 123456 · 틀린 횟수 {vs.tries || 0}/3</p>
+                  <p className="help">{vs.testCode ? <>문자를 보내지 않고 여기 보여 줍니다 — 인증번호 <b>{vs.testCode}</b>(3분) · </> : '인증번호가 만료됐습니다. 다시 받으세요 · '}틀린 횟수 {vs.tries || 0}/3</p>
                 </>
               )}
               <ErrLine text={error} />

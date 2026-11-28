@@ -32,7 +32,7 @@ export function TestPanel() {
             <button type="button" aria-pressed={ED.testFrom === 'bot'} onClick={() => restartTest('bot')}>봇 처음부터</button>
           </div>
         </h4>
-        <p className="help">저장하지 않은 초안을 대화 실행 서비스의 엔진으로 돌립니다(고객 대화와 같은 엔진). 지금 있는 노드가 캔버스에 표시됩니다. 시험 인증번호 123456.</p>
+        <p className="help">저장하지 않은 초안을 대화 실행 서비스의 엔진으로 돌립니다(고객 대화와 같은 엔진). 지금 있는 노드가 캔버스에 표시됩니다. 휴대폰 인증번호는 문자를 보내지 않고 폼 아래에 보여 줍니다.</p>
         <div className="chatbox"><ChatLog t={t} /><ChatInput t={t} placeholder="메시지를 입력하세요" label="테스트 메시지" /></div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           <button className="btn xs" onClick={() => restartTest()}>처음부터</button>
