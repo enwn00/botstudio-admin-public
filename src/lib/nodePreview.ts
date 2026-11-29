@@ -16,6 +16,9 @@ export interface NodePreview {
   reset(): void;
 }
 
+/** 닿지 않았을 때 다시 부르기까지 — 실행 서비스가 다시 뜨는 데 1~2초 */
+const RETRY_MS = 1_500;
+
 export function createNodePreview(): NodePreview {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let seq = 0;
@@ -30,7 +33,18 @@ export function createNodePreview(): NodePreview {
         const mine = ++seq;
         preview.state = { ...preview.state, busy: true }; emit();
         try {
-          const got = await api.previewNode(bot.id, { flows: draftFlows(bot), node: body.node, vars: body.vars });
+          const call = () => api.previewNode(bot.id, { flows: draftFlows(bot), node: body.node, vars: body.vars });
+          let got: Awaited<ReturnType<typeof call>>;
+          try {
+            got = await call();
+          } catch (error) {
+            // 실행 서비스에 닿지 않았을 때(개발 중 파일 저장으로 다시 뜨는 사이 등)는 한 번만 조금 뒤에 다시 부른다 — 거절(4xx)은 다시 부르지 않는다
+            const status = (error as { status?: number }).status;
+            if (status !== undefined && status !== 502 && status !== 503) throw error;
+            await new Promise((r) => setTimeout(r, RETRY_MS));
+            if (mine !== seq) return;
+            got = await call();
+          }
           if (mine !== seq) return;
           preview.state = { busy: false, error: '', messages: got.messages, port: got.port, trace: got.trace };
         } catch (e) {

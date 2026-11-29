@@ -3,7 +3,7 @@
 // 노드 설정 창의 공통 껍데기 — 목록 · 웹 콘텐츠 · 입력 폼이 같이 쓴다(참고 대상의 「전체 모달」과 같은 짜임).
 // 위: 제목 · 요약 · [변경 취소] · [편집 완료], 왼쪽: 설정 구역(children), 오른쪽: 고객 화면 미리보기 + 「저장되는 것」, 아래: 저장을 막는 오류.
 // 포커스를 창 안에 가두고(Tab · Shift+Tab), Esc 는 변경 취소, 닫으면 연 자리로 포커스를 돌려준다.
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PreviewState } from '@/lib/nodePreview';
 import { ListView } from '../rich/ListView';
 import { WebView } from '../rich/WebView';
@@ -49,12 +49,29 @@ export interface SettingsModalProps {
   limitBytes: number;
   /** 저장을 막는 오류(설계 서비스와 같은 규칙) */
   errors: string[];
+  /** 다른 노드 · 다른 봇에서 복사한 「저장되는 것」 JSON 을 이 설정으로 넣는다. 받지 못하면 까닭 문장 */
+  onImport?: (cfg: Record<string, unknown>) => string | null;
 }
 
-export default function SettingsModal({ title, summary, onCancel, onDone, children, preview, saved, limitBytes, errors }: SettingsModalProps) {
+export default function SettingsModal({ title, summary, onCancel, onDone, children, preview, saved, limitBytes, errors, onImport }: SettingsModalProps) {
   const box = useRef<HTMLDivElement>(null);
   useDialog(box, onCancel);
   const size = bytes(saved);
+  const [paste, setPaste] = useState('');
+  const [note, setNote] = useState('');
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(JSON.stringify(saved, null, 2)); setNote('복사했습니다. 다른 노드의 설정 창에서 붙여 넣을 수 있습니다.'); }
+    catch { setNote('복사하지 못했습니다. 아래 글을 직접 골라 복사해 주세요.'); }
+  };
+  const apply = () => {
+    let parsed: unknown;
+    try { parsed = JSON.parse(paste); } catch { setNote('JSON 으로 읽을 수 없습니다.'); return; }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) { setNote('설정은 { … } 모양의 객체여야 합니다.'); return; }
+    if (bytes(parsed) > limitBytes) { setNote(`설정이 ${limitBytes / 1024}KB 를 넘습니다.`); return; }
+    const why = onImport!(parsed as Record<string, unknown>);
+    setNote(why ?? '붙여 넣은 설정으로 바꿨습니다. [편집 완료] 전에는 노드가 바뀌지 않고, [변경 취소]로 되돌릴 수 있습니다.');
+    if (!why) setPaste('');
+  };
   return (
     <div className="lm-back" onMouseDown={(e) => { if (e.target === e.currentTarget) onCancel(); }}>
       <div className="lm" role="dialog" aria-modal="true" aria-labelledby="lm-title" ref={box}>
@@ -74,7 +91,16 @@ export default function SettingsModal({ title, summary, onCancel, onDone, childr
             <details className="lm-saved">
               <summary>저장되는 것 · {(size / 1024).toFixed(1)}KB / {limitBytes / 1024}KB</summary>
               <meter min={0} max={limitBytes} value={size} aria-label="설정 크기" />
+              <div className="lm-inline"><button type="button" className="btn xs" onClick={() => void copy()}>설정 JSON 복사</button>{note && <span className="help" role="status">{note}</span>}</div>
               <pre>{JSON.stringify(saved, null, 2)}</pre>
+              {onImport && (
+                <div className="lm-sub">
+                  <label className="f">다른 노드에서 복사한 설정 붙여 넣기 — 같은 종류의 노드에서 복사한 것만
+                    <textarea className="ctl mono" rows={4} spellCheck={false} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder='{ "from": "manual", … }' />
+                  </label>
+                  <button type="button" className="btn xs" disabled={!paste.trim()} onClick={apply}>붙여 넣은 설정으로 바꾸기</button>
+                </div>
+              )}
             </details>
           </aside>
         </div>

@@ -7,7 +7,7 @@ import { allVars } from '@/lib/rules';
 import { curFlow, emit } from '@/lib/store';
 import type { Cfg } from '@/lib/types';
 import { WEB_LIMITS, webCfgErrors } from '@/lib/web';
-import { WM, cancelWebEdit, commitWebEdit, scheduleWebPreview, setWebDraft, webPreview, webSummaryOf, webTokens } from '@/lib/webEdit';
+import { WM, cancelWebEdit, commitWebEdit, missingSamples, scheduleWebPreview, setWebDraft, webPreview, webSummaryOf, webTokens } from '@/lib/webEdit';
 import SettingsModal, { PreviewPane } from './SettingsModal';
 
 export default function WebModal() {
@@ -20,6 +20,7 @@ export default function WebModal() {
   const display = c.display === 'sheet' ? 'sheet' : 'card';
   const tokens = webTokens(c);
   const html = String(c.html ?? '');
+  const missing = missingSamples(c);
   const why = webPreview.state.trace.filter((t) => t.kind === '웹').map((t) => t.text).join(' · ');
   const insertUrl = (key: string) => {
     const el = urlRef.current, text = `{${key}}`, cur = String(c.url ?? '');
@@ -33,7 +34,8 @@ export default function WebModal() {
 
   return (
     <SettingsModal title={`웹 콘텐츠 설정 · ${WM.title}`} summary={webSummaryOf(c)} onCancel={cancelWebEdit} onDone={commitWebEdit} saved={c} limitBytes={WEB_LIMITS.cfgBytes} errors={errors}
-      preview={<PreviewPane state={webPreview.state} empty={from === 'url' ? '페이지 주소를 넣으면 실행 서비스가 가져와 정리한 모습이 여기에 보입니다.' : 'HTML 을 붙여 넣으면 정리한 모습이 여기에 보입니다.'}
+      onImport={(cfg) => (cfg.from !== 'url' && cfg.from !== 'html' ? '웹 콘텐츠 설정 창에서 복사한 설정이 아닙니다(가져올 곳이 없음).' : (setWebDraft((d) => { Object.keys(d).forEach((k) => delete d[k]); Object.assign(d, cfg); }), null))}
+      preview={<PreviewPane state={webPreview.state} empty={missing.length ? `주소의 ${missing.map((k) => `{${k}}`).join(' · ')}에 시험 값을 넣으면 미리 볼 수 있습니다(아래 「미리보기에 넣을 시험 값」).` : from === 'url' ? '페이지 주소를 넣으면 실행 서비스가 가져와 정리한 모습이 여기에 보입니다.' : 'HTML 을 붙여 넣으면 정리한 모습이 여기에 보입니다.'}
         note={<>{why && <><br />실행 기록: {why}</>}{from === 'url' && <> <button type="button" className="btn xs" onClick={() => scheduleWebPreview(0)}>다시 가져오기</button></>}</>} />}>
 
       <section className="lm-sec" aria-labelledby="wm-s1">
