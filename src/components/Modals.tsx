@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { createBot, createFlow, leave, publishFlow } from '@/lib/actions';
+import { createBot, createFlow, leave, publishFlow, resetDemo } from '@/lib/actions';
 import { AI_EXAMPLES, AI_RECIPES } from '@/lib/ai';
 import { TEMPLATES } from '@/lib/graph';
 import { classified, expectOk } from '@/lib/preview';
@@ -40,6 +40,7 @@ export default function Modals() {
   else if (m.kind === 'publish') view = publish(m);
   else if (m.kind === 'leave') view = leaveView();
   else if (m.kind === 'export') view = exportView();
+  else if (m.kind === 'reset') view = resetView(m);
   if (!view) return null;
 
   return (
@@ -173,6 +174,29 @@ function leaveView() {
     head: <><h2>저장하지 않은 변경이 있어요</h2><p>저장하지 않고 나가면 고친 내용이 사라집니다</p></>,
     body: <p>「{f?.name}」에 저장하지 않은 변경이 있습니다.</p>,
     foot: <><button className="btn ghost" onClick={close}>계속 편집</button><button className="btn danger" onClick={() => leave(false)}>버리고 나가기</button><button className="btn pri" onClick={() => leave(true)}>저장하고 나가기</button></>,
+  };
+}
+
+/** 처음 데이터로 되돌리기 — 다시 넣을 예시 봇과 그대로 남는 봇을 이름으로 보여 주고 확인받는다 */
+function resetView(m: NonNullable<ModalState>) {
+  const plan = m.plan as { examples: { id: string; name: string; now: string | null }[]; kept: { id: string; name: string }[] };
+  return {
+    head: <><h2>예시 봇을 처음 데이터로 되돌릴까요?</h2><p>개발용 — 예시 봇만 지우고 다시 넣습니다. 다른 봇은 지우지 않습니다</p></>,
+    body: (
+      <div className="reset-plan">
+        <section>
+          <h3>다시 넣을 예시 봇 {plan.examples.length}개</h3>
+          <ul>{plan.examples.map((b) => <li key={b.id}><b>{b.now ?? b.name}</b>{b.now === null ? ' (지금 없음 — 새로 넣습니다)' : b.now !== b.name ? ` → 「${b.name}」로 돌아갑니다` : ''}</li>)}</ul>
+          <p className="help">이 봇들에 저장 · 공개한 시나리오 · 인텐트 · 문서 · 설정은 사라지고 처음 데이터로 바뀝니다.</p>
+        </section>
+        <section>
+          <h3>그대로 남는 봇 {plan.kept.length}개</h3>
+          {plan.kept.length ? <ul>{plan.kept.map((b) => <li key={b.id}><b>{b.name}</b></li>)}</ul> : <p className="help">예시 봇 말고는 봇이 없습니다.</p>}
+        </section>
+        <ErrLine text={m.err} />
+      </div>
+    ),
+    foot: <><button className="btn ghost" onClick={close} disabled={m.busy}>취소</button><button className="btn danger" disabled={m.busy} onClick={() => void submit(resetDemo)}>{m.busy ? '되돌리는 중…' : `예시 봇 ${plan.examples.length}개 되돌리기`}</button></>,
   };
 }
 

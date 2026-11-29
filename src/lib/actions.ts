@@ -44,14 +44,24 @@ export async function redeliverRelease() {
   emit();
 }
 
-export async function resetDemo() {
+/** 「처음 데이터로 되돌리기」 — 먼저 무엇이 바뀌는지(다시 넣을 예시 봇 · 남는 봇)를 받아 확인 창에 보인다 */
+export async function openReset() {
   try {
-    await api.resetDemo();
+    S.modal = { kind: 'reset', plan: await api.resetPlan() };
+  } catch (e) { toast('되돌릴 내용을 불러오지 못했습니다: ' + message(e)); }
+  emit();
+}
+
+/** 예시 봇만 처음 데이터로 다시 넣는다 — 다른 봇은 남는다 */
+export async function resetDemo(): Promise<string | null> {
+  try {
+    const done = await api.resetDemo();
     Object.assign(S, { route: 'bots', flowId: null, botId: 'b1', modal: null });
     SESS.test = null; SETTINGS.draft = {}; S.settingsError = '';
     await loadBots();
-    toast('처음 데이터로 되돌렸습니다');
-  } catch (e) { toast('되돌리지 못했습니다: ' + message(e)); }
+    toast(`예시 봇 ${done.reset.length}개를 처음 데이터로 되돌렸습니다` + (done.kept ? ` · 다른 봇 ${done.kept}개는 그대로` : ''));
+    return null;
+  } catch (e) { return '되돌리지 못했습니다: ' + message(e); }
 }
 
 /* ── 이동 ── */

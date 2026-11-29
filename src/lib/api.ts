@@ -72,7 +72,9 @@ export const api = {
   saveFlow: (botId: string, flowId: string, patch: { name?: string; active?: boolean; graph?: Graph }) => request<ApiFlow>('PUT', `/bots/${botId}/flows/${flowId}`, patch),
   deleteFlow: (botId: string, flowId: string) => request<{ deleted: string }>('DELETE', `/bots/${botId}/flows/${flowId}`),
   publishFlow: (botId: string, flowId: string, body: { graph: Graph; memo: string }) => request<{ flow: ApiFlow; publish: PublishHistory }>('POST', `/bots/${botId}/flows/${flowId}/publish`, body),
-  resetDemo: () => request<{ reset: boolean }>('POST', '/demo/reset'),
+  /** 되돌리면 다시 넣을 예시 봇(now 는 지금 이름 · 지웠으면 null)과 그대로 남는 봇 */
+  resetPlan: () => request<{ examples: { id: string; name: string; now: string | null }[]; kept: { id: string; name: string }[] }>('GET', '/demo/reset'),
+  resetDemo: () => request<{ reset: string[]; kept: number }>('POST', '/demo/reset'),
   /** 테스트 대화 시작 — 초안 흐름을 대화 실행 서비스의 엔진으로 돌린다(공개 · 릴리스와 상관없다) */
   previewStart: (botId: string, body: { flows: PreviewFlow[]; from: string | null; toolResults: Record<string, string> }) => request<PreviewView & { sessionId: string }>('POST', `/bots/${botId}/preview/sessions`, body),
   previewInput: (botId: string, sessionId: string, body: { input: PreviewInput; toolResults: Record<string, string> }) => request<PreviewView>('POST', `/bots/${botId}/preview/sessions/${sessionId}/input`, body),
