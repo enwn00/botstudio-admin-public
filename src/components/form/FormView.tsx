@@ -18,6 +18,8 @@ export interface FormVerifyView { sent: boolean; ok: boolean; tries?: number; te
 export interface FormMessage {
   index: number; type: 'form'; title: string; desc: string; submitLabel?: string; fields: FormFieldView[];
   values: Record<string, string>; errors: Record<string, string>; verify: Record<string, FormVerifyView>; done: boolean; abandoned: boolean; fixed?: Record<string, boolean>;
+  /** 제출 시 검증의 실패 문구(업무 실패 check · 시스템 오류 system) · 확인 버튼이 바깥 API 로 확인하는가 */
+  formError?: { kind: 'check' | 'system'; text: string }; checking?: boolean;
 }
 export type FormInput = { type: 'form'; values: Record<string, string> } | { type: 'form_exit' } | { type: 'send_code'; field: string; phone: string } | { type: 'check_code'; field: string; code: string };
 
@@ -113,9 +115,10 @@ export function FormView({ m, active, busy = false, values, codes, onValue, onCo
       })}
       {unverified && <p className="fv-note">휴대폰 인증을 마치면 [{m.submitLabel || '확인'}]을 누를 수 있어요.</p>}
       {note && <p className="fv-note" role="status">{note}</p>}
+      {m.formError && !busy && <p className="fv-err" role="alert"><Alert />{m.formError.text}</p>}
       <div className="fv-btns">
         <button type="button" className="fv-btn" disabled={busy} onClick={() => (send ? void send({ type: 'form_exit' }) : setNote('미리보기에서는 보내지 않아요.'))}>나가기</button>
-        <button type="button" className="fv-btn pri" disabled={busy || unverified} onClick={submit}>{m.submitLabel || '확인'}</button>
+        <button type="button" className="fv-btn pri" disabled={busy || unverified} onClick={submit}>{busy && m.checking ? '확인하는 중…' : m.submitLabel || '확인'}</button>
       </div>
     </div>
   );

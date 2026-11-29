@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { addExample, copyFlow, deleteFlow, go, registerAllContexts, openReset, registerContext, runEval, saveTools, switchBot, toggleFlow, untrainedCount } from '@/lib/actions';
-import { BASIC_PARTS, PARTS, toolPart } from '@/lib/catalog';
+import { BASIC_PARTS, PARTS, SAMPLE_TOOLS, toolPart } from '@/lib/catalog';
 import { gkey, startIntent, startOf, versionLabel } from '@/lib/graph';
 import { CONV, OUTCOME_LABEL, conversationStats, conversations, loadConversations, openConversation, shortTime } from '@/lib/conversations';
 import { KNOW, closeDoc, deleteDoc, draftChanged, hasUnsavedDraft, knowledgeDocs, openDoc, openedDoc, probe, probeMode, publishDoc, saveDoc, uploadDoc } from '@/lib/knowledge';
@@ -226,6 +226,7 @@ function ToolsPage() {
           return (
             <div key={t.id} className="card">
               <h3><span className="chip brand">등록</span>{t.name}</h3>{t.desc && <p>{t.desc}</p>}
+              {t.raw && <p className="help">이 도구에는 고객이 적은 값이 그대로 전달됩니다(원본 보내기).</p>}
               <p><b>입력</b> {p.inputs.map((x) => x.label + (x.req ? '(필수)' : '')).join(', ') || '없음'}</p>
               <p><b>출력</b> {t.outputs.map((o, j) => <span key={o.key}>{j > 0 && ', '}{o.label}{o.type === 'list' ? '(목록)' : ''}{view === 'dev' && <> <code>{o.key}</code></>}</span>)}</p>
               <div className="rowline" style={{ gap: 6 }}>{p.results.map((r, j) => <span key={r} className={'chip ' + cls[Math.min(j, 2)]}>{r}</span>)}</div>
@@ -237,6 +238,14 @@ function ToolsPage() {
             </div>
           );
         })}
+        {SAMPLE_TOOLS.filter((t) => !tools.some((o) => o.id === t.id)).map((t) => (
+          <div key={t.id} className="card">
+            <h3><span className="chip">예시 API</span>{t.name}</h3><p>{t.desc}</p>
+            <p><b>입력</b> {t.inputs.map((x) => x.label + (x.req ? '(필수)' : '')).join(', ')}</p>
+            <p><b>출력</b> {t.outputs.map((o, j) => <span key={o.key}>{j > 0 && ', '}{o.label}{view === 'dev' && <> <code>{o.key}</code></>}</span>)}</p>
+            {view === 'dev' && <div className="card flat"><p className="help">바깥으로 나가지 않는 흉내 응답 — 입력 폼의 제출 시 검증 · 도구 노드에서 그대로 써 볼 수 있습니다</p>{toolPart(t).dev.map((d) => <code key={d}>{d}</code>)}</div>}
+          </div>
+        ))}
         {PARTS.map((p) => (
           <div key={p.id} className="card">
             <h3><span className="chip">예시</span>{p.name}</h3><p>{p.desc}</p>
@@ -275,6 +284,7 @@ function ToolEditor({ value, busy, error, onSave, onCancel }: { value: ApiTool; 
         <label className="f">주소<input className="ctl sm mono" placeholder="http://host.docker.internal:8411/products?q={검색어}" value={t.url} onChange={(e) => up((d) => { d.url = e.target.value.trim(); })} /><span className="help">{'{입력 이름}'} 자리에 입력 값이 들어갑니다. 실행 서비스가 허용한 호스트(TOOL_ALLOWED_HOSTS)만 부릅니다</span></label>
       </div>
       {t.method === 'POST' && <label className="f">본문(JSON)<textarea className="ctl mono" rows={3} placeholder={'{"query": "{검색어}"}'} value={t.body || ''} onChange={(e) => up((d) => { d.body = e.target.value; })} /></label>}
+      <label className="chk"><input type="checkbox" checked={!!t.raw} onChange={(e) => up((d) => { if (e.target.checked) d.raw = true; else delete d.raw; })} /> 원본 보내기 <span className="help">— 켜면 입력 폼의 제출 시 검증이 고객이 적은 값을 가리지 않고 그대로 보냅니다. 본인 확인처럼 원본이 꼭 필요한 API 만 켜세요</span></label>
       <div style={{ display: 'grid', gap: 6 }}>
         <span className="help" style={{ fontWeight: 600 }}>입력 — 시나리오에서 변수를 이어 줄 자리</span>
         {t.inputs.map((inp, i) => (
