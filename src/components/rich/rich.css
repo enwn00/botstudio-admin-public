@@ -34,6 +34,8 @@
 .lst-card[role='button']:hover, .lst-card.is-link:hover { filter: brightness(0.97); }
 .lst-card[role='button'][aria-disabled='true'] { cursor: progress; }
 .lst-card:focus-visible { outline: 3px solid var(--brand, #3b5bdb); outline-offset: 2px; }
+/* 가로로 넘기기는 줄이 넘침을 잘라 내므로 초점 테두리를 카드 안쪽에 그린다 */
+.lst-carousel .lst-card:focus-visible { outline-offset: -3px; }
 .lst-li.is-picked .lst-card { outline: 2px solid var(--brand, #3b5bdb); outline-offset: -1px; }
 .lst-li.is-done .lst-card { opacity: 0.5; }
 .lst-check { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 999px; background: var(--brand, #3b5bdb); color: #fff; font-size: 13px; font-weight: 700; }

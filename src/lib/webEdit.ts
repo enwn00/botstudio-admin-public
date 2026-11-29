@@ -49,8 +49,16 @@ export const webTokens = (c: Cfg): string[] => {
   return [...out];
 };
 
+/** 주소의 {변수} 가운데 시험 값이 빈 것 — 빈 채로 가져오면 「가져오지 못함 — 404」만 보이므로, 넣기 전에는 가져오지 않고 안내한다 */
+export const missingSamples = (c: Cfg): string[] => {
+  const spec = webSpec(c);
+  if (spec.from !== 'url') return [];
+  return [...new Set([...spec.url.matchAll(/\{([a-z_][a-z0-9_]*)\}/g)].map((m) => m[1]))].filter((k) => !String(WM.sample[k] ?? '').trim());
+};
+
 export const webPreview = createNodePreview();
 export function scheduleWebPreview(delay = 350) {
+  if (WM.open && missingSamples(WM.draft).length) { webPreview.reset(); emit(); return; }
   webPreview.schedule(() => {
     if (!WM.open) return null;
     const c = WM.draft;

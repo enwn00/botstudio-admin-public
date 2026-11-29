@@ -38,6 +38,7 @@ export default function ListModal() {
 
   return (
     <SettingsModal title={`목록 설정 · ${LM.title}`} summary={summaryOf(c)} onCancel={cancelListEdit} onDone={commitListEdit} saved={c} limitBytes={LIST_LIMITS.cfgBytes} errors={errors}
+      onImport={(cfg) => (typeof cfg.html !== 'string' ? '목록 설정 창에서 복사한 설정이 아닙니다(항목 HTML 이 없음).' : (setDraft((d) => { Object.keys(d).forEach((k) => delete d[k]); Object.assign(d, cfg); }), null))}
       preview={<PreviewPane state={listPreview.state} empty="원본 변수를 고르거나 항목을 넣으면 여기에 고객 화면이 보입니다." />}>
             {LM.migrated && <p className="lm-note">옛 설정(보여 줄 칸 고르기)을 같은 모양 · 같은 동작의 새 설정으로 옮겨 열었습니다. [편집 완료]를 누르기 전에는 노드가 바뀌지 않습니다.</p>}
 
@@ -139,7 +140,8 @@ export default function ListModal() {
 
             <section className="lm-sec" aria-labelledby="lm-s3">
               <h3 id="lm-s3"><span className="no">3</span>안내 문구</h3>
-              <label className="f">목록 위 안내 문구(선택, {'{변수}'} 가능)<input className="ctl sm" value={c.title || ''} onChange={(e) => setDraft((d) => { d.title = e.target.value; })} /></label>
+              <label className="f">목록 위 안내 문구(선택, {'{변수}'} 가능)<input className="ctl sm" value={c.title || ''} onChange={(e) => setDraft((d) => { d.title = e.target.value; })} />
+                <span className="help">문구 옆에 항목 수(「3건」)가 저절로 붙습니다. 문구에 건수 변수를 또 넣지 않아도 됩니다.</span></label>
               {c.from !== 'manual' && (
                 <>
                   <label className="f">목록이 비었을 때 문구 — 말한 뒤 「0건」 출구로(비우면 말 없이)<input className="ctl sm" value={c.emptyText || ''} onChange={(e) => setDraft((d) => { d.emptyText = e.target.value; })} /></label>
