@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { addExample, copyFlow, deleteFlow, go, registerAllContexts, registerContext, resetDemo, runEval, saveTools, switchBot, toggleFlow, untrainedCount } from '@/lib/actions';
+import { addExample, copyFlow, deleteFlow, go, registerAllContexts, openReset, registerContext, runEval, saveTools, switchBot, toggleFlow, untrainedCount } from '@/lib/actions';
 import { BASIC_PARTS, PARTS, toolPart } from '@/lib/catalog';
 import { gkey, startIntent, startOf, versionLabel } from '@/lib/graph';
 import { CONV, OUTCOME_LABEL, conversationStats, conversations, loadConversations, openConversation, shortTime } from '@/lib/conversations';
@@ -47,7 +47,7 @@ function BotsPage() {
   return (
     <div className="pg">
       <PageHead title="봇 목록" inBot={false} desc="봇을 고르면 그 봇의 대시보드로 들어갑니다. 시나리오 · 인텐트 · 변수 · 스킨은 봇마다 따로 있습니다.">
-        {S.resettable && <button className="btn ghost" onClick={() => { if (window.confirm('봇 · 시나리오 · 공개 이력을 처음 데이터로 되돌립니다. 지금까지 저장 · 공개한 내용은 사라집니다. 되돌릴까요?')) void resetDemo(); }} title="개발용 — 데이터베이스를 처음 데이터로 되돌립니다">처음 데이터로 되돌리기</button>}
+        {S.resettable && <button className="btn ghost" onClick={() => void openReset()} title="개발용 — 예시 봇을 처음 데이터로 되돌립니다(다른 봇은 남습니다)">처음 데이터로 되돌리기</button>}
         <button className="btn pri" onClick={openNewBot}><Icon name="plus" size={16} />새 봇 만들기</button>
       </PageHead>
       <p className="count">총 <b>{S.bots.length}</b>개</p>
