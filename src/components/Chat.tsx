@@ -4,10 +4,10 @@
 // 대화는 대화 실행 서비스의 미리보기 세션이 돌린다. 여기서는 받은 메시지를 그리고, 친 것을 보낸다.
 import { Fragment, useLayoutEffect, useRef } from 'react';
 import { chat, setToolResult } from '@/lib/actions';
-import { FIELD_HINTS, partById } from '@/lib/catalog';
-import type { FieldSpec, TestSession, ViewMessage } from '@/lib/preview';
-import { visibleOf } from '@/lib/cond';
+import { partById } from '@/lib/catalog';
+import type { TestSession, ViewMessage } from '@/lib/preview';
 import { ListView } from './rich/ListView';
+import { FormView, type FormInput } from './form/FormView';
 import { WebView } from './rich/WebView';
 import { ED, emit } from '@/lib/store';
 
@@ -15,8 +15,6 @@ export const CheckIcon = () => <svg width="13" height="13" viewBox="0 0 24 24" f
 export const AlertIcon = () => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5h.01" /></svg>;
 export const ErrLine = ({ text }: { text?: string }) => (text ? <p className="err" role="alert"><AlertIcon /><span>{text}</span></p> : null);
 
-/** 「앞 항목이 ○○일 때만 보인다」 — 서버 · 고객 채팅창과 같은 함수(cond.ts visibleOf)로, 치는 중인 값과 변수(테스트 탭은 받는다), 서버가 판정한 값(fixed)을 함께 본다 */
-const fieldVisible = (field: FieldSpec, values: Record<string, string>, vars: Record<string, unknown>, fixed?: Record<string, boolean>) => visibleOf(field, values, vars, fixed);
 
 /** 메시지 목록. 메시지가 늘 때만 맨 아래로 내린다(폼에 글자를 칠 때는 그대로). */
 export function ChatLog({ t }: { t: TestSession }) {
@@ -53,75 +51,23 @@ function MsgView({ t, m }: { t: TestSession; m: ViewMessage }) {
   }
 }
 
+/** 입력 폼 — 고객 채팅창과 같은 부품(components/form/FormView)으로 그린다. 치는 값 · 인증번호는 낼 때까지 테스트 대화(t)에 둔다 */
 function FormCard({ t, m }: { t: TestSession; m: Extract<ViewMessage, { type: 'form' }> }) {
-  if (m.done) return <div className="fcard"><h3>{m.title}</h3><div className="done"><CheckIcon />{m.abandoned ? '다른 흐름으로 넘어가 닫았어요' : '입력을 마쳤어요'}</div></div>;
-  // 치는 값은 낼 때까지 화면에 둔다. 처음 그릴 때만 서버가 돌려준 값(가린 값일 수 있음)으로 채운다
+  const w = t.view?.wait;
+  const active = !!w && w.type === 'form' && w.index === m.index;
+  // 처음 그릴 때만 서버가 돌려준 값(미리 채운 값 · 가린 값일 수 있음)으로 채운다
   const values = (t.drafts[m.index] ||= { ...m.values });
-  const set = (key: string, v: string) => { values[key] = v; emit(); };
-  const codeKey = (field: string) => `${m.index}:${field}`;
-  const fields = m.fields.filter((fl) => fieldVisible(fl, values, t.view?.debug.vars || {}, m.fixed));
+  const codes = Object.fromEntries(m.fields.map((f) => [f.key, t.codes[`${m.index}:${f.key}`] || '']));
+  const send = (input: FormInput) => {
+    if (input.type === 'form') chat.submit(t, input.values);
+    else if (input.type === 'form_exit') chat.exit(t);
+    else if (input.type === 'send_code') chat.sendCode(t, input.field, input.phone);
+    else { chat.checkCode(t, input.field, input.code); t.codes[`${m.index}:${input.field}`] = ''; }
+  };
   return (
-    <div className="fcard">
-      <h3>{m.title}</h3>
-      {m.desc && <p className="p">{m.desc}</p>}
-      {fields.map((fl) => {
-        const v = values[fl.key] || '';
-        const error = m.errors[fl.key];
-        const lab = <span className="lab">{fl.label}{fl.required && <> <span className="req">필수</span></>}</span>;
-        if (fl.type === 'radio') {
-          const group = `r${m.index}${fl.key}`;
-          return (
-            <div key={fl.key} className="f-field">{lab}
-              <div className="f-opts">{(fl.options || []).map((o) => <label key={o} className={v === o ? 'on' : ''}><input type="radio" name={group} value={o} checked={v === o} onChange={() => set(fl.key, o)} />{o}</label>)}</div>
-              <ErrLine text={error} />
-            </div>
-          );
-        }
-        if (fl.type === 'select') {
-          return (
-            <div key={fl.key} className="f-field">{lab}
-              <select className="f-in" aria-label={fl.label} value={v} onChange={(e) => set(fl.key, e.target.value)}><option value="">고르세요</option>{(fl.options || []).map((o) => <option key={o}>{o}</option>)}</select>
-              <ErrLine text={error} />
-            </div>
-          );
-        }
-        if (fl.type === 'phone_verify') {
-          const vs = m.verify[fl.key] || { sent: false, ok: false };
-          const code = t.codes[codeKey(fl.key)] || '';
-          const check = () => { chat.checkCode(t, fl.key, code); t.codes[codeKey(fl.key)] = ''; };
-          return (
-            <div key={fl.key} className="f-field">{lab}
-              <div className="f-inline">
-                <input className="f-in" inputMode="numeric" placeholder="01012345678" aria-label={fl.label} value={v} readOnly={vs.ok} onChange={(e) => set(fl.key, e.target.value)} />
-                {!vs.ok && <button type="button" disabled={t.busy} onClick={() => chat.sendCode(t, fl.key, v)}>{vs.sent ? '다시 받기' : '인증번호 받기'}</button>}
-              </div>
-              {vs.ok ? <div className="done"><CheckIcon />인증을 마쳤어요</div> : vs.sent && (
-                <>
-                  <div className="f-inline">
-                    <input className="f-in" inputMode="numeric" maxLength={6} placeholder="인증번호 6자리" aria-label="인증번호" value={code}
-                      onChange={(e) => { t.codes[codeKey(fl.key)] = e.target.value; emit(); }}
-                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); check(); } }} />
-                    <button type="button" disabled={t.busy} onClick={check}>확인</button>
-                  </div>
-                  <p className="help">{vs.testCode ? <>문자를 보내지 않고 여기 보여 줍니다 — 인증번호 <b>{vs.testCode}</b>(3분) · </> : '인증번호가 만료됐습니다. 다시 받으세요 · '}틀린 횟수 {vs.tries || 0}/3</p>
-                </>
-              )}
-              <ErrLine text={error} />
-            </div>
-          );
-        }
-        return (
-          <div key={fl.key} className="f-field">{lab}
-            <input className="f-in" aria-label={fl.label} value={v} onChange={(e) => set(fl.key, e.target.value)}
-              inputMode={fl.type === 'bizno' || fl.type === 'number' ? 'numeric' : undefined} placeholder={FIELD_HINTS[fl.type]} />
-            <ErrLine text={error} />
-          </div>
-        );
-      })}
-      <div className="fbtns">
-        <button type="button" className="fbtn sec2" disabled={t.busy} onClick={() => chat.exit(t)}>나가기</button>
-        <button type="button" className="fbtn pri" disabled={t.busy} onClick={() => chat.submit(t, { ...values })}>확인</button>
-      </div>
+    <div className="lwrap">
+      <FormView m={m} active={active} busy={t.busy} values={values} codes={codes} send={send}
+        onValue={(key, v) => { values[key] = v; emit(); }} onCode={(key, c) => { t.codes[`${m.index}:${key}`] = c; emit(); }} />
     </div>
   );
 }

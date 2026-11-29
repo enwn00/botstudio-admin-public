@@ -1,0 +1,85 @@
+/* 입력 폼 카드 — botstudio-chat 과 botstudio-admin 에 같은 사본이 있다(check-shared-code.sh).
+   모양은 고객 채팅창의 지금 폼 그대로다(입력칸 · 버튼 46px, 글자 15px, 모서리 10px). 색은 화면의 테마 변수(--ink 등)를 따르지 않고
+   고객 화면의 색(--fv-*)을 쓴다 — 관리자 화면이 어두운 모드여도 고객이 보는 모양 그대로. 브랜드 색 · 카드 배경 · 모서리는 스킨(--brand · --sheet-bg · --me-* · --radius)을 따른다. */
+.fv { --fv-ink: #16191d; --fv-sub: #5f6973; --fv-line: #c9d0d7; --fv-soft: #f3f6f9; --fv-bg: var(--sheet-bg, #fff); --fv-brand: var(--brand, #0a78c2);
+  --fv-pri: var(--me-bg, var(--fv-brand)); --fv-pri-fg: var(--me-fg, #fff); --fv-error: #c8372d; --fv-ok: #177a45; --fv-radius: var(--radius, 12px);
+  color: var(--fv-ink); font-size: 15px; }
+.fv-card { position: relative; display: grid; gap: 14px; padding: 16px; border: 1px solid var(--fv-line); border-radius: var(--fv-radius); background: var(--fv-bg); }
+.fv-title { display: block; font-size: 16px; font-weight: 700; }
+.fv-desc { margin: -8px 0 0; color: var(--fv-sub); font-size: 14px; }
+.fv-field { display: grid; gap: 6px; min-width: 0; }
+.fv-lab { display: flex; gap: 6px; align-items: center; font-size: 14px; font-weight: 600; }
+.fv-lab i, .fv-consent i { font-style: normal; font-size: 12px; font-weight: 600; color: var(--fv-error); }
+.fv-timer { margin-left: auto; color: var(--fv-brand); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fv input:not([type='checkbox']), .fv select, .fv-select-btn { width: 100%; min-width: 0; height: 46px; padding: 0 12px; border: 1px solid var(--fv-line); border-radius: 10px; background: #fff; color: var(--fv-ink); font: inherit; font-size: 15px; box-sizing: border-box; }
+.fv input:focus-visible, .fv select:focus-visible, .fv-select-btn:focus-visible, .fv button:focus-visible { outline: 2px solid color-mix(in srgb, var(--fv-brand) 35%, transparent); border-color: var(--fv-brand); outline-offset: 0; }
+.fv input[readonly] { background: #f4f6f8; color: var(--fv-sub); }
+.fv-field.has-error input, .fv-field.has-error .fv-select-btn { border-color: var(--fv-error); }
+
+/* 선택 버튼 — 자동이면 지금처럼 폭을 채워 나눠 놓고, 정하면 한 줄에 그 수만큼(좁은 화면은 3 · 4개를 2개로) */
+.fv-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; }
+.fv-opts.cols-1 { grid-template-columns: 1fr; }
+.fv-opts.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fv-opts.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.fv-opts.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 360px) { .fv-opts.cols-3, .fv-opts.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.fv-opts button { min-height: 46px; padding: 6px 8px; border: 1px solid var(--fv-line); border-radius: 10px; background: #fff; color: var(--fv-ink); font: inherit; font-size: 15px; cursor: pointer; }
+.fv-opts button.wide { grid-column: 1 / -1; }
+.fv-opts button.on { border-color: var(--fv-brand); background: color-mix(in srgb, var(--fv-brand) 8%, #fff); color: var(--fv-brand); font-weight: 700; box-shadow: inset 0 0 0 1px var(--fv-brand); }
+.fv-wait { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--fv-soft); color: var(--fv-sub); font-size: 14px; }
+
+.fv-inline { display: flex; gap: 8px; min-width: 0; }
+.fv-inline input { flex: 1; }
+.fv-inline .fv-btn { flex: none; font-size: 14px; white-space: nowrap; }
+.fv-inline input.zip { flex: 0 0 104px; }
+.fv-addr { display: grid; gap: 8px; }
+
+.fv-consent { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--fv-line); border-radius: 10px; background: #fff; font-size: 14.5px; line-height: 1.45; cursor: pointer; }
+.fv-consent input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--fv-brand); }
+.fv-consent span { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+/* 펼침 목록 */
+.fv-select { position: relative; }
+.fv-select-btn { display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; cursor: pointer; }
+.fv-select-btn.empty span { color: #757f89; }
+.fv-list { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); padding: 6px; border: 1px solid var(--fv-line); border-radius: 10px; background: #fff; box-shadow: 0 8px 24px rgb(16 24 40 / 14%); }
+.fv-list .fv-search { height: 40px; margin-bottom: 6px; }
+.fv-list ul { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; }
+.fv-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 42px; padding: 0 10px; border-radius: 8px; cursor: pointer; }
+.fv-list li.at { background: var(--fv-soft); }
+.fv-list li.on { color: var(--fv-brand); font-weight: 700; background: color-mix(in srgb, var(--fv-brand) 8%, #fff); }
+.fv-list li.none { color: var(--fv-sub); cursor: default; }
+
+/* 달력 */
+.fv-date { position: relative; }
+.fv-cal { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); padding: 10px; border: 1px solid var(--fv-line); border-radius: 12px; background: #fff; box-shadow: 0 8px 24px rgb(16 24 40 / 14%); }
+.fv-cal-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px; }
+.fv-cal-head > button { width: 36px; height: 36px; border: 1px solid var(--fv-line); border-radius: 8px; background: #fff; font-size: 18px; cursor: pointer; }
+.fv-cal-head > button:disabled { opacity: .35; cursor: default; }
+.fv-cal-head span { display: flex; gap: 6px; }
+.fv .fv-cal-head select { width: auto; height: 36px; padding: 0 6px; font-size: 14px; }
+.fv-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
+.fv-cal-grid .wk { padding: 4px 0; color: var(--fv-sub); font-size: 12.5px; }
+.fv-cal-grid button { height: 38px; border: 0; border-radius: 8px; background: none; color: var(--fv-ink); font: inherit; font-size: 14px; cursor: pointer; }
+.fv-cal-grid .sun { color: #d14343; }
+.fv-cal-grid .sat { color: #2f6fd0; }
+.fv-cal-grid button.today { box-shadow: inset 0 0 0 1px var(--fv-brand); font-weight: 700; }
+.fv-cal-grid button.on { background: var(--fv-brand); color: #fff; font-weight: 700; }
+.fv-cal-grid button:disabled { color: #b8c0c8; cursor: default; }
+
+.fv-err { display: flex; gap: 5px; align-items: center; margin: 0; color: var(--fv-error); font-size: 13.5px; }
+.fv-ok { display: flex; gap: 5px; align-items: center; margin: 0; color: var(--fv-ok); font-size: 13.5px; font-weight: 600; }
+.fv-code { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--fv-soft); color: var(--fv-sub); font-size: 13.5px; }
+.fv-code b { color: var(--fv-ink); font-size: 15px; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
+.fv-note { margin: 0; color: var(--fv-sub); font-size: 13.5px; }
+
+.fv-btn { min-height: 44px; padding: 8px 12px; border: 1px solid var(--fv-line); border-radius: 10px; background: var(--fv-bg); color: var(--fv-ink); font: inherit; font-size: 15px; cursor: pointer; }
+.fv-btn:hover:not(:disabled) { border-color: var(--fv-brand); color: var(--fv-brand); }
+.fv-btn:disabled { opacity: .55; cursor: default; }
+.fv-btn.pri { border-color: var(--fv-pri); background: var(--fv-pri); color: var(--fv-pri-fg); font-weight: 700; }
+.fv-btn.pri:hover:not(:disabled) { color: var(--fv-pri-fg); filter: brightness(.94); }
+.fv-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 2px; }
+
+/* 닫힌 카드(완료 · 다른 흐름으로 닫힘) — 낸 값은 보이지 않는다 */
+.fv-done { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid var(--fv-line); border-radius: var(--fv-radius); background: var(--fv-bg); color: var(--fv-sub); }
+.fv-done span { display: inline-flex; gap: 5px; align-items: center; color: var(--fv-ok); font-size: 14px; font-weight: 600; }
