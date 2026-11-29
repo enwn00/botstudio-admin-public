@@ -6,7 +6,7 @@ import { Fragment, useLayoutEffect, useRef } from 'react';
 import { chat, setToolResult } from '@/lib/actions';
 import { FIELD_HINTS, partById } from '@/lib/catalog';
 import type { FieldSpec, TestSession, ViewMessage } from '@/lib/preview';
-import { evalRow } from '@/lib/rules';
+import { visibleOf } from '@/lib/cond';
 import { ListView } from './rich/ListView';
 import { WebView } from './rich/WebView';
 import { ED, emit } from '@/lib/store';
@@ -15,9 +15,8 @@ export const CheckIcon = () => <svg width="13" height="13" viewBox="0 0 24 24" f
 export const AlertIcon = () => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5h.01" /></svg>;
 export const ErrLine = ({ text }: { text?: string }) => (text ? <p className="err" role="alert"><AlertIcon /><span>{text}</span></p> : null);
 
-/** 「앞 항목이 ○○일 때만 보인다」 — 엔진과 같은 조건 비교(evalRow)로, 치는 중인 값과 변수를 함께 본다 */
-const fieldVisible = (field: FieldSpec, values: Record<string, string>, vars: Record<string, unknown>) =>
-  !field.visible || !field.visible.target || evalRow({ target: field.visible.target, op: field.visible.op, value: field.visible.value }, { ...vars, ...values });
+/** 「앞 항목이 ○○일 때만 보인다」 — 서버 · 고객 채팅창과 같은 함수(cond.ts visibleOf)로, 치는 중인 값과 변수(테스트 탭은 받는다), 서버가 판정한 값(fixed)을 함께 본다 */
+const fieldVisible = (field: FieldSpec, values: Record<string, string>, vars: Record<string, unknown>, fixed?: Record<string, boolean>) => visibleOf(field, values, vars, fixed);
 
 /** 메시지 목록. 메시지가 늘 때만 맨 아래로 내린다(폼에 글자를 칠 때는 그대로). */
 export function ChatLog({ t }: { t: TestSession }) {
@@ -60,7 +59,7 @@ function FormCard({ t, m }: { t: TestSession; m: Extract<ViewMessage, { type: 'f
   const values = (t.drafts[m.index] ||= { ...m.values });
   const set = (key: string, v: string) => { values[key] = v; emit(); };
   const codeKey = (field: string) => `${m.index}:${field}`;
-  const fields = m.fields.filter((fl) => fieldVisible(fl, values, t.view?.debug.vars || {}));
+  const fields = m.fields.filter((fl) => fieldVisible(fl, values, t.view?.debug.vars || {}, m.fixed));
   return (
     <div className="fcard">
       <h3>{m.title}</h3>
