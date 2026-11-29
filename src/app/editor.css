@@ -205,3 +205,24 @@ input.f-in[readonly] { background: var(--surface-2); color: var(--muted); }
   .lm-left, .lm-right { overflow: visible; }
   .lm-right { border-left: 0; border-top: 1px solid var(--line); }
 }
+
+/* 입력 폼 설정 창 — 항목 아코디언 · 탭 · 저장되는 변수 · 변수 고르기 */
+.fm-list { display: grid; gap: 8px; }
+.fm-item { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.fm-item.open { border-color: var(--brand-line); box-shadow: 0 0 0 1px var(--brand-line); }
+.fm-head { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 4px; }
+.fm-toggle { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.fm-toggle:hover { background: var(--surface-2); }
+.fm-toggle b { font-size: 14px; }
+.fm-no { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 999px; background: var(--surface-3); color: var(--ink-2); font-size: 12px; font-weight: 700; }
+.fm-body { display: grid; gap: 10px; padding: 4px 12px 12px; border-top: 1px dashed var(--line); }
+.fm-tab { display: grid; gap: 10px; padding-top: 4px; }
+.fm-vars { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); font-size: 13px; }
+.fm-vars code { font-size: 12.5px; }
+.fm-errs { margin: 0; padding: 8px 12px 8px 26px; border-radius: 8px; background: var(--error-bg); color: var(--error); font-size: 13px; }
+.fm-var { position: relative; display: block; }
+.fm-var-list { position: absolute; z-index: 10; left: 0; right: 0; top: calc(100% + 2px); display: grid; gap: 6px; max-height: 240px; overflow: auto; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); box-shadow: 0 8px 20px rgb(0 0 0 / 18%); }
+.fm-var-list .grp { display: grid; gap: 2px; }
+.fm-var-list small { color: var(--ink-2); font-size: 12px; font-weight: 700; }
+.fm-var-list button { padding: 4px 8px; border: 0; border-radius: 6px; background: none; color: var(--ink); font: inherit; font-family: var(--mono, monospace); font-size: 13px; text-align: left; cursor: pointer; }
+.fm-var-list button:hover, .fm-var-list button[aria-selected='true'] { background: var(--brand-tint); }
