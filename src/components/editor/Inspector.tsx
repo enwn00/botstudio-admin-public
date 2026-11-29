@@ -2,17 +2,17 @@
 
 import { useRef } from 'react';
 import { armUndo, deleteSel, dupNode, go, markDirty, missingToHandoff, mutate, restartTest } from '@/lib/actions';
-import { FIELD_TYPES, TYPES, allParts, moduleExits, partById, portTone, portsOf } from '@/lib/catalog';
+import { TYPES, allParts, moduleExits, partById, portTone, portsOf } from '@/lib/catalog';
 import { openListEdit, summaryOf } from '@/lib/listEdit';
 import { openWebEdit, webSummaryOf } from '@/lib/webEdit';
+import { formSummaryOf, openFormEdit } from '@/lib/formEdit';
 import { knowledgeDocs } from '@/lib/knowledge';
 import { ancestors, edgeFrom, setEdge, startOf } from '@/lib/graph';
 import { iga } from '@/lib/josa';
-import { OPS, OPS_BY_TYPE, allVars, branchSentence, isRegistered, moduleUsers, noValue, type Branch, type CondRow, visibleSentence } from '@/lib/rules';
+import { OPS, OPS_BY_TYPE, allVars, branchSentence, isRegistered, moduleUsers, noValue, type Branch, type CondRow } from '@/lib/rules';
 import { ED, curBot, curFlow, emit, selNode, toast } from '@/lib/store';
 import type { Flow, GNode, VarInfo } from '@/lib/types';
 
-type Field = { key: string; label: string; type: string; required: boolean; options?: string[]; visible: { target: string; op: string; value: string } | null };
 
 /** 글자 칸: 칸에 들어갈 때 되돌리기 지점을 한 번 남기고, 칠 때마다 그래프를 고친다. */
 const text = (value: string, set: (v: string) => void) => ({
@@ -148,15 +148,9 @@ export default function Inspector() {
     case 'form':
       body = (
         <>
-          <div className="row2">
-            <label className="f">카드 제목<input className="ctl sm" {...text(c.title, (v) => { c.title = v; })} /></label>
-            <label className="f">설명<input className="ctl sm" {...text(c.desc, (v) => { c.desc = v; })} /></label>
-          </div>
-          <div style={{ display: 'grid', gap: 6 }}>
-            <span className="help" style={{ fontWeight: 600 }}>입력 항목 — 보이는 조건은 앞 항목의 값으로 고릅니다</span>
-            {(c.fields as Field[]).map((fl, i) => <FieldRow key={i} fields={c.fields} fl={fl} i={i} />)}
-            <AddField onAdd={(t) => mutate(() => { let k = c.fields.length + 1; while (c.fields.some((x: Field) => x.key === 'field_' + k)) k++; c.fields.push({ key: 'field_' + k, label: FIELD_TYPES[t], type: t, required: true, visible: null, options: ['radio', 'select'].includes(t) ? ['보기 1', '보기 2'] : undefined }); })} />
-          </div>
+          <p className="help">{formSummaryOf(c)}</p>
+          <button type="button" className="btn sm pri" onClick={() => openFormEdit(n)}>입력 폼 설정 열기</button>
+          <p className="help">화면 설정(제목 · 안내 · 확인 버튼 · 말풍선), 입력 항목(종류 · 저장 이름 · 필수 · 글자 수 · 마스킹 · 선택지 · 상위값 연동 · 보이는 조건)을 전체 창에서 정하고 고객 화면을 바로 봅니다.</p>
         </>
       );
       break;
@@ -350,62 +344,6 @@ export default function Inspector() {
         <button className="btn sm ghost" onClick={() => { ED.tab = 'test'; restartTest('flow'); }}>여기까지 테스트</button>
       </div>
     </>
-  );
-}
-
-function AddField({ onAdd }: { onAdd: (type: string) => void }) {
-  const ref = useRef<HTMLSelectElement>(null);
-  return (
-    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-      <select ref={ref} className="ctl sm" style={{ width: 'auto' }} aria-label="추가할 항목 유형" defaultValue="text">{Object.entries(FIELD_TYPES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-      <button className="btn xs" onClick={() => onAdd(ref.current?.value || 'text')}>항목 추가</button>
-    </div>
-  );
-}
-
-function FieldRow({ fields, fl, i }: { fields: Field[]; fl: Field; i: number }) {
-  // 보이는 조건 대상은 항목 순번으로 고른다 — 저장 이름을 고치는 중에도 선택지가 어긋나지 않게.
-  const prev = fields.map((x, k) => ({ ...x, k })).slice(0, i).filter((x) => ['radio', 'select'].includes(x.type));
-  const v = fl.visible || { target: '', op: 'eq', value: '' }, t = prev.find((x) => x.key === v.target);
-  const targetIndex = t ? String(t.k) : '';
-  const move = (d: number) => mutate(() => {
-    const j = i + d; if (j < 0 || j >= fields.length) return;
-    [fields[i], fields[j]] = [fields[j], fields[i]];
-    fields.forEach((x, k) => { if (x.visible && x.visible.target && fields.findIndex((y) => y.key === x.visible!.target) >= k) x.visible = null; });
-  });
-  return (
-    <div className="frow">
-      <div className="frow-top">
-        <input className="ctl sm" aria-label="항목 이름" {...text(fl.label, (val) => { fl.label = val; })} />
-        <select className="ctl sm" aria-label="항목 유형" value={fl.type} onChange={(e) => mutate(() => {
-          fl.type = e.target.value;
-          if (['radio', 'select'].includes(fl.type) && !(fl.options || []).length) fl.options = ['보기 1', '보기 2'];
-          if (!['radio', 'select'].includes(fl.type)) fields.forEach((x) => { if (x.visible && x.visible.target === fl.key) x.visible = null; });
-        })}>{Object.entries(FIELD_TYPES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-      </div>
-      <div className="frow-bot">
-        <input className="ctl sm mono" aria-label="저장 이름" title="저장 이름(변수)" {...text(fl.key, (val) => { const old = fl.key; fl.key = val.trim(); fields.forEach((x) => { if (x.visible && x.visible.target === old) x.visible.target = fl.key; }); })} />
-        <label><input type="checkbox" checked={!!fl.required} onChange={(e) => mutate(() => { fl.required = e.target.checked; })} /> 필수</label>
-        <div className="mini-btns">
-          <button type="button" aria-label="위로" onClick={() => move(-1)}>↑</button>
-          <button type="button" aria-label="아래로" onClick={() => move(1)}>↓</button>
-          <button type="button" aria-label="항목 지우기" onClick={() => mutate(() => { fields.splice(i, 1); })}>×</button>
-        </div>
-      </div>
-      {['radio', 'select'].includes(fl.type) && <input className="ctl sm" aria-label="보기" placeholder="보기를 쉼표로 나눠 적기" {...text((fl.options || []).join(', '), (val) => { fl.options = val.split(',').map((x) => x.trim()).filter(Boolean); })} />}
-      {i > 0 && (
-        <>
-          <div className="vis">
-            <select className="ctl sm" aria-label="보이는 조건 대상" value={targetIndex} onChange={(e) => mutate(() => { if (e.target.value === '') fl.visible = null; else { const tt = fields[Number(e.target.value)]; fl.visible = { target: tt.key, op: 'eq', value: (tt.options || [])[0] || '' }; } })}>
-              <option value="">항상 보임</option>{prev.map((p) => <option key={p.k} value={String(p.k)}>{p.label}</option>)}
-            </select>
-            <select className="ctl sm" aria-label="비교" disabled={!t} value={v.op} onChange={(e) => mutate(() => { if (fl.visible) fl.visible.op = e.target.value; })}><option value="eq">같다</option><option value="ne">같지 않다</option></select>
-            <select className="ctl sm" aria-label="값" disabled={!t} value={v.value} onChange={(e) => mutate(() => { if (fl.visible) fl.visible.value = e.target.value; })}>{t ? (t.options || []).map((o) => <option key={o}>{o}</option>) : <option>-</option>}</select>
-          </div>
-          <div className="vsent">{!fl.visible || !fl.visible.target ? '항상 보입니다' : visibleSentence(t ? t.label : v.target, v.op, v.value)}</div>
-        </>
-      )}
-    </div>
   );
 }
 
