@@ -1,10 +1,10 @@
 'use client';
 
-// 입력 폼 설정 창 — 왼쪽은 ① 화면 설정 ② 입력 항목(아코디언 · 탭: 기본 / 선택지 / 연동 · 조건), 오른쪽은 실행 서비스가 그린 고객 화면 미리보기와 「저장되는 것」.
+// 입력 폼 설정 창 — 왼쪽은 ① 화면 설정 ② 입력 항목(아코디언 · 탭: 기본 / 선택지 / 연동 · 조건) ③ 제출 시 검증(API 도구), 오른쪽은 실행 서비스가 그린 고객 화면 미리보기와 「저장되는 것」.
 // [편집 완료]는 노드에 넣고 닫기만 한다(서버 저장은 편집기의 [저장]). [변경 취소]는 열 때의 값으로 되돌린다.
 import { useState } from 'react';
-import { FIELD_TYPES } from '@/lib/catalog';
-import { FORM_LIMITS, MASKS_BY_TYPE, PICK_TYPES, VERIFY_DEFAULTS, derivedVars, formCfgErrors, formSpec, type FormField } from '@/lib/form';
+import { FIELD_TYPES, SAMPLE_TOOLS, apiToolOf } from '@/lib/catalog';
+import { CHECK_DEFAULTS, FORM_LIMITS, MASKS_BY_TYPE, PICK_TYPES, VERIFY_DEFAULTS, derivedVars, formCfgErrors, formSpec, type FormField, type FormSpec } from '@/lib/form';
 import { FM, applyChoices, cancelFormEdit, choicesText, commitFormEdit, formPreview, formSummaryOf, readChoiceLines, setFormDraft, type FieldTab } from '@/lib/formEdit';
 import { MASK_LABELS, type MaskType } from '@/lib/mask';
 import { allVars } from '@/lib/rules';
@@ -54,6 +54,8 @@ export default function FormModal() {
         </div>
         {spec.fields.length < FORM_LIMITS.fields && <button type="button" className="btn xs" style={{ justifySelf: 'start' }} onClick={add}>+ 입력 항목 추가</button>}
       </section>
+
+      <CheckSection spec={spec} raw={(c.check && typeof c.check === 'object' ? c.check : {}) as Raw} />
     </SettingsModal>
   );
 }
@@ -234,6 +236,80 @@ function LinkTab({ fl, raw, earlier, earlierPicks, set }: { fl: FormField; raw: 
 }
 
 /** 저장 이름 고르기 — 「봇 전체 변수」와 「이 흐름 변수」 두 묶음. 목록에 없는 새 이름도 적을 수 있다 */
+/** ③ 제출 시 검증 — [확인]을 누르면 API 도구로 낸 값을 확인한다(판정은 실행 서비스). 도구를 고르지 않으면 검증하지 않는다 */
+function CheckSection({ spec, raw }: { spec: FormSpec; raw: Raw }) {
+  const bot = curBot(), f = curFlow();
+  const k = spec.check;
+  const found = k ? apiToolOf(k.tool, bot?.tools ?? []) : undefined;
+  const setCheck = (fn: (r: Raw) => void) => setFormDraft((d) => { d.check = d.check && typeof d.check === 'object' && !Array.isArray(d.check) ? d.check : {}; fn(d.check); });
+  const own = bot?.tools ?? [];
+  const flowVars = f ? Object.values(allVars(f)).filter((v) => !v.sys && !spec.fields.some((x) => x.key === v.key)).map((v) => v.key).sort() : [];
+  const map = (Array.isArray(raw.map) ? raw.map : []) as Raw[];
+  return (
+    <section className="lm-sec" aria-labelledby="fm-s3">
+      <h3 id="fm-s3"><span className="no">3</span>제출 시 검증 <span className="help" style={{ fontWeight: 400 }}>선택 — [확인]을 누르면 API 도구로 낸 값을 확인합니다</span></h3>
+      <label className="f">API 도구
+        <select className="ctl sm" value={k?.tool ?? ''} onChange={(e) => setFormDraft((d) => {
+          if (!e.target.value) { delete d.check; return; }
+          d.check = { ...(d.check && typeof d.check === 'object' ? d.check : {}), tool: e.target.value, inputs: {} };
+        })}>
+          <option value="">검증하지 않음</option>
+          {own.length > 0 && <optgroup label="등록한 API 도구">{own.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>}
+          <optgroup label="예시 API 도구(흉내 응답)">{SAMPLE_TOOLS.filter((t) => !own.some((o) => o.id === t.id)).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>
+        </select>
+      </label>
+      {k && !found && <p className="err">도구 「{k.tool}」가 이 봇의 API 도구에 없습니다.</p>}
+      {k && found && (
+        <>
+          <p className="help">{found.sample ? `예시 API 도구 — 바깥으로 나가지 않는 흉내 응답입니다. ${found.tool.desc}` : found.tool.raw ? '이 도구에는 고객이 적은 값이 그대로 전달됩니다(API 도구 화면의 「원본 보내기」).' : '개인정보(마스킹한 항목 · 휴대폰 번호 · 이메일 …)는 가려서 보냅니다. 원본이 필요하면 API 도구 화면에서 「원본 보내기」를 켜세요.'}</p>
+          <div className="fm-check-grid">
+            {found.tool.inputs.map((i) => (
+              <label key={i.label} className="f"><span>{i.label}{i.req && <> <span className="req">필수</span></>}</span>
+                <select className="ctl sm" value={k.inputs[i.label] ?? ''} onChange={(e) => setCheck((r) => { const inputs = (r.inputs && typeof r.inputs === 'object' ? r.inputs : {}) as Raw; if (e.target.value) inputs[i.label] = e.target.value; else delete inputs[i.label]; r.inputs = inputs; })}>
+                  <option value="">넘기지 않음</option>
+                  <optgroup label="이 폼의 항목">{spec.fields.flatMap((x) => [x.key, ...derivedVars(x).map((d) => d.key)]).map((key) => <option key={key} value={key}>{key}</option>)}</optgroup>
+                  {flowVars.length > 0 && <optgroup label="앞에서 만든 변수">{flowVars.map((key) => <option key={key} value={key}>{key}</option>)}</optgroup>}
+                </select>
+              </label>
+            ))}
+          </div>
+          <div className="lm-inline">
+            <label className="f" style={{ flex: 1 }}>통과 — 응답 경로<input className="ctl sm mono" placeholder="예: result" value={k.pass.path} onChange={(e) => setCheck((r) => { r.pass = { ...((r.pass ?? {}) as Raw), path: e.target.value.trim() }; })} /></label>
+            <label className="f" style={{ flex: 1 }}>이 값이면 통과<input className="ctl sm mono" placeholder="예: OK" value={k.pass.value} onChange={(e) => setCheck((r) => { r.pass = { ...((r.pass ?? {}) as Raw), value: e.target.value }; })} /></label>
+          </div>
+          <p className="help">경로를 비우면 2xx 응답이면 통과입니다. 2xx 인데 값이 다르거나 4xx 면 업무 실패(폼이 남고 문구를 보임), 5xx · 시간 초과는 「잠시 뒤 다시」입니다.</p>
+          <div className="lm-inline">
+            <label className="f" style={{ flex: 1 }}>실패 문구 경로(선택)<input className="ctl sm mono" placeholder="예: message" value={k.messagePath} onChange={(e) => setCheck((r) => { r.messagePath = e.target.value.trim(); })} /></label>
+            <label className="f" style={{ flex: 2 }}>응답에 문구가 없을 때<input className="ctl sm" maxLength={FORM_LIMITS.checkText} placeholder={CHECK_DEFAULTS.failText} value={String(raw.failText ?? '')} onChange={(e) => setCheck((r) => { if (e.target.value) r.failText = e.target.value; else delete r.failText; })} /></label>
+          </div>
+          <p className="help">응답의 문구는 태그를 빼고 {FORM_LIMITS.checkText}자까지 고객에게 보입니다 — 고객에게 보여도 되는 문구를 주는 경로만 적으세요.</p>
+          <div className="lm-inline">
+            <label className="f">문구를 보일 곳
+              <select className="ctl sm" value={k.field} onChange={(e) => setCheck((r) => { if (e.target.value) r.field = e.target.value; else delete r.field; })}>
+                <option value="">확인 버튼 위</option>
+                {spec.fields.map((x) => <option key={x.key} value={x.key}>「{x.label}」 아래</option>)}
+              </select>
+            </label>
+            <label className="f" style={{ maxWidth: 160 }}>업무 실패 횟수<input className="ctl sm" type="number" min={1} max={FORM_LIMITS.checkTries} placeholder={String(CHECK_DEFAULTS.maxTries)} value={raw.maxTries === undefined ? '' : Number(raw.maxTries)} onChange={(e) => setCheck((r) => { if (e.target.value === '') delete r.maxTries; else r.maxTries = Math.trunc(Number(e.target.value)); })} /></label>
+          </div>
+          <p className="help">정한 횟수만큼 업무 실패하거나, 부른 횟수가 모두 {FORM_LIMITS.checkCalls}번이면 「검증 실패」 출구로 갑니다.</p>
+          <div className="f">통과하면 응답 값을 변수로(선택)
+            {map.map((m, j) => (
+              <div key={j} className="fm-map-row">
+                <input className="ctl sm mono" aria-label="응답 경로" placeholder="예: coupon.name" value={String(m.path ?? '')} onChange={(e) => setCheck((r) => { (r.map as Raw[])[j].path = e.target.value.trim(); })} />
+                <span aria-hidden>→</span>
+                <input className="ctl sm mono" aria-label="변수 이름" placeholder="예: coupon_name" value={String(m.key ?? '')} onChange={(e) => setCheck((r) => { (r.map as Raw[])[j].key = e.target.value.trim(); })} />
+                <button type="button" className="btn xs ghost" onClick={() => setCheck((r) => { (r.map as Raw[]).splice(j, 1); })}>빼기</button>
+              </div>
+            ))}
+            {map.length < FORM_LIMITS.checkMap && <button type="button" className="btn xs" style={{ justifySelf: 'start' }} onClick={() => setCheck((r) => { r.map = [...(Array.isArray(r.map) ? r.map : []), { path: '', key: '' }]; })}>+ 받을 값 추가</button>}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 function VarPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const [open, setOpen] = useState(false);
   const f = curFlow(), bot = curBot();
