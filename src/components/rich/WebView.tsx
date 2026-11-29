@@ -3,6 +3,7 @@
 // 웹 콘텐츠 메시지를 그린다 — 고객 채팅창(botstudio-chat), 관리자 테스트 탭 · 대화 기록 · 웹 콘텐츠 설정 창의 미리보기(botstudio-admin)가 같은 사본을 쓴다(check-shared-code.sh).
 // 본문은 실행 서비스가 정리해 보낸 나무(Rich)라 그대로 RichView 로 그린다. 여기에는 카드 틀(출처 · 제목 · 설명 · 접기 · 원문 보기)과
 // 전체 화면 시트(입구 카드 → [자세히 보기] → 시트: 닫기 버튼 · 배경 · Esc 로 닫고, 포커스를 시트 안에 가두고, 닫으면 입구 카드의 [자세히 보기]로 돌려준다)만 둔다.
+// 노드 CSS 가 있으면(css · scope) 실행 서비스가 [data-web="scope"] 로 범위를 묶어 보낸다 — 카드 · 입구 · 시트 상자에 data-web 을 달고 <style> 로 넣는다.
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { RichView, mediaSrc, safeHref, type Rich } from './Rich';
@@ -32,6 +33,9 @@ export interface WebMessage {
   lead: string;
   failText?: string;
   compacted?: boolean;
+  /** 노드 CSS 의 범위(카드 · 시트 상자의 data-web 값)와 범위를 묶은 CSS — 노드에 CSS 가 없으면 없다 */
+  scope?: string;
+  css?: string;
 }
 
 /** 접었을 때 보이는 높이(px) — rich.css 의 .web-body.is-folded 와 같다 */
@@ -57,10 +61,12 @@ export function WebView({ m, autoKey, inline = false }: { m: WebMessage; autoKey
     return () => clearTimeout(id);
   }, [sheet, inline, m.open, autoKey]);
 
-  if (!sheet) return <div className="web-wrap"><WebCard m={m} /></div>;
+  const style = m.css && m.scope ? <style>{m.css}</style> : null;
+  if (!sheet) return <div className="web-wrap">{style}<WebCard m={m} /></div>;
   return (
     <div className="web-wrap">
-      <article className="webbox is-entry" aria-label={m.title || '웹 콘텐츠'}>
+      {style}
+      <article className="webbox is-entry" data-web={m.scope} aria-label={m.title || '웹 콘텐츠'}>
         {/* eslint-disable-next-line @next/next/no-img-element -- 대신 받은 섬네일이라 Next 의 이미지 최적화를 쓰지 않는다 */}
         {m.cover && mediaSrc(m.cover) ? <img className="web-cover" src={mediaSrc(m.cover)} alt="" loading="lazy" decoding="async" /> : null}
         <div className="web-entry">
@@ -70,7 +76,7 @@ export function WebView({ m, autoKey, inline = false }: { m: WebMessage; autoKey
           <button ref={entry} type="button" className="web-btn pri" aria-haspopup="dialog" disabled={inline} onClick={(e) => { opener.current = e.currentTarget; setOpen(true); }}>자세히 보기</button>
         </div>
       </article>
-      {inline && <div className="web-inline-sheet" aria-label="시트로 열렸을 때"><SheetBody m={m} /></div>}
+      {inline && <div className="web-inline-sheet" data-web={m.scope} aria-label="시트로 열렸을 때"><SheetBody m={m} /></div>}
       {open && !inline && <Sheet m={m} onClose={() => { setOpen(false); setTimeout(() => (opener.current ?? entry.current)?.focus(), 0); }} />}
     </div>
   );
@@ -96,7 +102,7 @@ function WebCard({ m }: { m: WebMessage }): ReactNode {
   const href = safeHref(m.url);
   const folded = m.fold && tall && !expanded;
   return (
-    <article className={'webbox' + (m.ok ? '' : ' is-fail')} aria-label={m.title || '웹 콘텐츠'}>
+    <article className={'webbox' + (m.ok ? '' : ' is-fail')} data-web={m.scope} aria-label={m.title || '웹 콘텐츠'}>
       {m.site && <p className="web-site">{m.site}</p>}
       {m.title && <p className="web-title">{m.title}</p>}
       {m.desc && <p className="web-desc">{m.desc}</p>}
@@ -153,7 +159,7 @@ function Sheet({ m, onClose }: { m: WebMessage; onClose: () => void }): ReactNod
   const href = safeHref(m.url);
   return createPortal(
     <div className="web-sheet-back" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="web-sheet" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={box}>
+      <div className="web-sheet" data-web={m.scope} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={box}>
         <button type="button" className="web-x" aria-label="닫기" onClick={onClose}>×</button>
         <div className="web-sheet-scroll"><SheetBody m={m} titleId={titleId} /></div>
         <div className="web-sheet-foot">
