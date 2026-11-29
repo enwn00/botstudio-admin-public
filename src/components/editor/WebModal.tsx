@@ -1,6 +1,6 @@
 'use client';
 
-// 웹 콘텐츠 설정 창 — 왼쪽은 ① 가져올 곳 ② 보여 줄 부분 ③ 카드 문구 ④ 보이는 방식, 오른쪽은 실행 서비스가 실제로 가져와 정리한 고객 화면 미리보기.
+// 웹 콘텐츠 설정 창 — 왼쪽은 ① 가져올 곳 ② 보여 줄 부분 ③ 카드 문구 ④ 보이는 방식 ⑤ 모양(이 노드만의 CSS), 오른쪽은 실행 서비스가 실제로 가져와 정리한 고객 화면 미리보기.
 // [편집 완료]는 노드에 넣고 닫기만 한다(서버 저장은 편집기의 [저장]). [변경 취소]는 열 때의 값으로 되돌린다.
 import { useRef } from 'react';
 import { allVars } from '@/lib/rules';
@@ -20,6 +20,7 @@ export default function WebModal() {
   const display = c.display === 'sheet' ? 'sheet' : 'card';
   const tokens = webTokens(c);
   const html = String(c.html ?? '');
+  const css = String(c.css ?? '');
   const missing = missingSamples(c);
   const why = webPreview.state.trace.filter((t) => t.kind === '웹').map((t) => t.text).join(' · ');
   const insertUrl = (key: string) => {
@@ -113,6 +114,16 @@ export default function WebModal() {
               <p className="help">대화창에는 입구 카드(섬네일 · 출처 · 제목 · 앞부분 · [자세히 보기])가 남고, 본문은 화면 전체를 덮는 시트로 엽니다. 자동으로 열기는 방금 도착한 메시지에만 — 대화 기록을 다시 볼 때는 열지 않습니다.</p>
             </>
           )}
+      </section>
+
+      <section className="lm-sec" aria-labelledby="wm-s5">
+        <h3 id="wm-s5"><span className="no">5</span>모양(CSS)</h3>
+        <label className="f">CSS — 이 노드의 카드 · 시트에만 적용됩니다 — {css.length.toLocaleString()} / {WEB_LIMITS.css.toLocaleString()}자
+          <textarea className="ctl mono" rows={8} spellCheck={false} placeholder={'.web { font-family: Futura, sans-serif; }\n.web-btn.pri { background: #000; border-radius: 0; }\n.pd-size td { border: 1px solid #e5e5e5; }'} value={css} onChange={(e) => setWebDraft((d) => { d.css = e.target.value; })} />
+        </label>
+        <p className="help">비우면 기본 모양입니다. 적으면 가져온 영역의 class 와 class 가 달린 틀(div · section · span 등)을 남기므로, 그 class 로 본문을 꾸밀 수 있습니다(style · 스크립트는 여전히 지웁니다).
+          .web 은 카드 · 시트 상자 자신이고, 틀 부분도 고칠 수 있습니다 — 제목 .web-title · .web-sheet-title, 본문 .web-body, 버튼 .web-btn(닫기 · 자세히 보기는 .web-btn.pri), 닫기 × .web-x, 시트 아래 .web-sheet-foot.
+          목록 CSS 와 같은 규칙: url() 은 https 만, @media · @supports 밖의 @규칙과 상자 밖(.web + · .web ~)을 가리키는 선택자는 쓸 수 없습니다.</p>
       </section>
     </SettingsModal>
   );
