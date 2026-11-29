@@ -1,0 +1,287 @@
+'use client';
+
+// 입력 폼 카드를 그린다 — 고객 채팅창(botstudio-chat), 관리자 테스트 탭 · 입력 폼 설정 창의 미리보기(botstudio-admin)가 같은 사본을 쓴다(check-shared-code.sh).
+// 값을 검사하고 저장하는 것은 서버다(실행 서비스가 다시 본다). 여기서는 고객이 틀리지 않게 돕기만 한다: 보이는 조건(서버와 같은 함수 · 서버가 판정한 값),
+// 상위값에 맞는 보기만 보이기, 글자 수 · 자릿수 미리 막기, 펼침 목록(8개 이상이면 찾기), 폼 안 달력, 첫 오류로 포커스, 인증 전 [확인] 잠금 · 남은 시간 · 다시 받기 간격.
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { visibleOf, type Visible } from '@/lib/cond';
+import './form.css';
+
+export interface FormChoice { value: string; label: string; parent?: string; wide?: boolean }
+/** 실행 서비스의 폼 항목(botstudio-runtime/src/conversation.ts 의 FieldSpec) */
+export interface FormFieldView {
+  key: string; label: string; type: string; required?: boolean; options?: string[]; choices?: FormChoice[]; parent?: string;
+  hint?: string; maxLength?: number; digits?: { min: number; max: number } | null; range?: 'any'; columns?: number; visible?: Visible | null;
+}
+export interface FormVerifyView { sent: boolean; ok: boolean; tries?: number; testCode?: string; until?: number; left?: number; wait?: number }
+/** 실행 서비스의 폼 메시지(ViewMessage form) */
+export interface FormMessage {
+  index: number; type: 'form'; title: string; desc: string; submitLabel?: string; fields: FormFieldView[];
+  values: Record<string, string>; errors: Record<string, string>; verify: Record<string, FormVerifyView>; done: boolean; abandoned: boolean; fixed?: Record<string, boolean>;
+}
+export type FormInput = { type: 'form'; values: Record<string, string> } | { type: 'form_exit' } | { type: 'send_code'; field: string; phone: string } | { type: 'check_code'; field: string; code: string };
+
+const HINTS: Record<string, string> = { bizno: '숫자 10자리', date: '내일, 12월 3일', time: '오후 2시, 14:30' };
+const PICK = ['radio', 'select'];
+const choicesOf = (f: FormFieldView): FormChoice[] => f.choices ?? (f.options ?? []).map((o) => ({ value: o, label: o }));
+/** 화면이 내는 값의 열쇠 — 주소는 상세 · 우편번호 칸까지 */
+const keysOf = (f: FormFieldView): string[] => (f.type === 'address' ? [f.key, `${f.key}_detail`, `${f.key}_zip`] : [f.key]);
+const pad = (n: number) => String(n).padStart(2, '0');
+const isoOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+const Check = () => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>;
+const Alert = () => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5h.01" /></svg>;
+
+export interface FormViewProps {
+  m: FormMessage;
+  /** 지금 이 폼을 기다리는가 — 아니면 닫힌 카드(완료 · 닫힘) */
+  active: boolean;
+  busy?: boolean;
+  /** 치는 중인 값 · 인증번호(앱이 들고 있다 — 다시 그려도 남게) */
+  values: Record<string, string>;
+  codes: Record<string, string>;
+  onValue: (key: string, value: string) => void;
+  onCode: (key: string, code: string) => void;
+  /** 서버 오류를 받은 뒤 고친 항목 — 그 오류는 숨긴다 */
+  edited?: Record<string, boolean>;
+  /** 서버로 보낸다. 없으면(설정 창 미리보기) 보내지 않고 화면 검사만 한다 */
+  send?: (input: FormInput) => unknown;
+}
+
+export function FormView({ m, active, busy = false, values, codes, onValue, onCode, edited = {}, send }: FormViewProps): ReactNode {
+  const box = useRef<HTMLDivElement>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [note, setNote] = useState('');
+  const [tried, setTried] = useState<Record<string, string>>({});
+  const [checked, setChecked] = useState<Record<string, string>>({});
+  // 메시지가 새로 오면(서버 답) 다시 받기까지 남은 초를 처음부터 센다(앞 렌더의 메시지와 견줘 바꾼다 — 효과 안에서 상태를 바꾸지 않는다)
+  const [seen, setSeen] = useState(m);
+  const [ticks, setTicks] = useState(0);
+  if (seen !== m) { setSeen(m); setTicks(0); setChecked({}); }
+  const counting = Object.values(m.verify).some((v) => (v.until && !v.ok) || v.wait);
+  useEffect(() => {
+    if (!counting || !active) return;
+    const t = setInterval(() => { setNow(Date.now()); setTicks((n) => n + 1); }, 1000);
+    return () => clearInterval(t);
+  }, [counting, active]);
+  // 서버가 오류를 돌려주면 첫 오류 항목으로 포커스를 옮긴다
+  const errorKey = Object.keys(m.errors).join(',');
+  useEffect(() => {
+    if (!active || !errorKey) return;
+    const first = m.fields.find((f) => m.errors[f.key]);
+    box.current?.querySelector<HTMLElement>(`[data-field="${first?.key}"] :is(input, button)`)?.focus();
+  }, [errorKey, active, m.fields, m.errors]);
+
+  const visible = useMemo(() => m.fields.filter((f) => visibleOf(f, values, {}, m.fixed)), [m.fields, values, m.fixed]);
+  if (m.done || !active) {
+    return <div className="fv fv-done"><b>{m.title}</b><span><Check />{m.abandoned ? '다른 문의로 넘어가 닫았어요' : m.done ? '입력을 마쳤어요' : '닫힌 입력이에요'}</span></div>;
+  }
+
+  /** 값을 바꾼다 — 상위 항목이 바뀌면 맞지 않게 된 하위 항목의 값을 지운다 */
+  const change = (key: string, v: string) => {
+    onValue(key, v);
+    setNote('');
+    m.fields.filter((f) => f.parent === key && values[f.key] && !choicesOf(f).some((c) => c.parent === v && c.value === values[f.key])).forEach((f) => onValue(f.key, ''));
+  };
+  const unverified = visible.some((f) => f.type === 'phone_verify' && !m.verify[f.key]?.ok);
+  const submit = () => {
+    const out: Record<string, string> = {};
+    visible.forEach((f) => keysOf(f).forEach((k) => { if (values[k] !== undefined) out[k] = values[k]; }));
+    if (!send) { setNote('미리보기에서는 보내지 않아요 — 테스트 탭에서 실제로 보내 볼 수 있어요.'); return; }
+    void send({ type: 'form', values: out });
+  };
+
+  return (
+    <div className="fv fv-card" ref={box}>
+      <b className="fv-title">{m.title}</b>
+      {m.desc && <p className="fv-desc">{m.desc}</p>}
+      {visible.map((f) => {
+        const error = m.errors[f.key] && !edited[f.key] ? m.errors[f.key] : '';
+        const vs = m.verify[f.key] || { sent: false, ok: false };
+        const left = vs.until && !vs.ok ? Math.max(0, Math.round((vs.until - now) / 1000)) : 0;
+        return (
+          <div key={f.key} className={'fv-field' + (error ? ' has-error' : '')} data-field={f.key}>
+            {f.type !== 'consent' && (
+              <span className="fv-lab">{f.label}{f.required && <i>필수</i>}{f.type === 'phone_verify' && vs.sent && !vs.ok && left > 0 && <small className="fv-timer" aria-live="off">남은 시간 {Math.floor(left / 60)}:{pad(left % 60)}</small>}</span>
+            )}
+            <FieldInput f={f} values={values} change={change} busy={busy} vs={vs} code={codes[f.key] || ''} onCode={(c) => onCode(f.key, c)} parentLabel={m.fields.find((x) => x.key === f.parent)?.label}
+              wait={Math.max(0, (vs.wait ?? 0) - ticks)} tried={tried[f.key]} checked={checked[f.key]}
+              send={send ? (input) => { if (input.type === 'check_code') { setTried({ ...tried, [f.key]: input.code }); setChecked({ ...checked, [f.key]: input.code }); } return send(input); } : undefined} />
+            {error && <p className="fv-err" role="alert"><Alert />{error}</p>}
+          </div>
+        );
+      })}
+      {unverified && <p className="fv-note">휴대폰 인증을 마치면 [{m.submitLabel || '확인'}]을 누를 수 있어요.</p>}
+      {note && <p className="fv-note" role="status">{note}</p>}
+      <div className="fv-btns">
+        <button type="button" className="fv-btn" disabled={busy} onClick={() => (send ? void send({ type: 'form_exit' }) : setNote('미리보기에서는 보내지 않아요.'))}>나가기</button>
+        <button type="button" className="fv-btn pri" disabled={busy || unverified} onClick={submit}>{m.submitLabel || '확인'}</button>
+      </div>
+    </div>
+  );
+}
+
+function FieldInput({ f, values, change, busy, vs, code, onCode, parentLabel, wait, tried, checked, send }: {
+  f: FormFieldView; values: Record<string, string>; change: (key: string, v: string) => void; busy: boolean; vs: FormVerifyView; code: string; onCode: (c: string) => void;
+  parentLabel?: string; wait: number; tried?: string; checked?: string; send?: (input: FormInput) => unknown;
+}): ReactNode {
+  const v = values[f.key] || '';
+  const hint = f.hint || HINTS[f.type];
+  if (PICK.includes(f.type)) {
+    const all = choicesOf(f);
+    const choices = f.parent ? all.filter((c) => c.parent === (values[f.parent!] ?? '')) : all;
+    if (f.parent && !values[f.parent]) return <p className="fv-wait">먼저 「{parentLabel || f.parent}」을 골라 주세요.</p>;
+    if (f.type === 'radio') {
+      const cols = f.columns || 0;
+      return (
+        <div className={'fv-opts' + (cols ? ` cols-${cols}` : '')} role="radiogroup" aria-label={f.label}>
+          {choices.map((c) => <button key={c.value} type="button" role="radio" aria-checked={v === c.value} className={(v === c.value ? 'on' : '') + (c.wide && cols > 1 ? ' wide' : '')} onClick={() => change(f.key, c.value)}>{c.label}</button>)}
+        </div>
+      );
+    }
+    return <Select label={f.label} value={v} choices={choices} onPick={(x) => change(f.key, x)} />;
+  }
+  if (f.type === 'consent') {
+    return (
+      <label className="fv-consent">
+        <input type="checkbox" checked={v === '예'} onChange={(e) => change(f.key, e.target.checked ? '예' : '')} />
+        <span>{f.label}{f.required && <i>필수</i>}</span>
+      </label>
+    );
+  }
+  if (f.type === 'address') {
+    return (
+      <div className="fv-addr">
+        <input value={v} maxLength={200} onChange={(e) => change(f.key, e.target.value)} placeholder={hint || '도로명 · 지번 주소'} aria-label={`${f.label} 기본주소`} autoComplete="street-address" />
+        <div className="fv-inline">
+          <input value={values[`${f.key}_detail`] || ''} maxLength={200} onChange={(e) => change(`${f.key}_detail`, e.target.value)} placeholder="상세주소(동 · 호수)" aria-label={`${f.label} 상세주소`} />
+          <input className="zip" value={values[`${f.key}_zip`] || ''} maxLength={10} inputMode="numeric" onChange={(e) => change(`${f.key}_zip`, e.target.value.replace(/[^0-9-]/g, ''))} placeholder="우편번호" aria-label={`${f.label} 우편번호`} autoComplete="postal-code" />
+        </div>
+      </div>
+    );
+  }
+  if (f.type === 'date') return <DateInput f={f} value={v} hint={hint} onChange={(x) => change(f.key, x)} />;
+  if (f.type === 'phone_verify') {
+    const wrongAgain = !!checked && code === tried && !vs.ok;
+    return (
+      <>
+        <div className="fv-inline">
+          <input inputMode="numeric" placeholder="01012345678" value={v} readOnly={vs.ok} maxLength={13} onChange={(e) => change(f.key, e.target.value.replace(/[^0-9-]/g, ''))} aria-label={f.label} autoComplete="tel" />
+          {!vs.ok && <button type="button" className="fv-btn" disabled={busy || (vs.sent && wait > 0)} onClick={() => send?.({ type: 'send_code', field: f.key, phone: v })}>{vs.sent ? (wait > 0 ? `다시 받기 (${wait}초)` : '다시 받기') : '인증번호 받기'}</button>}
+        </div>
+        {/* 문자를 실제로 보내지 못하는 동안은 서버가 만든 인증번호를 그대로 보여 준다 — 보여 주지 않으면 인증을 마칠 길이 없다 */}
+        {!vs.ok && vs.sent && vs.testCode && <p className="fv-code" role="note">시험 환경이라 문자를 보내지 않아요. 인증번호 <b>{vs.testCode}</b></p>}
+        {vs.ok ? <p className="fv-ok"><Check />인증을 마쳤어요</p> : vs.sent && (
+          <div className="fv-inline">
+            <input inputMode="numeric" maxLength={6} placeholder="인증번호 6자리" value={code} onChange={(e) => onCode(e.target.value.replace(/\D/g, ''))} aria-label="인증번호" autoComplete="one-time-code" />
+            {/* 방금 틀린 번호 그대로는 다시 누를 수 없다 — 남은 횟수를 지킨다 */}
+            <button type="button" className="fv-btn" disabled={busy || code.length < 6 || wrongAgain} onClick={() => send?.({ type: 'check_code', field: f.key, code })}>확인</button>
+          </div>
+        )}
+      </>
+    );
+  }
+  const numeric = f.type === 'number' || f.type === 'bizno';
+  return (
+    <input value={v} inputMode={numeric ? 'numeric' : undefined} placeholder={hint} aria-label={f.label}
+      maxLength={f.type === 'text' ? f.maxLength : f.type === 'number' ? f.digits?.max : undefined}
+      onChange={(e) => change(f.key, f.type === 'number' ? e.target.value.replace(/\D/g, '') : e.target.value)} />
+  );
+}
+
+/** 펼침 목록 — 브라우저 기본 목록 대신 폼 안에서 아래로 펼친다. 보기가 8개 이상이면 찾기 칸(손가락 기기는 저절로 포커스하지 않음). ↑ ↓ · Enter · Esc */
+function Select({ label, value, choices, onPick }: { label: string; value: string; choices: FormChoice[]; onPick: (v: string) => void }): ReactNode {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [at, setAt] = useState(0);
+  const wrap = useRef<HTMLDivElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const listId = useId();
+  const shown = choices.filter((c) => !query || c.label.includes(query));
+  const current = choices.find((c) => c.value === value);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (!e.composedPath().includes(wrap.current!)) setOpen(false); };
+    document.addEventListener('mousedown', close);
+    if (choices.length >= 8 && !window.matchMedia('(pointer: coarse)').matches) search.current?.focus();
+    return () => document.removeEventListener('mousedown', close);
+  }, [open, choices.length]);
+  const pick = (c: FormChoice | undefined) => { if (c) onPick(c.value); setOpen(false); setQuery(''); };
+  const keys = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') { if (open) { e.preventDefault(); e.stopPropagation(); setOpen(false); } return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!open) { setOpen(true); setAt(Math.max(0, shown.findIndex((c) => c.value === value))); return; } setAt((i) => (e.key === 'ArrowDown' ? Math.min(shown.length - 1, i + 1) : Math.max(0, i - 1))); }
+    if (e.key === 'Enter' && open) { e.preventDefault(); pick(shown[at]); }
+  };
+  return (
+    <div className="fv-select" ref={wrap} onKeyDown={keys}>
+      <button type="button" className={'fv-select-btn' + (current ? '' : ' empty')} aria-haspopup="listbox" aria-expanded={open} aria-controls={listId} aria-label={`${label}: ${current?.label ?? '골라 주세요'}`} onClick={() => { setOpen(!open); setAt(Math.max(0, choices.findIndex((c) => c.value === value))); }}>
+        <span>{current?.label ?? '골라 주세요'}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      </button>
+      {open && (
+        <div className="fv-list">
+          {choices.length >= 8 && <input ref={search} className="fv-search" value={query} onChange={(e) => { setQuery(e.target.value); setAt(0); }} placeholder="찾기" aria-label={`${label} 찾기`} />}
+          <ul role="listbox" id={listId} aria-label={label}>
+            {shown.map((c, i) => (
+              <li key={c.value} role="option" aria-selected={c.value === value} className={(i === at ? 'at ' : '') + (c.value === value ? 'on' : '')} onMouseDown={(e) => { e.preventDefault(); pick(c); }}>
+                {c.label}{c.value === value && <Check />}
+              </li>
+            ))}
+            {!shown.length && <li className="none">맞는 보기가 없어요</li>}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+/** 날짜 — 말로 적거나(「내일」 · 「12월 3일」) 폼 안 달력에서 고른다. 달력은 늘 오늘이 있는 달로 열고, 「오늘부터」면 지난 날은 누를 수 없다 */
+function DateInput({ f, value, hint, onChange }: { f: FormFieldView; value: string; hint?: string; onChange: (v: string) => void }): ReactNode {
+  const [open, setOpen] = useState(false);
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
+  const wrap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (!e.composedPath().includes(wrap.current!)) setOpen(false); };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [open]);
+  const first = month.getDay(), days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const cells: (Date | null)[] = [...Array(first).fill(null), ...Array.from({ length: days }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i + 1))];
+  const past = (d: Date) => f.range !== 'any' && d < today;
+  const move = (by: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + by, 1));
+  const canBack = f.range === 'any' || month > new Date(today.getFullYear(), today.getMonth(), 1);
+  return (
+    <div className="fv-date" ref={wrap} onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); setOpen(false); } }}>
+      <div className="fv-inline">
+        <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={hint} aria-label={f.label} />
+        <button type="button" className="fv-btn" aria-expanded={open} onClick={() => { setOpen(!open); setMonth(new Date(today.getFullYear(), today.getMonth(), 1)); }}>달력</button>
+      </div>
+      {open && (
+        <div className="fv-cal" role="dialog" aria-label={`${f.label} 달력`}>
+          <div className="fv-cal-head">
+            <button type="button" aria-label="이전 달" disabled={!canBack} onClick={() => move(-1)}>‹</button>
+            <span>
+              <select aria-label="연도" value={month.getFullYear()} onChange={(e) => setMonth(new Date(Number(e.target.value), month.getMonth(), 1))}>
+                {Array.from({ length: f.range === 'any' ? 101 : 3 }, (_, i) => (f.range === 'any' ? today.getFullYear() - 99 + i : today.getFullYear() + i)).map((y) => <option key={y} value={y}>{y}년</option>)}
+              </select>
+              <select aria-label="월" value={month.getMonth()} onChange={(e) => setMonth(new Date(month.getFullYear(), Number(e.target.value), 1))}>
+                {Array.from({ length: 12 }, (_, i) => <option key={i} value={i}>{i + 1}월</option>)}
+              </select>
+            </span>
+            <button type="button" aria-label="다음 달" onClick={() => move(1)}>›</button>
+          </div>
+          <div className="fv-cal-grid" role="grid">
+            {WEEK.map((w, i) => <span key={w} className={'wk' + (i === 0 ? ' sun' : i === 6 ? ' sat' : '')}>{w}</span>)}
+            {cells.map((d, i) => (d ? (
+              <button key={i} type="button" disabled={past(d)} aria-label={`${d.getMonth() + 1}월 ${d.getDate()}일`} aria-pressed={value === isoOf(d)}
+                className={(d.getTime() === today.getTime() ? 'today ' : '') + (d.getDay() === 0 ? 'sun ' : d.getDay() === 6 ? 'sat ' : '') + (value === isoOf(d) ? 'on' : '')}
+                onClick={() => { onChange(isoOf(d)); setOpen(false); }}>{d.getDate()}</button>
+            ) : <span key={i} />))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

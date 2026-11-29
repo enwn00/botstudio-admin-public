@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PreviewState } from '@/lib/nodePreview';
 import { ListView } from '../rich/ListView';
 import { WebView } from '../rich/WebView';
+import { FormView, type FormMessage } from '../form/FormView';
 
 /** 포커스 가두기 · Esc */
 function useDialog(ref: React.RefObject<HTMLDivElement | null>, onCancel: () => void) {
@@ -127,10 +128,18 @@ export function PreviewPane({ state, empty, note }: { state: PreviewState; empty
         {state.error ? <p className="sysline err" role="alert">{state.error}</p> : state.messages.map((m) => (m.type === 'list'
           ? <ListView key={m.index} m={m} waiting={false} />
           : m.type === 'web' ? <WebView key={m.index} m={m} inline />
+          : m.type === 'form' ? <PreviewForm key={m.index} m={m} />
           : m.type === 'bot' ? <div key={m.index} className="bot">{m.text}</div> : m.type === 'notice' ? <div key={m.index} className="sysline">{m.text}</div> : null))}
         {!state.error && !state.busy && !state.messages.length && <p className="help">{empty}</p>}
       </div>
       <p className="help">실행 서비스가 실제로 그린 결과입니다(이미지는 대신 받아 보여 줍니다). 미리보기에서는 누를 수 없습니다 — 고르는 동작은 테스트 탭에서 확인합니다.{note}</p>
     </>
   );
+}
+
+/** 설정 창의 폼 미리보기 — 고객 채팅창과 같은 부품으로 그리고, 친 값은 이 창에만 둔다(서버로 보내지 않는다) */
+function PreviewForm({ m }: { m: FormMessage }) {
+  const [values, setValues] = useState<Record<string, string>>(() => ({ ...m.values }));
+  const [codes, setCodes] = useState<Record<string, string>>({});
+  return <FormView m={m} active values={values} codes={codes} onValue={(k, v) => setValues((x) => ({ ...x, [k]: v }))} onCode={(k, c) => setCodes((x) => ({ ...x, [k]: c }))} />;
 }
