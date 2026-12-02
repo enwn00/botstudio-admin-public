@@ -55,7 +55,8 @@
 /* 웹 콘텐츠 — 대화창 카드 · 시트 입구 · 전체 화면 시트. 본문은 실행 서비스가 정리한 나무라 여기서 글 · 표 · 이미지의 기본 모양을 준다.
    색은 화면의 테마 변수(--ink 등)를 따르지 않고 고객 화면의 색(--web-*)을 쓴다 — 관리자 화면이 어두운 모드여도 고객이 보는 모양 그대로 */
 .web-wrap, .web-sheet-back { --web-fg: #16191d; --web-sub: #5f6973; --web-line: #d0d5dd; --web-bg: var(--sheet-bg, #fff); }
-.web-wrap { width: 100%; min-width: 0; }
+/* 노드 CSS 는 안쪽 [data-web] 와 그 안으로만 묶이므로 감싸개에는 닿지 못한다 — 상자에 position: fixed 를 줘도 채팅창을 덮지 못하게 가둔다(목록의 .lst-wrap 과 같다) */
+.web-wrap { position: relative; width: 100%; min-width: 0; contain: layout paint; isolation: isolate; }
 .webbox { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--web-line); border-radius: 12px; background: var(--web-bg); color: var(--web-fg); min-width: 0; }
 .webbox.is-fail { border-style: dashed; }
 .web-site { margin: 0; color: var(--web-sub); font-size: 0.8em; overflow-wrap: anywhere; }
@@ -92,7 +93,8 @@
 .web-inline-sheet::before { content: '시트로 열렸을 때'; display: block; margin-bottom: 6px; color: var(--web-sub); font-size: 0.78em; }
 
 /* 전체 화면 시트 — 휴대전화는 화면 전체, 넓은 화면은 가운데 640px */
-.web-sheet-back { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: end center; background: rgb(0 0 0 / 45%); }
+/* 시트도 배경(화면 전체) 안에 가둔다 — 노드 CSS 가 시트를 fixed 로 옮겨도 배경 밖 · 위로 나가지 못한다 */
+.web-sheet-back { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: end center; background: rgb(0 0 0 / 45%); contain: layout paint; isolation: isolate; }
 .web-sheet { position: relative; display: grid; grid-template-rows: 1fr auto; width: 100%; max-width: 640px; height: 100%; max-height: 100dvh; background: var(--web-bg); color: var(--web-fg); font-size: var(--fs, 15px); }
 @media (min-width: 700px) { .web-sheet-back { place-items: center; } .web-sheet { height: auto; max-height: min(86dvh, 900px); border-radius: 16px; } }
 .web-sheet-scroll { overflow-y: auto; overscroll-behavior: contain; padding: 20px 18px 12px; display: grid; gap: 8px; align-content: start; }
