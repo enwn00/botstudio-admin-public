@@ -83,3 +83,14 @@
 /* 닫힌 카드(완료 · 다른 흐름으로 닫힘) — 낸 값은 보이지 않는다 */
 .fv-done { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid var(--fv-line); border-radius: var(--fv-radius); background: var(--fv-bg); color: var(--fv-sub); }
 .fv-done span { display: inline-flex; gap: 5px; align-items: center; color: var(--fv-ok); font-size: 14px; font-weight: 600; }
+.fv-done span.warn { color: var(--fv-error); }
+.fv-done span:not(.ok):not(.warn) { color: var(--fv-sub); }
+
+/* API 로 불러오는 보기 — 불러오는 중은 버튼 한 줄 높이의 회색 줄 셋, 오류는 문구 아래 [다시 시도] */
+.fv-skel { display: grid; gap: 8px; }
+.fv-skel span { display: block; height: 46px; border-radius: 10px; background: linear-gradient(90deg, var(--fv-soft) 25%, #e6ebf0 50%, var(--fv-soft) 75%); background-size: 200% 100%; animation: fv-shine 1.2s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .fv-skel span { animation: none; } }
+@keyframes fv-shine { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.fv-remote-err { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; min-width: 0; }
+.fv-remote-err .fv-err { flex: 1 1 180px; min-width: 0; }
+.fv-remote-err .fv-btn { flex: none; font-size: 14px; }
