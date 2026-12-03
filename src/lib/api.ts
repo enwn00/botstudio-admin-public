@@ -7,8 +7,8 @@ import type { ClassifyResult, PreviewInput, PreviewView, ViewMessage } from './p
 import type { BotSettings } from './settings';
 import type { Bot, Flow, FlowKind, GNode, Graph, PublishHistory } from './types';
 
-/** [시험 호출] 결과 — choices 는 앞 10개, count 는 꺼낸 보기 전체 수, why 는 오류 까닭(관리자용) */
-export interface OptionsProbe { state: 'ok' | 'empty' | 'error' | 'wait'; count: number; choices: { value: string; label: string }[]; text?: string; why?: string }
+/** [시험 호출] 결과 — choices 는 앞 10개, count 는 꺼낸 보기 전체 수, why 는 오류 까닭(관리자용), cut 은 응답이 상한을 넘어 잘렸는지 */
+export interface OptionsProbe { state: 'ok' | 'empty' | 'error' | 'wait'; count: number; choices: { value: string; label: string }[]; text?: string; why?: string; cut?: boolean }
 
 const BASE = '/api/v1';
 
