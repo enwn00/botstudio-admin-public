@@ -66,7 +66,8 @@ function FormCard({ t, m }: { t: TestSession; m: Extract<ViewMessage, { type: 'f
   };
   return (
     <div className="lwrap">
-      <FormView m={m} active={active} busy={t.busy} values={values} codes={codes} send={send}
+      {/* 치는 값은 고쳐 쓰는 객체라 그릴 때마다 사본으로 넘긴다 — 같은 객체면 폼 안에서 값이 바뀐 줄 모른다(보이는 조건 · 보기 조회) */}
+      <FormView m={m} active={active} busy={t.busy} values={{ ...values }} codes={codes} send={send} loadOptions={(field, v) => chat.options(t, field, v)}
         onValue={(key, v) => { values[key] = v; emit(); }} onCode={(key, c) => { t.codes[`${m.index}:${key}`] = c; emit(); }} />
     </div>
   );

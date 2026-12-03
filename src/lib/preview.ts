@@ -8,6 +8,7 @@ import type { Bot, Flow, GNode } from './types';
 import type { ListMessage } from '@/components/rich/ListView';
 import type { WebMessage } from '@/components/rich/WebView';
 import type { FormMessage } from '@/components/form/FormView';
+import { createQueue } from '@/components/form/remote';
 
 export interface FieldSpec { key: string; label: string; type: string; required?: boolean; options?: string[]; visible?: { target: string; op: string; value: string } | null }
 
@@ -34,6 +35,8 @@ export type PreviewInput =
   | { type: 'form_exit' }
   | { type: 'send_code'; field: string; phone: string }
   | { type: 'check_code'; field: string; code: string }
+  /** 입력 폼 API 항목의 보기 조회 — values 는 그 항목이 쓰는 이 폼 항목 값 */
+  | { type: 'form_options'; field: string; values: Record<string, string> }
   | { type: 'pick'; index: number };
 
 export interface ClassifyResult {
@@ -85,11 +88,13 @@ export interface TestSession {
   drafts: Record<number, Record<string, string>>;
   /** `${index}:${항목}` 마다 치는 중인 인증번호 */
   codes: Record<string, string>;
+  /** 같은 대화에 입력을 한 번에 하나씩 보내는 줄(보기 조회 · 낸 값 · 말) — 같은 대화의 동시 입력은 실행 서비스가 409 로 거절한다 */
+  queue: ReturnType<typeof createQueue>;
 }
 
 /** 테스트 대화를 시작한다. from 은 시작할 흐름(없으면 시작 인사), toolResults 는 도구가 돌려줄 결과 */
 export function startTest(from: string | null, toolResults: Record<string, string>): TestSession {
-  const t: TestSession = { botId: S.botId, id: null, view: null, busy: true, error: '', drafts: {}, codes: {} };
+  const t: TestSession = { botId: S.botId, id: null, view: null, busy: true, error: '', drafts: {}, codes: {}, queue: createQueue() };
   SESS.test = t;
   void (async () => {
     try {
@@ -111,13 +116,31 @@ export async function sendTest(t: TestSession, input: PreviewInput, toolResults:
   if (!t.id || t.busy) return;
   t.busy = true; t.error = ''; emit();
   try {
-    const next = await api.previewInput(t.botId, t.id, { input, toolResults });
+    // 보기 조회가 오가는 중이면 그것이 끝난 뒤 보낸다
+    const id = t.id;
+    const next = await t.queue.run(() => api.previewInput(t.botId, id, { input, toolResults }));
     if (SESS.test === t) t.view = next;
   } catch (e) {
     if (SESS.test === t) t.error = errorText(e);
   } finally {
     t.busy = false; emit();
   }
+}
+
+/**
+ * 입력 폼 API 항목의 보기를 부른다 — 「답을 기다리는 중…」(busy)은 띄우지 않고 그 항목 자리만 바뀐다.
+ * 줄을 기다리는 사이 대화가 바뀌었거나 폼을 기다리지 않게 됐으면 보내지 않고, 응답이 오는 사이 바뀌었으면 버린다(false)
+ */
+export function loadTestOptions(t: TestSession, field: string, values: Record<string, string>, toolResults: Record<string, string>): Promise<boolean> {
+  return t.queue.run(async () => {
+    const base = t.view;
+    if (!t.id || SESS.test !== t || base?.wait?.type !== 'form') return false;
+    const next = await api.previewInput(t.botId, t.id, { input: { type: 'form_options', field, values }, toolResults });
+    if (SESS.test !== t || t.view !== base) return false;
+    t.view = next;
+    emit();
+    return true;
+  });
 }
 
 /* ── 문장 나누기(의도 테스트 · 평가 세트 · 빠른 메뉴 확인) ── */
