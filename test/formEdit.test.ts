@@ -31,3 +31,28 @@ test('설정 → 줄 → 설정이 같다(표시명과 저장값이 같으면 �
   assert.equal(choicesText(f[1]), 'A|소회의실|A1');
   assert.deepEqual(readChoiceLines(choicesText(f[1]), ['A', '라운지']).choices, [{ parent: 'A', label: '소회의실', value: 'A1' }]);
 });
+
+test('보기 출처 — API 도구로 바꾸면 직접 적은 보기는 숨겨 두고(노드에서 빠짐), 되돌리면 다시 보이고, 다시 API 로 가면 설정이 그대로', async () => {
+  const { toApiSource, toManualChoices, pickSourceTool } = await import('@/lib/formEdit');
+  const field: Record<string, unknown> = { key: 'branch', type: 'select', choices: [{ value: 'GN', label: '강남점' }], columns: 2 };
+  const stash = {};
+  toApiSource(field, stash);
+  assert.deepEqual([field.choices, field.options, field.columns], [undefined, undefined, undefined]);
+  assert.deepEqual(field.source, { tool: '', inputs: {}, list: '', value: '', label: '' });
+  pickSourceTool(field.source as Record<string, unknown>, { id: 't', name: '지점', outputs: [{ key: 'b', label: '지점', type: 'list', path: 'branches', idPath: 'code', columns: [{ key: 'name', label: '지점' }] }] } as never, 'sample_branches');
+  (field.source as { inputs: Record<string, string> }).inputs['지역'] = 'region';
+  toManualChoices(field, stash);
+  assert.deepEqual([field.source, field.choices], [undefined, [{ value: 'GN', label: '강남점' }]]);
+  toApiSource(field, stash);
+  assert.deepEqual(field.source, { tool: 'sample_branches', inputs: { 지역: 'region' }, list: 'branches', value: 'code', label: 'name' });
+
+  const fresh: Record<string, unknown> = { key: 'x', type: 'radio', source: { tool: 't' } };
+  toManualChoices(fresh, {});
+  assert.deepEqual(fresh.options, ['보기 1', '보기 2']);
+});
+
+test('상위가 API 로 보기를 불러오면 하위의 직접 입력 보기는 상위값을 견주지 않는다(빈 상위값만 막음)', () => {
+  const read = readChoiceLines('SEOUL|강남점|GN\n|성수점', 'any');
+  assert.deepEqual(read.choices, [{ parent: 'SEOUL', label: '강남점', value: 'GN' }]);
+  assert.deepEqual(read.errors.map((e) => e.line), [2]);
+});
