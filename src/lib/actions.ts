@@ -4,7 +4,7 @@ import { api, toClientBot, toClientFlow } from './api';
 import { TYPES, allParts, defaultCfg, portsOf } from './catalog';
 import { GB, NODE_W, TEMPLATES, autoLayout, gkey, nodeHeight, normalizeGraph, setEdge, edgeFrom, startOf, systemFlowPayloads, type NewFlowPayload } from './graph';
 import { eulreul, eunneun } from './josa';
-import { classifyNow, expectOk, sendTest, startTest, type TestSession } from './preview';
+import { classifyNow, expectOk, loadTestOptions, sendTest, startTest, type TestSession } from './preview';
 import { allVars, botVarUsage, isRegistered } from './rules';
 import type { BotSettings } from './settings';
 import { ED, RELEASES, S, SESS, SETTINGS, curBot, curFlow, emit, flowById, selNode, toast, type RightTab, type Route } from './store';
@@ -541,6 +541,8 @@ export const chat = {
   sendCode(t: TestSession, field: string, phone: string) { void sendTest(t, { type: 'send_code', field, phone }, ED.toolResults); },
   checkCode(t: TestSession, field: string, code: string) { void sendTest(t, { type: 'check_code', field, code }, ED.toolResults); },
   pick(t: TestSession, index: number) { void sendTest(t, { type: 'pick', index }, ED.toolResults); },
+  /** 입력 폼 API 항목의 보기 조회 — 반영되면 true */
+  options(t: TestSession, field: string, values: Record<string, string>) { return loadTestOptions(t, field, values, ED.toolResults); },
 };
 
 /**
