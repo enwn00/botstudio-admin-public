@@ -1,0 +1,102 @@
+// 입력 폼의 「API 로 불러오는 보기」 판정 — botstudio-chat 과 botstudio-admin 에 같은 사본이 있다(check-shared-code.sh).
+// 보기를 부르는 것은 실행 서비스다(form_options 입력). 화면은 언제 부를지 · 받은 결과가 지금 값에 맞는지만 판단한다.
+import type { FormChoice, FormFieldView, FormMessage } from './FormView';
+
+/** 실행 서비스가 폼 메시지에 실어 주는 조회 결과(ViewMessage form 의 remote[항목]) */
+export interface RemoteView {
+  state: 'wait' | 'ok' | 'empty' | 'error';
+  choices?: FormChoice[];
+  text?: string;
+  /** 이 결과를 만든 이 폼 항목 값(remoteInputs 만) */
+  for: Record<string, string>;
+  /** false 면 [다시 시도]를 보이지 않는다(폼 하나의 조회 한도를 넘음) */
+  retry?: boolean;
+}
+
+/** 화면에 그릴 모습 */
+export type RemoteShow =
+  | { kind: 'wait'; text: string }
+  | { kind: 'loading' }
+  | { kind: 'ok'; choices: FormChoice[] }
+  | { kind: 'empty'; text: string }
+  | { kind: 'error'; text: string; retry: boolean };
+
+export const REMOTE_TEXT = {
+  empty: '고를 수 있는 항목이 없어요.',
+  error: '목록을 불러오지 못했어요. 다시 시도해 주세요.',
+};
+
+/** 조회에 넘길 이 폼 항목 값 — remoteInputs 만, 빈 값은 '' */
+export function remoteValues(f: FormFieldView, values: Record<string, string>): Record<string, string> {
+  return Object.fromEntries((f.remoteInputs ?? []).map((k) => [k, values[k] ?? '']));
+}
+
+/** 같은 입력값 묶음인지 견줄 열쇠 */
+export function remoteSig(f: FormFieldView, values: Record<string, string>): string {
+  return f.key + '|' + JSON.stringify(Object.entries(remoteValues(f, values)).sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+/** 조회에 쓰는 이 폼 항목 중 아직 빈 것 — 상위 항목이 비었으면 그것을 먼저 */
+export function missingInput(f: FormFieldView, values: Record<string, string>): string | undefined {
+  const empty = (f.remoteInputs ?? []).filter((k) => !(values[k] ?? '').trim());
+  if (!empty.length) return undefined;
+  return f.parent && empty.includes(f.parent) ? f.parent : empty[0];
+}
+
+/** 받은 결과가 지금 값으로 만든 것인가 */
+export function isFresh(f: FormFieldView, r: RemoteView | undefined, values: Record<string, string>): r is RemoteView {
+  if (!r) return false;
+  return (f.remoteInputs ?? []).every((k) => (r.for?.[k] ?? '') === (values[k] ?? ''));
+}
+
+/**
+ * API 항목을 어떻게 그릴지 — 쓰는 항목이 비었으면 「먼저 …」, 받은 결과가 없거나 낡았으면 불러오는 중(보낸 것이 실패했으면 오류),
+ * 받은 결과가 지금 값의 것이면 그 상태대로
+ */
+export function remoteShow(f: FormFieldView, m: Pick<FormMessage, 'remote' | 'fields'>, values: Record<string, string>, failed?: string): RemoteShow {
+  const miss = missingInput(f, values);
+  if (miss) {
+    const label = m.fields.find((x) => x.key === miss)?.label || miss;
+    return { kind: 'wait', text: miss === f.parent ? `먼저 「${label}」을 골라 주세요.` : `먼저 「${label}」을 입력해 주세요.` };
+  }
+  const r = m.remote?.[f.key];
+  if (!isFresh(f, r, values)) return failed === remoteSig(f, values) ? { kind: 'error', text: REMOTE_TEXT.error, retry: true } : { kind: 'loading' };
+  if (r.state === 'ok') return { kind: 'ok', choices: r.choices ?? [] };
+  if (r.state === 'empty') return { kind: 'empty', text: r.text || f.emptyText || REMOTE_TEXT.empty };
+  if (r.state === 'wait') return { kind: 'wait', text: r.text || REMOTE_TEXT.error };
+  return { kind: 'error', text: r.text || REMOTE_TEXT.error, retry: r.retry !== false };
+}
+
+/** 지금 고른 값이 새로 받은 목록에 없어 지워야 하는 API 항목 */
+export function staleRemoteValues(fields: FormFieldView[], m: Pick<FormMessage, 'remote' | 'fields'>, values: Record<string, string>): string[] {
+  return fields.filter((f) => {
+    if (!f.remote || !values[f.key]) return false;
+    const r = m.remote?.[f.key];
+    if (!isFresh(f, r, values) || missingInput(f, values)) return false;
+    if (r.state === 'empty') return true;
+    return r.state === 'ok' && !(r.choices ?? []).some((c) => c.value === values[f.key]);
+  }).map((f) => f.key);
+}
+
+/** key 를 상위로 둔 항목들(하위의 하위까지) */
+export function descendantsOf(fields: FormFieldView[], key: string): string[] {
+  const out: string[] = [];
+  const walk = (k: string) => fields.filter((f) => f.parent === k && !out.includes(f.key)).forEach((f) => { out.push(f.key); walk(f.key); });
+  walk(key);
+  return out;
+}
+
+/**
+ * 같은 대화에 입력을 한 번에 하나씩 보내는 줄 — 같은 대화에 동시에 온 늦은 입력은 실행 서비스가 409 로 거절한다(API-04).
+ * 보기 조회 · 낸 값 · 나가기가 모두 이 줄을 지난다. 앞의 일이 실패해도 다음 일은 보낸다
+ */
+export function createQueue() {
+  let chain: Promise<unknown> = Promise.resolve();
+  return {
+    run<T>(job: () => Promise<T>): Promise<T> {
+      const p = chain.then(job, job);
+      chain = p.catch(() => undefined);
+      return p;
+    },
+  };
+}

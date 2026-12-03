@@ -3,8 +3,10 @@
 // 입력 폼 카드를 그린다 — 고객 채팅창(botstudio-chat), 관리자 테스트 탭 · 입력 폼 설정 창의 미리보기(botstudio-admin)가 같은 사본을 쓴다(check-shared-code.sh).
 // 값을 검사하고 저장하는 것은 서버다(실행 서비스가 다시 본다). 여기서는 고객이 틀리지 않게 돕기만 한다: 보이는 조건(서버와 같은 함수 · 서버가 판정한 값),
 // 상위값에 맞는 보기만 보이기, 글자 수 · 자릿수 미리 막기, 펼침 목록(8개 이상이면 찾기), 폼 안 달력, 첫 오류로 포커스, 인증 전 [확인] 잠금 · 남은 시간 · 다시 받기 간격.
+// API 로 보기를 불러오는 항목은 쓰는 항목이 다 차면 loadOptions 로 부르게 하고, 받은 결과(m.remote)를 그린다(판정은 remote.ts).
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { visibleOf, type Visible } from '@/lib/cond';
+import { descendantsOf, remoteShow, remoteSig, remoteValues, staleRemoteValues, type RemoteShow, type RemoteView } from './remote';
 import './form.css';
 
 export interface FormChoice { value: string; label: string; parent?: string; wide?: boolean }
@@ -12,6 +14,8 @@ export interface FormChoice { value: string; label: string; parent?: string; wid
 export interface FormFieldView {
   key: string; label: string; type: string; required?: boolean; options?: string[]; choices?: FormChoice[]; parent?: string;
   hint?: string; maxLength?: number; digits?: { min: number; max: number } | null; range?: 'any'; columns?: number; visible?: Visible | null;
+  /** 보기를 API 로 불러오는 항목(choices · options 는 오지 않는다) · 조회에 쓰는 이 폼 항목 · 0건 문구 */
+  remote?: true; remoteInputs?: string[]; emptyText?: string;
 }
 export interface FormVerifyView { sent: boolean; ok: boolean; tries?: number; testCode?: string; until?: number; left?: number; wait?: number }
 /** 실행 서비스의 폼 메시지(ViewMessage form) */
@@ -20,6 +24,10 @@ export interface FormMessage {
   values: Record<string, string>; errors: Record<string, string>; verify: Record<string, FormVerifyView>; done: boolean; abandoned: boolean; fixed?: Record<string, boolean>;
   /** 제출 시 검증의 실패 문구(업무 실패 check · 시스템 오류 system) · 확인 버튼이 바깥 API 로 확인하는가 */
   formError?: { kind: 'check' | 'system'; text: string }; checking?: boolean;
+  /** API 로 불러온 보기 — 항목 key 마다(끝난 폼에는 오지 않는다) */
+  remote?: Record<string, RemoteView>;
+  /** 닫힌 까닭 — 예전 대화에는 없다 */
+  closedBy?: 'done' | 'exit' | 'check_fail' | 'verify_fail' | 'abandoned';
 }
 export type FormInput = { type: 'form'; values: Record<string, string> } | { type: 'form_exit' } | { type: 'send_code'; field: string; phone: string } | { type: 'check_code'; field: string; code: string };
 
@@ -32,6 +40,11 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const isoOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 const Check = () => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>;
+/** 닫힌 카드 문구 — closedBy 가 없는 예전 대화는 abandoned · done 으로 판단한다 */
+const CLOSED: Record<NonNullable<FormMessage['closedBy']>, { text: string; tone: '' | 'ok' | 'warn' }> = {
+  done: { text: '입력을 마쳤어요', tone: 'ok' }, exit: { text: '입력을 그만뒀어요', tone: '' }, check_fail: { text: '확인하지 못해 닫았어요', tone: 'warn' },
+  verify_fail: { text: '인증하지 못해 닫았어요', tone: 'warn' }, abandoned: { text: '다른 문의로 넘어가 닫았어요', tone: '' },
+};
 const Alert = () => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5h.01" /></svg>;
 
 export interface FormViewProps {
@@ -48,9 +61,14 @@ export interface FormViewProps {
   edited?: Record<string, boolean>;
   /** 서버로 보낸다. 없으면(설정 창 미리보기) 보내지 않고 화면 검사만 한다 */
   send?: (input: FormInput) => unknown;
+  /**
+   * API 항목의 보기를 부른다(form_options). 한 번에 하나씩 보내는 것과 낡은 응답을 버리는 것은 앱이 한다.
+   * 결과가 이 폼에 반영되지 않았으면(그 사이 대화가 바뀜) false, 보내지 못했으면 거부. 없으면(설정 창 미리보기) 자리 글만 그린다
+   */
+  loadOptions?: (field: string, values: Record<string, string>) => Promise<boolean>;
 }
 
-export function FormView({ m, active, busy = false, values, codes, onValue, onCode, edited = {}, send }: FormViewProps): ReactNode {
+export function FormView({ m, active, busy = false, values, codes, onValue, onCode, edited = {}, send, loadOptions }: FormViewProps): ReactNode {
   const box = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(() => Date.now());
   const [note, setNote] = useState('');
@@ -75,15 +93,45 @@ export function FormView({ m, active, busy = false, values, codes, onValue, onCo
   }, [errorKey, active, m.fields, m.errors]);
 
   const visible = useMemo(() => m.fields.filter((f) => visibleOf(f, values, {}, m.fixed)), [m.fields, values, m.fixed]);
+
+  // API 항목 — 같은 입력값으로는 한 번만 부르고(sent), 보내지 못한 입력값은 오류로 보인다(failed). 반영되지 못한 응답이면 다시 부를 수 있게 지운다
+  const sent = useRef(new Set<string>());
+  const [failed, setFailed] = useState<Record<string, string>>({});
+  const [again, setAgain] = useState(0);
+  const load = (f: FormFieldView, force = false) => {
+    if (!loadOptions) return;
+    const sig = remoteSig(f, values);
+    if (!force && sent.current.has(sig)) return;
+    sent.current.add(sig);
+    setFailed((x) => { const { [f.key]: _, ...rest } = x; void _; return rest; });
+    loadOptions(f.key, remoteValues(f, values)).then(
+      (applied) => { if (!applied) { sent.current.delete(sig); setAgain((n) => n + 1); } },
+      () => { sent.current.delete(sig); setFailed((x) => ({ ...x, [f.key]: sig })); },
+    );
+  };
+  const canLoad = active && !m.done && !!loadOptions;
+  useEffect(() => {
+    if (!canLoad) return;
+    visible.filter((f) => f.remote && remoteShow(f, m, values, failed[f.key]).kind === 'loading').forEach((f) => load(f));
+    // 새 목록에 없는 값은 지운다(하위의 하위까지)
+    const stale = staleRemoteValues(visible, m, values);
+    new Set(stale.flatMap((k) => [k, ...descendantsOf(m.fields, k)])).forEach((k) => { if (values[k]) onValue(k, ''); });
+    // load · onValue 는 그릴 때마다 새로 만들어지는 함수라 넣지 않는다 — 다시 부를지는 값 · 받은 결과 · 실패로만 정한다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canLoad, m, values, visible, failed, again]);
+
   if (m.done || !active) {
-    return <div className="fv fv-done"><b>{m.title}</b><span><Check />{m.abandoned ? '다른 문의로 넘어가 닫았어요' : m.done ? '입력을 마쳤어요' : '닫힌 입력이에요'}</span></div>;
+    const closed = m.closedBy ? CLOSED[m.closedBy] : undefined;
+    if (closed) return <div className="fv fv-done"><b>{m.title}</b><span className={closed.tone}>{closed.tone === 'ok' ? <Check /> : closed.tone === 'warn' ? <Alert /> : null}{closed.text}</span></div>;
+    return <div className="fv fv-done"><b>{m.title}</b><span className="ok"><Check />{m.abandoned ? '다른 문의로 넘어가 닫았어요' : m.done ? '입력을 마쳤어요' : '닫힌 입력이에요'}</span></div>;
   }
 
-  /** 값을 바꾼다 — 상위 항목이 바뀌면 맞지 않게 된 하위 항목의 값을 지운다 */
+  /** 값을 바꾼다 — 상위 항목이 바뀌면 맞지 않게 된 하위 항목의 값을 지운다(그 아래 항목까지). API 로 불러온 하위 보기는 상위가 바뀌면 늘 지운다 */
   const change = (key: string, v: string) => {
     onValue(key, v);
     setNote('');
-    m.fields.filter((f) => f.parent === key && values[f.key] && !choicesOf(f).some((c) => c.parent === v && c.value === values[f.key])).forEach((f) => onValue(f.key, ''));
+    m.fields.filter((f) => f.parent === key && values[f.key] && (f.remote || !choicesOf(f).some((c) => c.parent === v && c.value === values[f.key])))
+      .forEach((f) => [f.key, ...descendantsOf(m.fields, f.key)].forEach((k) => { if (values[k]) onValue(k, ''); }));
   };
   const unverified = visible.some((f) => f.type === 'phone_verify' && !m.verify[f.key]?.ok);
   const submit = () => {
@@ -107,6 +155,7 @@ export function FormView({ m, active, busy = false, values, codes, onValue, onCo
               <span className="fv-lab">{f.label}{f.required && <i>필수</i>}{f.type === 'phone_verify' && vs.sent && !vs.ok && left > 0 && <small className="fv-timer" aria-live="off">남은 시간 {Math.floor(left / 60)}:{pad(left % 60)}</small>}</span>
             )}
             <FieldInput f={f} values={values} change={change} busy={busy} vs={vs} code={codes[f.key] || ''} onCode={(c) => onCode(f.key, c)} parentLabel={m.fields.find((x) => x.key === f.parent)?.label}
+              remote={f.remote ? (loadOptions ? remoteShow(f, m, values, failed[f.key]) : null) : undefined} retry={() => load(f, true)}
               wait={Math.max(0, (vs.wait ?? 0) - ticks)} tried={tried[f.key]} checked={checked[f.key]}
               send={send ? (input) => { if (input.type === 'check_code') { setTried({ ...tried, [f.key]: input.code }); setChecked({ ...checked, [f.key]: input.code }); } return send(input); } : undefined} />
             {error && <p className="fv-err" role="alert"><Alert />{error}</p>}
@@ -124,16 +173,20 @@ export function FormView({ m, active, busy = false, values, codes, onValue, onCo
   );
 }
 
-function FieldInput({ f, values, change, busy, vs, code, onCode, parentLabel, wait, tried, checked, send }: {
+function FieldInput({ f, values, change, busy, vs, code, onCode, parentLabel, wait, tried, checked, send, remote, retry }: {
   f: FormFieldView; values: Record<string, string>; change: (key: string, v: string) => void; busy: boolean; vs: FormVerifyView; code: string; onCode: (c: string) => void;
   parentLabel?: string; wait: number; tried?: string; checked?: string; send?: (input: FormInput) => unknown;
+  /** API 항목의 모습 — null 이면 부를 수 없는 곳(설정 창 미리보기) */
+  remote?: RemoteShow | null; retry?: () => void;
 }): ReactNode {
   const v = values[f.key] || '';
   const hint = f.hint || HINTS[f.type];
   if (PICK.includes(f.type)) {
-    const all = choicesOf(f);
-    const choices = f.parent ? all.filter((c) => c.parent === (values[f.parent!] ?? '')) : all;
-    if (f.parent && !values[f.parent]) return <p className="fv-wait">먼저 「{parentLabel || f.parent}」을 골라 주세요.</p>;
+    if (remote === null) return <p className="fv-wait">API 로 불러온 보기는 테스트 탭에서 보입니다.</p>;
+    if (remote && remote.kind !== 'ok') return <RemoteState s={remote} retry={retry} />;
+    const all = remote ? remote.choices : choicesOf(f);
+    const choices = f.parent && !remote ? all.filter((c) => c.parent === (values[f.parent!] ?? '')) : all;
+    if (f.parent && !remote && !values[f.parent]) return <p className="fv-wait">먼저 「{parentLabel || f.parent}」을 골라 주세요.</p>;
     if (f.type === 'radio') {
       const cols = f.columns || 0;
       return (
@@ -190,6 +243,20 @@ function FieldInput({ f, values, change, busy, vs, code, onCode, parentLabel, wa
       maxLength={f.type === 'text' ? f.maxLength : f.type === 'number' ? f.digits?.max : undefined}
       onChange={(e) => change(f.key, f.type === 'number' ? e.target.value.replace(/\D/g, '') : e.target.value)} />
   );
+}
+
+/** API 항목의 기다림 · 불러오는 중 · 0건 · 오류 */
+function RemoteState({ s, retry }: { s: Exclude<RemoteShow, { kind: 'ok' }>; retry?: () => void }): ReactNode {
+  if (s.kind === 'loading') return <div className="fv-skel" aria-busy="true" aria-label="보기를 불러오는 중"><span /><span /><span /></div>;
+  if (s.kind === 'error') {
+    return (
+      <div className="fv-remote-err">
+        <p className="fv-err" role="alert"><Alert />{s.text}</p>
+        {s.retry && retry && <button type="button" className="fv-btn" onClick={retry}>다시 시도</button>}
+      </div>
+    );
+  }
+  return <p className="fv-wait" role="status">{s.text}</p>;
 }
 
 /** 펼침 목록 — 브라우저 기본 목록 대신 폼 안에서 아래로 펼친다. 보기가 8개 이상이면 찾기 칸(손가락 기기는 저절로 포커스하지 않음). ↑ ↓ · Enter · Esc */
