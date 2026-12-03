@@ -4,11 +4,12 @@
 // [편집 완료]는 노드에 넣고 닫기만 한다(서버 저장은 편집기의 [저장]). [변경 취소]는 열 때의 값으로 되돌린다.
 import { useState } from 'react';
 import { FIELD_TYPES, SAMPLE_TOOLS, apiToolOf } from '@/lib/catalog';
-import { CHECK_DEFAULTS, FORM_LIMITS, MASKS_BY_TYPE, PICK_TYPES, VERIFY_DEFAULTS, derivedVars, formCfgErrors, formSpec, type FormField, type FormSpec } from '@/lib/form';
-import { FM, applyChoices, cancelFormEdit, choicesText, commitFormEdit, formPreview, formSummaryOf, readChoiceLines, setFormDraft, type FieldTab } from '@/lib/formEdit';
+import { CHECK_DEFAULTS, EMPTY_TEXT, FORM_LIMITS, MASKS_BY_TYPE, PICK_TYPES, VERIFY_DEFAULTS, derivedVars, formCfgErrors, formSpec, type FormField, type FormSpec } from '@/lib/form';
+import { api, type OptionsProbe } from '@/lib/api';
+import { FM, applyChoices, cancelFormEdit, choicesText, commitFormEdit, formPreview, formSummaryOf, pickSourceTool, readChoiceLines, setFormDraft, toApiSource, toManualChoices, type FieldTab } from '@/lib/formEdit';
 import { MASK_LABELS, type MaskType } from '@/lib/mask';
 import { allVars } from '@/lib/rules';
-import { curBot, curFlow, emit } from '@/lib/store';
+import { S, curBot, curFlow, emit } from '@/lib/store';
 import SettingsModal, { PreviewPane } from './SettingsModal';
 
 type Raw = Record<string, unknown>;
@@ -22,8 +23,8 @@ export default function FormModal() {
   const spec = formSpec(c);
   const errors = formCfgErrors(c, `「${FM.title}」`);
   const set = (i: number, fn: (r: Raw) => void) => setFormDraft((d) => fn(d.fields[i]));
-  const move = (i: number, by: number) => setFormDraft((d) => { const j = i + by; if (j < 0 || j >= d.fields.length) return; [d.fields[i], d.fields[j]] = [d.fields[j], d.fields[i]]; FM.openIdx = FM.openIdx === i ? j : FM.openIdx; FM.choiceText = {}; });
-  const remove = (i: number) => setFormDraft((d) => { d.fields.splice(i, 1); FM.openIdx = -1; FM.choiceText = {}; });
+  const move = (i: number, by: number) => setFormDraft((d) => { const j = i + by; if (j < 0 || j >= d.fields.length) return; [d.fields[i], d.fields[j]] = [d.fields[j], d.fields[i]]; FM.openIdx = FM.openIdx === i ? j : FM.openIdx; FM.choiceText = {}; FM.stash = {}; });
+  const remove = (i: number) => setFormDraft((d) => { d.fields.splice(i, 1); FM.openIdx = -1; FM.choiceText = {}; FM.stash = {}; });
   const add = () => setFormDraft((d) => {
     d.fields = Array.isArray(d.fields) ? d.fields : [];
     let k = d.fields.length + 1;
@@ -34,7 +35,7 @@ export default function FormModal() {
 
   return (
     <SettingsModal title={`입력 폼 설정 · ${FM.title}`} summary={formSummaryOf(c)} onCancel={cancelFormEdit} onDone={commitFormEdit} saved={c} limitBytes={FORM_LIMITS.cfgBytes} errors={errors}
-      onImport={(cfg) => (!Array.isArray(cfg.fields) ? '입력 폼 설정 창에서 복사한 설정이 아닙니다(입력 항목이 없음).' : (setFormDraft((d) => { Object.keys(d).forEach((k) => delete d[k]); Object.assign(d, cfg); FM.openIdx = -1; FM.choiceText = {}; }), null))}
+      onImport={(cfg) => (!Array.isArray(cfg.fields) ? '입력 폼 설정 창에서 복사한 설정이 아닙니다(입력 항목이 없음).' : (setFormDraft((d) => { Object.keys(d).forEach((k) => delete d[k]); Object.assign(d, cfg); FM.openIdx = -1; FM.choiceText = {}; FM.stash = {}; }), null))}
       preview={<PreviewPane state={formPreview.state} empty="입력 항목을 넣으면 고객에게 보일 폼이 여기에 보입니다." note={<> 미리보기의 [확인]은 보내지 않습니다 — 인증 · 저장은 테스트 탭에서 확인합니다.</>} />}>
 
       <section className="lm-sec" aria-labelledby="fm-s1">
@@ -64,7 +65,7 @@ function FieldCard({ i, fl, raw, fields, set, move, remove }: { i: number; fl: F
   const open = FM.openIdx === i;
   const pick = PICK_TYPES.includes(fl.type);
   const earlierPicks = fields.slice(0, i).filter((x) => PICK_TYPES.includes(x.type));
-  const chips = [FIELD_TYPES[fl.type] ?? fl.type, fl.required ? '필수' : '', fl.visible ? '조건부' : '', fl.parent ? '상위값 연동' : '', fl.mask ? `마스킹${fl.keepRaw ? '·원본' : ''}` : '', fl.type === 'phone_verify' ? `인증 ${fl.verify.tries}회` : ''].filter(Boolean);
+  const chips = [FIELD_TYPES[fl.type] ?? fl.type, fl.required ? '필수' : '', fl.visible ? '조건부' : '', fl.parent ? '상위값 연동' : '', fl.source ? 'API' : '', fl.mask ? `마스킹${fl.keepRaw ? '·원본' : ''}` : '', fl.type === 'phone_verify' ? `인증 ${fl.verify.tries}회` : ''].filter(Boolean);
   const tabs: [FieldTab, string][] = [['basic', '기본'], ...(pick ? [['choices', '선택지'] as [FieldTab, string]] : []), ...(i > 0 ? [['link', '연동 · 조건'] as [FieldTab, string]] : [])];
   const tab = tabs.some(([k]) => k === FM.tab) ? FM.tab : 'basic';
   return (
@@ -159,14 +160,24 @@ function BasicTab({ fl, raw, set }: { fl: FormField; raw: Raw; set: (fn: (r: Raw
 }
 
 function ChoicesTab({ i, fl, raw, fields, set }: { i: number; fl: FormField; raw: Raw; fields: FormField[]; set: (fn: (r: Raw) => void) => void }) {
+  const stash = (FM.stash[i] ||= {});
+  const origin = (
+    <div className="seg" role="group" aria-label="보기 출처">
+      <button type="button" aria-pressed={!fl.source} onClick={() => fl.source && set((r) => toManualChoices(r, stash))}>직접 입력</button>
+      <button type="button" aria-pressed={!!fl.source} onClick={() => !fl.source && set((r) => toApiSource(r, stash))}>API 도구</button>
+    </div>
+  );
+  if (fl.source) return <div className="fm-tab">{origin}<SourceTab i={i} fl={fl} raw={raw} fields={fields} set={set} /></div>;
   const parent = fl.parent ? fields.find((x) => x.key === fl.parent) : undefined;
-  const parentValues = parent ? parent.choices.map((c) => c.value) : null;
+  // 상위가 API 로 보기를 불러오면 상위값을 미리 알 수 없다 — 적은 상위값을 견주지 않는다
+  const parentValues = parent ? (parent.source ? 'any' : parent.choices.map((c) => c.value)) : null;
   const text = FM.choiceText[i] ?? choicesText(fl);
   const read = readChoiceLines(text, parentValues);
   const cols = fl.columns;
   return (
     <div className="fm-tab">
-      <label className="f">보기 — 한 줄에 하나{parent ? `, 「상위값|표시명」 또는 「상위값|표시명|저장값」(상위: ${parent.label} — ${parentValues!.join(' · ')})` : ', 「표시명」 또는 「표시명|저장값」'}
+      {origin}
+      <label className="f">보기 — 한 줄에 하나{parent ? `, 「상위값|표시명」 또는 「상위값|표시명|저장값」(상위: ${parent.label} — ${parentValues === 'any' ? 'API 로 불러오는 항목이라 저장값을 그대로 적어 주세요' : parentValues!.join(' · ')})` : ', 「표시명」 또는 「표시명|저장값」'}
         <textarea className="ctl mono" rows={Math.min(10, Math.max(3, text.split('\n').length + 1))} spellCheck={false} value={text}
           onChange={(e) => { FM.choiceText[i] = e.target.value; set((r) => applyChoices(r, readChoiceLines(e.target.value, parentValues))); }} />
       </label>
@@ -190,6 +201,93 @@ function ChoicesTab({ i, fl, raw, fields, set }: { i: number; fl: FormField; raw
   );
 }
 
+/** 보기를 API 도구로 불러오는 설정 — 도구, 도구 입력마다 넣을 앞 항목 · 변수, 응답 경로 셋, 0건 문구, [시험 호출] */
+function SourceTab({ i, fl, raw, fields, set }: { i: number; fl: FormField; raw: Raw; fields: FormField[]; set: (fn: (r: Raw) => void) => void }) {
+  const bot = curBot(), f = curFlow();
+  const k = fl.source!;
+  const own = bot?.tools ?? [];
+  const found = k.tool ? apiToolOf(k.tool, own) : undefined;
+  const setSrc = (fn: (s: Raw) => void) => set((r) => { r.source = r.source && typeof r.source === 'object' && !Array.isArray(r.source) ? r.source : {}; fn(r.source as Raw); });
+  // 도구에 넘길 수 있는 것: 앞 항목(가리는 항목은 빼고 — 원문이 화면 · 바깥으로 오가지 않게) · 앞에서 만든 변수
+  const earlier = fields.slice(0, i).filter((x) => !x.mask && x.type !== 'phone_verify' && x.type !== 'bizno');
+  const flowVars = f ? Object.values(allVars(f)).filter((v) => !v.sys && !fields.some((x) => x.key === v.key)).map((v) => v.key).sort() : [];
+  const parent = fl.parent ? fields.find((x) => x.key === fl.parent) : undefined;
+  const missingParent = !!parent && !Object.values(k.inputs).includes(parent.key);
+  const [probe, setProbe] = useState<{ busy: boolean; result?: OptionsProbe; error?: string }>({ busy: false });
+  const [tries, setTries] = useState<Record<string, string>>({});
+  const runProbe = async () => {
+    setProbe({ busy: true });
+    try {
+      const inputs = Object.fromEntries((found?.tool.inputs ?? []).map((x) => [x.label, tries[x.label] ?? '']).filter(([, v]) => v !== ''));
+      const result = await api.previewOptions(S.botId, { field: raw, fields: Array.isArray(FM.draft.fields) ? FM.draft.fields : [], inputs });
+      setProbe({ busy: false, result });
+    } catch (e) { setProbe({ busy: false, error: e instanceof Error ? e.message : '대화 실행 서비스에 닿지 못했습니다.' }); }
+  };
+  return (
+    <>
+      <label className="f">API 도구
+        <select className="ctl sm" value={k.tool} onChange={(e) => { const id = e.target.value; setProbe({ busy: false }); setSrc((s) => pickSourceTool(s, apiToolOf(id, own)?.tool, id)); }}>
+          <option value="">(고르세요)</option>
+          {own.length > 0 && <optgroup label="등록한 API 도구">{own.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>}
+          <optgroup label="예시 API 도구(흉내 응답)">{SAMPLE_TOOLS.filter((t) => !own.some((o) => o.id === t.id)).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>
+        </select>
+      </label>
+      {k.tool && !found && <p className="err">도구 「{k.tool}」가 이 봇의 API 도구에 없습니다.</p>}
+      {found && <p className="help">{found.sample ? `예시 API 도구 — 바깥으로 나가지 않는 흉내 응답입니다. ${found.tool.desc}` : found.tool.raw ? '이 도구에는 고객이 고른 값이 그대로 전달됩니다(API 도구 화면의 「원본 보내기」).' : '개인정보는 가려서 보냅니다. 원본이 필요하면 API 도구 화면에서 「원본 보내기」를 켜세요.'}</p>}
+      {found && found.tool.inputs.length > 0 && (
+        <div className="fm-check-grid">
+          {found.tool.inputs.map((x) => (
+            <label key={x.label} className="f"><span>{x.label}{x.req && <> <span className="req">필수</span></>}</span>
+              <select className="ctl sm" value={k.inputs[x.label] ?? ''} onChange={(e) => setSrc((s) => { const inputs = (s.inputs && typeof s.inputs === 'object' ? s.inputs : {}) as Raw; if (e.target.value) inputs[x.label] = e.target.value; else delete inputs[x.label]; s.inputs = inputs; })}>
+                <option value="">넘기지 않음</option>
+                {earlier.length > 0 && <optgroup label="이 폼의 앞 항목">{earlier.map((p) => <option key={p.key} value={p.key}>{p.label} ({p.key})</option>)}</optgroup>}
+                {flowVars.length > 0 && <optgroup label="앞에서 만든 변수">{flowVars.map((key) => <option key={key} value={key}>{key}</option>)}</optgroup>}
+              </select>
+            </label>
+          ))}
+        </div>
+      )}
+      {missingParent && <p className="err" role="alert">「{fl.label}」은 상위 항목 「{parent!.label}」을 API 입력에 넣어야 합니다</p>}
+      <div className="lm-inline">
+        <label className="f" style={{ flex: 1 }}>목록 위치(응답 경로)<input className="ctl sm mono" placeholder="예: data.items — 비우면 응답 전체" maxLength={FORM_LIMITS.sourcePath} value={k.list} onChange={(e) => setSrc((s) => { s.list = e.target.value.trim(); })} /></label>
+        <label className="f" style={{ flex: 1 }}>저장값 경로<input className="ctl sm mono" placeholder="예: code" maxLength={FORM_LIMITS.sourcePath} value={k.value} onChange={(e) => setSrc((s) => { s.value = e.target.value.trim(); })} /></label>
+        <label className="f" style={{ flex: 1 }}>표시명 경로<input className="ctl sm mono" placeholder="비우면 저장값" maxLength={FORM_LIMITS.sourcePath} value={k.label} onChange={(e) => setSrc((s) => { s.label = e.target.value.trim(); })} /></label>
+      </div>
+      <label className="f">0건일 때 문구(선택)<input className="ctl sm" maxLength={FORM_LIMITS.emptyText} placeholder={EMPTY_TEXT} value={k.emptyText} onChange={(e) => setSrc((s) => { if (e.target.value) s.emptyText = e.target.value; else delete s.emptyText; })} /></label>
+      <p className="help">고객이 앞 항목을 다 고르면 보기를 불러옵니다(폼 하나에서 {FORM_LIMITS.remoteCalls}번 · {FORM_LIMITS.remoteRows}개까지). 저장값은 {`{${fl.key}}`}, 표시명은 {`{${fl.key}_label}`} 에 들어갑니다. 오른쪽 미리보기에는 불러온 보기가 보이지 않습니다 — 아래 [시험 호출]이나 테스트 탭에서 확인합니다.</p>
+
+      {found && (
+        <div className="fm-probe">
+          <span className="help" style={{ fontWeight: 600 }}>시험 호출 — 시험 값은 저장하지 않습니다{found.sample ? '' : '. 등록 도구는 저장된 설정으로 부릅니다'}</span>
+          {found.tool.inputs.length > 0 && (
+            <div className="lm-inline">
+              {found.tool.inputs.map((x) => <label key={x.label} className="f" style={{ flex: 1 }}>{x.label}<input className="ctl sm" value={tries[x.label] ?? ''} placeholder="시험 값" onChange={(e) => setTries({ ...tries, [x.label]: e.target.value })} /></label>)}
+            </div>
+          )}
+          <button type="button" className="btn xs" style={{ justifySelf: 'start' }} disabled={probe.busy} onClick={() => void runProbe()}>{probe.busy ? '부르는 중…' : '시험 호출'}</button>
+          {probe.error && <p className="err" role="alert">{probe.error}</p>}
+          {probe.result && <ProbeResult r={probe.result} />}
+        </div>
+      )}
+    </>
+  );
+}
+
+function ProbeResult({ r }: { r: OptionsProbe }) {
+  const head = r.state === 'ok' ? `보기 ${r.count}개` : r.state === 'empty' ? '0건' : r.state === 'wait' ? '입력이 비었습니다' : '오류';
+  return (
+    <div className="fm-probe-out" role="status">
+      <b className={r.state === 'error' ? 'bad' : ''}>{head}</b>
+      {r.text && <span className="help">고객 문구: {r.text}</span>}
+      {r.why && <span className="help">까닭: {r.why}</span>}
+      {r.choices.length > 0 && (
+        <ol>{r.choices.map((c) => <li key={c.value}><code>{c.value}</code> {c.label}</li>)}</ol>
+      )}
+      {r.count > r.choices.length && <span className="help">앞 {r.choices.length}개만 보입니다.</span>}
+    </div>
+  );
+}
+
 function LinkTab({ fl, raw, earlier, earlierPicks, set }: { fl: FormField; raw: Raw; earlier: FormField[]; earlierPicks: FormField[]; set: (fn: (r: Raw) => void) => void }) {
   const target = earlier.find((x) => x.key === fl.visible?.target);
   const vis = (raw.visible ?? null) as Raw | null;
@@ -198,11 +296,11 @@ function LinkTab({ fl, raw, earlier, earlierPicks, set }: { fl: FormField; raw: 
     <div className="fm-tab">
       {PICK_TYPES.includes(fl.type) && (
         <label className="f">상위 항목 — 고른 상위값의 보기만 보입니다
-          <select className="ctl sm" value={fl.parent} onChange={(e) => set((r) => { if (e.target.value) r.parent = e.target.value; else delete r.parent; FM.choiceText = {}; })}>
+          <select className="ctl sm" value={fl.parent} onChange={(e) => set((r) => { if (e.target.value) r.parent = e.target.value; else delete r.parent; FM.choiceText = {}; FM.stash = {}; })}>
             <option value="">없음</option>
             {earlierPicks.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
           </select>
-          {fl.parent && <span className="help">[선택지] 탭에서 보기마다 상위값을 적어 주세요(「상위값|표시명」).</span>}
+          {fl.parent && <span className="help">{fl.source ? '[선택지] 탭의 API 입력에 상위 항목을 넣어 주세요 — 상위값이 바뀌면 보기를 다시 불러옵니다.' : '[선택지] 탭에서 보기마다 상위값을 적어 주세요(「상위값|표시명」).'}</span>}
         </label>
       )}
       <label className="f">보이는 조건
