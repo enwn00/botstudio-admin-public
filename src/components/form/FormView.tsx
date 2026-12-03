@@ -94,25 +94,35 @@ export function FormView({ m, active, busy = false, values, codes, onValue, onCo
 
   const visible = useMemo(() => m.fields.filter((f) => visibleOf(f, values, {}, m.fixed)), [m.fields, values, m.fixed]);
 
-  // API 항목 — 같은 입력값으로는 한 번만 부르고(sent), 보내지 못한 입력값은 오류로 보인다(failed). 반영되지 못한 응답이면 다시 부를 수 있게 지운다
-  const sent = useRef(new Set<string>());
+  // API 항목 — 같은 입력값을 보내는 중에는 다시 보내지 않고(sending), 보내지 못한 입력값은 오류로 보인다(failed).
+  // 서버는 항목마다 마지막 결과 하나만 실어 주므로, 앞서 부른 입력값으로 돌아오면 다시 부른다(같은 입력이면 서버가 보관분을 그대로 돌려준다).
+  // 응답이 반영됐는데도 지금 값의 결과가 아니면(landed) 되풀이해 부르지 않고 오류로 보인다
+  const sending = useRef(new Set<string>());
+  const landed = useRef<Record<string, string>>({});
   const [failed, setFailed] = useState<Record<string, string>>({});
   const [again, setAgain] = useState(0);
   const load = (f: FormFieldView, force = false) => {
     if (!loadOptions) return;
     const sig = remoteSig(f, values);
-    if (!force && sent.current.has(sig)) return;
-    sent.current.add(sig);
+    if (!force && sending.current.has(sig)) return;
+    sending.current.add(sig);
+    delete landed.current[f.key];
     setFailed((x) => { const { [f.key]: _, ...rest } = x; void _; return rest; });
     loadOptions(f.key, remoteValues(f, values)).then(
-      (applied) => { if (!applied) { sent.current.delete(sig); setAgain((n) => n + 1); } },
-      () => { sent.current.delete(sig); setFailed((x) => ({ ...x, [f.key]: sig })); },
+      (applied) => { sending.current.delete(sig); if (applied) landed.current[f.key] = sig; else setAgain((n) => n + 1); },
+      () => { sending.current.delete(sig); setFailed((x) => ({ ...x, [f.key]: sig })); },
     );
   };
   const canLoad = active && !m.done && !!loadOptions;
   useEffect(() => {
     if (!canLoad) return;
-    visible.filter((f) => f.remote && remoteShow(f, m, values, failed[f.key]).kind === 'loading').forEach((f) => load(f));
+    visible.filter((f) => f.remote).forEach((f) => {
+      const kind = remoteShow(f, m, values, failed[f.key]).kind;
+      if (kind !== 'loading') { delete landed.current[f.key]; return; }
+      const sig = remoteSig(f, values);
+      if (landed.current[f.key] === sig) { delete landed.current[f.key]; setFailed((x) => ({ ...x, [f.key]: sig })); return; }
+      load(f);
+    });
     // 새 목록에 없는 값은 지운다(하위의 하위까지)
     const stale = staleRemoteValues(visible, m, values);
     new Set(stale.flatMap((k) => [k, ...descendantsOf(m.fields, k)])).forEach((k) => { if (values[k]) onValue(k, ''); });
