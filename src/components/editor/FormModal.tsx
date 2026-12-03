@@ -284,6 +284,7 @@ function ProbeResult({ r }: { r: OptionsProbe }) {
         <ol>{r.choices.map((c) => <li key={c.value}><code>{c.value}</code> {c.label}</li>)}</ol>
       )}
       {r.count > r.choices.length && <span className="help">앞 {r.choices.length}개만 보입니다.</span>}
+      {r.cut && <span className="help">응답이 {FORM_LIMITS.remoteRows}개를 넘어 앞 {FORM_LIMITS.remoteRows}개만 보기로 씁니다.</span>}
     </div>
   );
 }
