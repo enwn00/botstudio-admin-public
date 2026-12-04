@@ -349,3 +349,10 @@ mark.ent i { margin-left: 5px; font-style: normal; font-size: 12px; font-weight:
 .reset-plan h3 { margin: 0 0 6px; font-size: 14px; }
 .reset-plan ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }
 .reset-plan .help { margin: 6px 0 0; }
+
+/* 레거시 이관 구성에서만 — 「API 서버: PHP / Java」와 응답한 판(components/BackendSwitch) */
+.bksw { position: fixed; left: 12px; bottom: 12px; z-index: 50; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 4px 14px rgb(26 29 43 / 14%); font-size: 13px; }
+.bksw-k { color: var(--ink-2); font-weight: 600; white-space: nowrap; }
+.bksw-served { color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bksw-served b { color: var(--brand-ink); }
+.bksw-served.diff b { color: var(--warn); }

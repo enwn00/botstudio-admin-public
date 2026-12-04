@@ -1,4 +1,5 @@
 // Laravel API(/api/v1) 호출. 브라우저는 Next 와 같은 출처로 부르고, next.config.ts rewrites 가 nginx → Laravel 로 넘긴다.
+import { noteServedBy } from './backend';
 import { clone } from './util';
 import { normalizeGraph } from './graph';
 import type { ConversationDetail, ConversationStats, ConversationSummary } from './conversations';
@@ -47,6 +48,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     cache: 'no-store',
   });
+  noteServedBy(res); // 레거시 이관 구성이면 어느 판이 답했는지 남긴다(그 밖에서는 아무것도 안 한다)
   const json = await res.json().catch(() => ({}));
   // 로그인이 풀렸으면(세션이 끝났거나 다른 창에서 로그아웃) 화면을 로그인으로 돌린다. 로그인 요청 자체의 실패는 여기 오지 않는다(422)
   if (res.status === 401) onUnauthorized();
