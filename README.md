@@ -5,6 +5,7 @@
 - Next.js 16(App Router) · React 19 · TypeScript
 - 서버는 `botstudio-api` 의 관리자용 API(`/api/v1`)만 부릅니다. 브라우저는 이 앱의 `/api/*` 를 부르고 Next.js 가 서버로 넘깁니다(`next.config.ts`).
 - 챗봇 페이지는 다른 저장소(`botstudio-chat`)입니다. 여기서는 [챗봇 페이지 열기] 링크로 주소만 엽니다(`NEXT_PUBLIC_CHAT_URL`).
+- 레거시 이관 구성(PHP 판 ↔ Java 판)에서만 화면 왼쪽 아래에 「API 서버: PHP / Java」 토글과 응답한 판(`X-Served-By`)이 보입니다. 켜는 법: 빌드(개발 서버는 띄울 때) 환경에 `NEXT_PUBLIC_LEGACY_SWITCH=1` — 고르면 쿠키 `lm_backend=php|java` 를 쓰고 새로 고칩니다. 값이 없으면 숨깁니다.
 - 함께 띄우는 법은 `botstudio-docker` 저장소의 README 를 봅니다. http://localhost:3200
 
 ## 구조
