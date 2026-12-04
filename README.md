@@ -2,6 +2,13 @@
 
 [![CI](https://github.com/enwn00/botstudio-admin-public/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/enwn00/botstudio-admin-public/actions/workflows/check.yml)
 
+> **전체에서 맡는 일**
+> - 봇 스튜디오(시나리오 + 문서 답 챗봇을 만드는 도구)에서 **관리자 페이지**를 맡습니다 — 시나리오 편집기, 지식 문서, 테스트 대화, 공개 화면입니다.
+> - 설계 서비스(`botstudio-api`)만 부릅니다. 공개하면 그쪽이 릴리스를 만들어 대화 실행 서비스로 보냅니다.
+> - 고객 화면은 `botstudio-chat` 입니다.
+>
+> 전체 구조 · 띄우는 법 · 잰 값은 [botstudio-docker README](https://github.com/enwn00/botstudio-docker-public#readme)에 있습니다.
+
 봇 스튜디오의 관리자 페이지(백오피스)입니다. 봇을 만들고, 시나리오를 그리고, 테스트하고, 공개합니다. 챗봇 페이지의 스킨 · 인트로도 여기서 고칩니다.
 
 - Next.js 16(App Router) · React 19 · TypeScript
