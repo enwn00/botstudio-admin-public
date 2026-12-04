@@ -6,7 +6,7 @@
 // API 로 보기를 불러오는 항목은 쓰는 항목이 다 차면 loadOptions 로 부르게 하고, 받은 결과(m.remote)를 그린다(판정은 remote.ts).
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { visibleOf, type Visible } from '@/lib/cond';
-import { descendantsOf, remoteShow, remoteSig, remoteValues, staleRemoteValues, type RemoteShow, type RemoteView } from './remote';
+import { BUSY, descendantsOf, remoteShow, remoteSig, remoteValues, staleRemoteValues, type RemoteShow, type RemoteView } from './remote';
 import './form.css';
 
 export interface FormChoice { value: string; label: string; parent?: string; wide?: boolean }
@@ -110,7 +110,7 @@ export function FormView({ m, active, busy = false, values, codes, onValue, onCo
     setFailed((x) => { const { [f.key]: _, ...rest } = x; void _; return rest; });
     loadOptions(f.key, remoteValues(f, values)).then(
       (applied) => { sending.current.delete(sig); if (applied) landed.current[f.key] = sig; else setAgain((n) => n + 1); },
-      () => { sending.current.delete(sig); setFailed((x) => ({ ...x, [f.key]: sig })); },
+      (e: unknown) => { sending.current.delete(sig); const limited = (e as { status?: unknown } | null)?.status === 429; setFailed((x) => ({ ...x, [f.key]: limited ? BUSY + sig : sig })); },
     );
   };
   const canLoad = active && !m.done && !!loadOptions;

@@ -21,9 +21,13 @@ export type RemoteShow =
   | { kind: 'empty'; text: string }
   | { kind: 'error'; text: string; retry: boolean };
 
+/** 보내지 못한 까닭이 요청 한도(429)일 때 failed 값 앞에 붙는 표시 */
+export const BUSY = '429:';
+
 export const REMOTE_TEXT = {
   empty: '고를 수 있는 항목이 없어요.',
   error: '목록을 불러오지 못했어요. 다시 시도해 주세요.',
+  busy: '잠시 요청이 많아 목록을 못 불러왔어요. 조금 뒤에 다시 시도해 주세요.',
 };
 
 /** 조회에 넘길 이 폼 항목 값 — remoteInputs 만, 빈 값은 '' */
@@ -60,7 +64,13 @@ export function remoteShow(f: FormFieldView, m: Pick<FormMessage, 'remote' | 'fi
     return { kind: 'wait', text: miss === f.parent ? `먼저 「${label}」을 골라 주세요.` : `먼저 「${label}」을 입력해 주세요.` };
   }
   const r = m.remote?.[f.key];
-  if (!isFresh(f, r, values)) return failed === remoteSig(f, values) ? { kind: 'error', text: REMOTE_TEXT.error, retry: true } : { kind: 'loading' };
+  if (!isFresh(f, r, values)) {
+    const sig = remoteSig(f, values);
+    if (failed === sig) return { kind: 'error', text: REMOTE_TEXT.error, retry: true };
+    // 요청 한도(429)로 못 보낸 것은 「잠시 뒤」 문구 — 서버 오류와 가른다
+    if (failed === BUSY + sig) return { kind: 'error', text: REMOTE_TEXT.busy, retry: true };
+    return { kind: 'loading' };
+  }
   if (r.state === 'ok') return { kind: 'ok', choices: r.choices ?? [] };
   if (r.state === 'empty') return { kind: 'empty', text: r.text || f.emptyText || REMOTE_TEXT.empty };
   if (r.state === 'wait') return { kind: 'wait', text: r.text || REMOTE_TEXT.error };
