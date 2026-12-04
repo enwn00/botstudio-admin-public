@@ -13,7 +13,9 @@ ARG API_INTERNAL_URL=http://api-web
 ARG NEXT_PUBLIC_CHAT_URL=http://localhost:3300
 # 이미지 대신 받기(/runtime/v1/media)만 넘길 대화 실행 서비스 — 관리자 화면이 실행 서비스에 닿는 유일한 길(서명한 주소만 받는다)
 ARG RUNTIME_INTERNAL_URL=http://runtime:3000
-ENV API_INTERNAL_URL=$API_INTERNAL_URL NEXT_PUBLIC_CHAT_URL=$NEXT_PUBLIC_CHAT_URL RUNTIME_INTERNAL_URL=$RUNTIME_INTERNAL_URL
+# 레거시 이관 구성에서만 1 — 화면에 「API 서버: PHP / Java」를 띄운다(비우면 숨김, 평소 운영 · 데모는 비움)
+ARG NEXT_PUBLIC_LEGACY_SWITCH=
+ENV API_INTERNAL_URL=$API_INTERNAL_URL NEXT_PUBLIC_CHAT_URL=$NEXT_PUBLIC_CHAT_URL RUNTIME_INTERNAL_URL=$RUNTIME_INTERNAL_URL NEXT_PUBLIC_LEGACY_SWITCH=$NEXT_PUBLIC_LEGACY_SWITCH
 # 빌드는 바깥에 닿지 않고 돈다 — 의존성은 위에서 다 받았고, 글꼴도 그 안에 있다. 빌드가 몰래 바깥(글꼴 서버 등)에 기대게 되면 여기서 실패한다
 RUN --network=none npm run build
 

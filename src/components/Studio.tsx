@@ -2,10 +2,12 @@
 
 import { useEffect } from 'react';
 import { go, loadBots, settingsDirty, untrainedCount } from '@/lib/actions';
+import { noteServedBy } from '@/lib/backend';
 import { AUTH, checkAuth, logout, signedIn } from '@/lib/auth';
 import { chatUrl } from '@/lib/links';
 import { errCount } from '@/lib/rules';
 import { S, curBot, emit, useStudio, type Route } from '@/lib/store';
+import BackendSwitch from './BackendSwitch';
 import Editor from './editor/Editor';
 import { Icon } from './icons';
 import LoginPage from './LoginPage';
@@ -39,7 +41,7 @@ export default function Studio() {
   const readOnly = S.readOnly;
   useEffect(() => {
     fetch('/api/v1/health', { cache: 'no-store' })
-      .then((res) => res.json())
+      .then((res) => { noteServedBy(res); return res.json(); })
       .then((json: { data?: { readOnly?: boolean; resettable?: boolean } }) => { S.readOnly = !!json.data?.readOnly; S.resettable = !!json.data?.resettable; emit(); })
       .catch(() => { /* 상태를 못 읽어도 화면은 그대로 쓴다 */ });
   }, []);
@@ -60,8 +62,8 @@ export default function Studio() {
   }, [unsaved]);
   const refs = S.route === 'refs', noLnb = refs || S.route === 'editor' || !bot;
 
-  if (!AUTH.checked) return <div className="shell"><div className="loading">불러오는 중…</div></div>;
-  if (!signedIn()) return <LoginPage onSignedIn={() => void loadBots()} />;
+  if (!AUTH.checked) return <div className="shell"><div className="loading">불러오는 중…</div><BackendSwitch /></div>;
+  if (!signedIn()) return <><LoginPage onSignedIn={() => void loadBots()} /><BackendSwitch /></>;
 
   return (
     <div className="shell">
@@ -92,6 +94,7 @@ export default function Studio() {
       </div>
       <Modals />
       <Toast />
+      <BackendSwitch />
     </div>
   );
 }
