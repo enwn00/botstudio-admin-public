@@ -28,10 +28,12 @@
 .fv-opts button.on { border-color: var(--fv-brand); background: color-mix(in srgb, var(--fv-brand) 8%, #fff); color: var(--fv-brand); font-weight: 700; box-shadow: inset 0 0 0 1px var(--fv-brand); }
 .fv-wait { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--fv-soft); color: var(--fv-sub); font-size: 14px; }
 
-.fv-inline { display: flex; gap: 8px; min-width: 0; }
-.fv-inline input { flex: 1; }
-.fv-inline .fv-btn { flex: none; font-size: 14px; white-space: nowrap; }
-.fv-inline input.zip { flex: 0 0 104px; }
+/* 좁은 화면(320px 이하)에서는 단추가 다음 줄로 내려가 폭을 다 쓴다 — 입력 칸이 140px 아래로 줄어 글이 잘리지 않게.
+   넓을 때는 늘어날 몫이 거의 다 입력 칸으로 간다(999:1) */
+.fv-inline { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.fv-inline input { flex: 999 1 140px; }
+.fv-inline .fv-btn { flex: 1 0 auto; font-size: 14px; white-space: nowrap; }
+.fv-inline input.zip { flex: 1 0 104px; }
 .fv-addr { display: grid; gap: 8px; }
 
 .fv-consent { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--fv-line); border-radius: 10px; background: #fff; font-size: 14.5px; line-height: 1.45; cursor: pointer; }
@@ -58,6 +60,12 @@
 .fv-cal-head > button:disabled { opacity: .35; cursor: default; }
 .fv-cal-head span { display: flex; gap: 6px; }
 .fv .fv-cal-head select { width: auto; height: 36px; padding: 0 6px; font-size: 14px; }
+/* 달력 폭이 모자라면(화면 320px 이하) 연 · 월 고르기를 윗줄 가운데로 올리고, 앞 · 뒤 단추는 아랫줄 양끝에 둔다 — 단추가 찌그러지지 않게 */
+.fv-cal { container-type: inline-size; }
+@container (max-width: 232px) {
+  .fv-cal-head { flex-wrap: wrap; row-gap: 4px; }
+  .fv-cal-head span { order: -1; flex: 1 0 100%; justify-content: center; }
+}
 .fv-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
 .fv-cal-grid .wk { padding: 4px 0; color: var(--fv-sub); font-size: 12.5px; }
 .fv-cal-grid button { height: 38px; border: 0; border-radius: 8px; background: none; color: var(--fv-ink); font: inherit; font-size: 14px; cursor: pointer; }
