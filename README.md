@@ -1,5 +1,7 @@
 # botstudio-admin
 
+[![CI](https://github.com/enwn00/botstudio-admin-public/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/enwn00/botstudio-admin-public/actions/workflows/check.yml)
+
 봇 스튜디오의 관리자 페이지(백오피스)입니다. 봇을 만들고, 시나리오를 그리고, 테스트하고, 공개합니다. 챗봇 페이지의 스킨 · 인트로도 여기서 고칩니다.
 
 - Next.js 16(App Router) · React 19 · TypeScript
