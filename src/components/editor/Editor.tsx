@@ -54,7 +54,7 @@ export default function Editor() {
         <span className="sp" />
         <button className="btn sm" onClick={undo} title="되돌리기 (⌘/Ctrl+Z)" aria-label="되돌리기">↶</button>
         <button className="btn sm" onClick={redo} title="다시 하기 (⇧⌘/Ctrl+Z)" aria-label="다시 하기">↷</button>
-        <button className="btn sm" onClick={layout}>자동 정렬</button>
+        <button className="btn sm" onClick={() => void layout()} disabled={ED.layoutBusy} aria-busy={ED.layoutBusy}>{ED.layoutBusy ? '정렬 중…' : '자동 정렬'}</button>
         <button className="btn sm mark" onClick={() => tab('ai')} title="문장으로 시나리오를 만들거나 고칩니다">말로 만들기</button>
         <button className="btn sm" onClick={() => { S.modal = { kind: 'export' }; emit(); }} title="이 시나리오를 JSON으로 내보냅니다">내보내기</button>
         <button className="btn sm" onClick={() => tab('test')}>테스트</button>
