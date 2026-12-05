@@ -13,6 +13,12 @@ import { S, curBot, curFlow, emit } from '@/lib/store';
 import SettingsModal, { PreviewPane } from './SettingsModal';
 
 type Raw = Record<string, unknown>;
+
+/** 미리보기의 폼 메시지에 지금 고르고 있는 표시 방식을 입힌다 — 저장 전에도 시트 모양으로 보이게 */
+function withDisplay(state: typeof formPreview.state, c: Raw): typeof formPreview.state {
+  const display = c.display === 'sheet' ? 'sheet' : 'card', open = c.open === 'auto' ? 'auto' : 'button';
+  return { ...state, messages: state.messages.map((m) => (m.type === 'form' ? { ...m, display, open } : m)) };
+}
 const OPS: [string, string][] = [['eq', '이 값이면'], ['ne', '이 값이 아니면'], ['in', '그중 하나면'], ['not_empty', '값이 있으면'], ['empty', '비어 있으면']];
 
 export default function FormModal() {
@@ -36,7 +42,7 @@ export default function FormModal() {
   return (
     <SettingsModal title={`입력 폼 설정 · ${FM.title}`} summary={formSummaryOf(c)} onCancel={cancelFormEdit} onDone={commitFormEdit} saved={c} limitBytes={FORM_LIMITS.cfgBytes} errors={errors}
       onImport={(cfg) => (!Array.isArray(cfg.fields) ? '입력 폼 설정 창에서 복사한 설정이 아닙니다(입력 항목이 없음).' : (setFormDraft((d) => { Object.keys(d).forEach((k) => delete d[k]); Object.assign(d, cfg); FM.openIdx = -1; FM.choiceText = {}; FM.stash = {}; }), null))}
-      preview={<PreviewPane state={formPreview.state} empty="입력 항목을 넣으면 고객에게 보일 폼이 여기에 보입니다." note={<> 미리보기의 [확인]은 보내지 않습니다 — 인증 · 저장은 테스트 탭에서 확인합니다.</>} />}>
+      preview={<PreviewPane state={withDisplay(formPreview.state, c)} empty="입력 항목을 넣으면 고객에게 보일 폼이 여기에 보입니다." note={<> 미리보기의 [확인]은 보내지 않습니다 — 인증 · 저장은 테스트 탭에서 확인합니다.</>} />}>
 
       <section className="lm-sec" aria-labelledby="fm-s1">
         <h3 id="fm-s1"><span className="no">1</span>화면 설정</h3>
@@ -45,6 +51,21 @@ export default function FormModal() {
           <label className="f">확인 버튼 문구<input className="ctl sm" placeholder="확인" maxLength={FORM_LIMITS.submitLabel} value={String(c.submitLabel ?? '')} onChange={(e) => setFormDraft((d) => { d.submitLabel = e.target.value; })} /></label>
         </div>
         <label className="f">안내 문구(선택)<input className="ctl sm" value={String(c.desc ?? '')} onChange={(e) => setFormDraft((d) => { d.desc = e.target.value; })} /></label>
+        <div className="lm-inline">
+          <span className="f">표시 방식
+            <span className="seg" role="group" aria-label="표시 방식">
+              {([['card', '카드'], ['sheet', '전체 화면 시트']] as const).map(([k, label]) => <button key={k} type="button" aria-pressed={(c.display === 'sheet' ? 'sheet' : 'card') === k} onClick={() => setFormDraft((d) => { if (k === 'sheet') d.display = 'sheet'; else { delete d.display; delete d.open; } })}>{label}</button>)}
+            </span>
+          </span>
+          {c.display === 'sheet' && (
+            <span className="f">열리는 방식
+              <span className="seg" role="group" aria-label="열리는 방식">
+                {([['button', '버튼을 누르면'], ['auto', '바로']] as const).map(([k, label]) => <button key={k} type="button" aria-pressed={(c.open === 'auto' ? 'auto' : 'button') === k} onClick={() => setFormDraft((d) => { if (k === 'auto') d.open = 'auto'; else delete d.open; })}>{label}</button>)}
+              </span>
+            </span>
+          )}
+        </div>
+        {c.display === 'sheet' && <p className="help">채팅에는 입구 카드([작성하기])가 보이고, 누르면 채팅창 전체를 덮는 시트로 엽니다. 닫기(×)는 잠시 닫기라 적은 값이 남고, [취소]는 「그만둘까요?」를 물은 뒤 「나가기」 출구로 갑니다.{c.open === 'auto' ? ' 「바로」는 폼이 처음 보일 때 한 번만 자동으로 엽니다.' : ''}</p>}
         <label className="chk"><input type="checkbox" checked={c.echo !== false} onChange={(e) => setFormDraft((d) => { d.echo = e.target.checked; })} /> 낸 값을 고객 말풍선으로 남기기 <span className="help">— 끄면 「입력을 마쳤어요」 카드만 남습니다. 가린 항목은 가린 값으로 남습니다</span></label>
       </section>
 
