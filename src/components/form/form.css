@@ -88,6 +88,25 @@
 .fv-btn.pri:hover:not(:disabled) { color: var(--fv-pri-fg); filter: brightness(.94); }
 .fv-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 2px; }
 
+/* 전체 화면 시트(display: sheet) — 채팅에는 입구 카드, 시트 틀은 rich.css 의 .web-sheet(SheetFrame) */
+.fv-entry { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--fv-line); border-radius: var(--fv-radius); background: var(--fv-bg); }
+.fv-entry-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; min-width: 0; }
+.fv-entry-head .fv-title { min-width: 0; overflow-wrap: anywhere; }
+.fv-entry-meta { color: var(--fv-sub); font-size: 14px; }
+.fv-chip { flex: none; padding: 2px 8px; border-radius: 999px; background: var(--fv-soft); color: var(--fv-sub); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.fv-chip.on { background: color-mix(in srgb, var(--fv-brand) 12%, #fff); color: var(--fv-brand); }
+.fv-chip.warn { background: color-mix(in srgb, var(--fv-error) 10%, #fff); color: var(--fv-error); }
+.fv-sheet .web-sheet-scroll { gap: 14px; }
+.fv-sheet-body { display: grid; gap: 14px; min-width: 0; }
+.fv-sheet-title { margin: 0; padding-right: 36px; line-height: 1.4; }
+.fv-sheet-title:focus { outline: none; }
+.fv-sheet .web-sheet-foot { display: block; }
+.fv-confirm { display: grid; gap: 8px; }
+.fv-confirm p { margin: 0; font-size: 14px; font-weight: 600; }
+.fv-inline-sheet { display: grid; gap: 12px; margin-top: 8px; padding: 14px 16px; border: 1px solid var(--fv-line); border-radius: 12px; background: var(--fv-bg); }
+.fv-inline-sheet::before { content: '시트로 열렸을 때'; color: var(--fv-sub); font-size: 12px; }
+.fv-inline-foot { padding-top: 10px; border-top: 1px solid var(--fv-line); }
+
 /* 닫힌 카드(완료 · 다른 흐름으로 닫힘) — 낸 값은 보이지 않는다 */
 .fv-done { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid var(--fv-line); border-radius: var(--fv-radius); background: var(--fv-bg); color: var(--fv-sub); }
 .fv-done span { display: inline-flex; gap: 5px; align-items: center; color: var(--fv-ok); font-size: 14px; font-weight: 600; }
