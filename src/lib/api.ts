@@ -9,7 +9,15 @@ import type { BotSettings } from './settings';
 import type { Bot, Flow, FlowKind, GNode, Graph, PublishHistory } from './types';
 
 /** [시험 호출] 결과 — choices 는 앞 10개, count 는 꺼낸 보기 전체 수, why 는 오류 까닭(관리자용), cut 은 응답이 상한을 넘어 잘렸는지 */
-export interface OptionsProbe { state: 'ok' | 'empty' | 'error' | 'wait'; count: number; choices: { value: string; label: string }[]; text?: string; why?: string; cut?: boolean }
+export interface OptionsProbe {
+  state: 'ok' | 'empty' | 'error' | 'wait'; count: number; choices: { value: string; label: string; keep?: Record<string, string> }[]; text?: string; why?: string; cut?: boolean;
+  /** 받은 응답 본문(서버가 가린 값, 8KB 까지) — 호출 자체가 실패하면 없음 */
+  body?: unknown;
+  /** 8KB 에 맞추느라 뒤를 덜어 냈을 때 */
+  bodyCut?: true;
+  /** 받은 HTTP 상태 */
+  status?: number;
+}
 
 const BASE = '/api/v1';
 
