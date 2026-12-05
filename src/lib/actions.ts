@@ -177,7 +177,24 @@ export function dupNode() {
   if (n.type === 'start') { toast('시작 노드는 복제할 수 없습니다'); return; }
   mutate((f) => { const c: GNode = { ...clone(n), id: newId('n'), x: n.x + 30, y: n.y + 40, title: n.title + ' 복사' }; f.graph.nodes.push(c); ED.sel = { kind: 'node', id: c.id }; });
 }
-export function layout() { mutate((f) => autoLayout(f.graph)); requestAnimationFrame(() => fitView()); }
+/** 자동 정렬 — ELK 를 이때 불러와 자리를 계산하고, 한 번에 옮겨 실행 취소 한 번으로 되돌린다 */
+export async function layout() {
+  const f = curFlow(); if (!f || ED.layoutBusy) return;
+  const before = gkey(f.graph);
+  ED.layoutBusy = true; emit();
+  try {
+    const { elkLayout } = await import('./layout');
+    const pos = await elkLayout(f.graph, (n) => portsOf(n));
+    // 계산하는 동안 다른 흐름으로 갔거나 그래프가 바뀌었으면 놓지 않는다
+    if (curFlow() !== f || gkey(f.graph) !== before) return;
+    mutate((fl) => fl.graph.nodes.forEach((n) => { const p = pos[n.id]; if (p) { n.x = p.x; n.y = p.y; } }));
+    requestAnimationFrame(() => fitView());
+  } catch (e) {
+    toast('자동 정렬을 하지 못했습니다: ' + message(e));
+  } finally {
+    ED.layoutBusy = false; emit();
+  }
+}
 export function select(sel: typeof ED.sel, tab?: RightTab) { ED.sel = sel; if (tab) ED.tab = tab; emit(); }
 export function gotoNode(id: string | undefined) { if (!id) return; ED.sel = { kind: 'node', id }; ED.tab = 'props'; centerOn(id); }
 

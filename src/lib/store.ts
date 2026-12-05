@@ -55,6 +55,8 @@ export const ED = {
   debug: true,
   aiLog: [] as [string, string][],
   aiBusy: false,
+  /** 자동 정렬 계산 중(ELK 불러오는 중 포함) */
+  layoutBusy: false,
   aiPrompt: '',
   fixText: '',
   fixMsg: '',
