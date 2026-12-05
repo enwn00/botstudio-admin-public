@@ -6,7 +6,7 @@
 // API 로 보기를 불러오는 항목은 쓰는 항목이 다 차면 loadOptions 로 부르게 하고, 받은 결과(m.remote)를 그린다(판정은 remote.ts).
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { visibleOf, type Visible } from '@/lib/cond';
-import { BUSY, descendantsOf, remoteShow, remoteSig, remoteValues, staleRemoteValues, type RemoteShow, type RemoteView } from './remote';
+import { ADDRESS_QUERY_MAX, ADDRESS_TEXT, BUSY, addressQuery, apiDates, dateBounds, descendantsOf, remoteShow, remoteSig, remoteValues, staleRemoteValues, type AddressView, type RemoteShow, type RemoteView } from './remote';
 import { SheetFrame } from '../rich/SheetFrame';
 import './form.css';
 
@@ -17,6 +17,8 @@ export interface FormFieldView {
   hint?: string; maxLength?: number; digits?: { min: number; max: number } | null; range?: 'any'; columns?: number; visible?: Visible | null;
   /** 보기를 API 로 불러오는 항목(choices · options 는 오지 않는다) · 조회에 쓰는 이 폼 항목 · 0건 문구 */
   remote?: true; remoteInputs?: string[]; emptyText?: string;
+  /** 주소 찾기 도구가 있는 주소 항목 — 찾기는 searchAddress(form_address), 결과는 m.address[key] */
+  search?: true;
 }
 export interface FormVerifyView { sent: boolean; ok: boolean; tries?: number; testCode?: string; until?: number; left?: number; wait?: number }
 /** 실행 서비스의 폼 메시지(ViewMessage form) */
@@ -27,6 +29,8 @@ export interface FormMessage {
   formError?: { kind: 'check' | 'system'; text: string }; checking?: boolean;
   /** API 로 불러온 보기 — 항목 key 마다(끝난 폼에는 오지 않는다) */
   remote?: Record<string, RemoteView>;
+  /** 주소 찾기 결과 — 항목 key 마다(끝난 폼에는 오지 않는다) */
+  address?: Record<string, AddressView>;
   /** 닫힌 까닭 — 예전 대화에는 없다 */
   closedBy?: 'done' | 'exit' | 'check_fail' | 'verify_fail' | 'abandoned';
   /** 표시 방식 — 없으면 카드(옛 폼). sheet 면 채팅에는 입구 카드, 누르면 전체 화면 시트 */
@@ -76,13 +80,15 @@ export interface FormViewProps {
    * 결과가 이 폼에 반영되지 않았으면(그 사이 대화가 바뀜) false, 보내지 못했으면 거부. 없으면(설정 창 미리보기) 자리 글만 그린다
    */
   loadOptions?: (field: string, values: Record<string, string>) => Promise<boolean>;
+  /** 주소 찾기(form_address) — 결과가 이 폼에 반영되면 true. 없으면(설정 창 미리보기) 찾기를 누를 수 없다 */
+  searchAddress?: (field: string, query: string) => Promise<boolean>;
   /** 시트를 「바로」 열어도 되는 새 메시지일 때만 준다(대화 ID + 순번). 대화 기록 · 미리보기는 주지 않는다 */
   autoKey?: string;
   /** 시트를 화면 전체가 아니라 그 자리에 펼쳐 보인다(설정 창의 미리보기) */
   inline?: boolean;
 }
 
-export function FormView({ m, active, busy = false, values, codes, onValue, onCode, edited = {}, send, loadOptions, autoKey, inline = false }: FormViewProps): ReactNode {
+export function FormView({ m, active, busy = false, values, codes, onValue, onCode, edited = {}, send, loadOptions, searchAddress, autoKey, inline = false }: FormViewProps): ReactNode {
   const box = useRef<HTMLDivElement>(null);
   const sheet = m.display === 'sheet';
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -193,6 +199,7 @@ export function FormView({ m, active, busy = false, values, codes, onValue, onCo
             )}
             <FieldInput f={f} values={values} change={change} busy={busy} vs={vs} code={codes[f.key] || ''} onCode={(c) => onCode(f.key, c)} parentLabel={m.fields.find((x) => x.key === f.parent)?.label}
               remote={f.remote ? (loadOptions ? remoteShow(f, m, values, failed[f.key]) : null) : undefined} retry={() => load(f, true)}
+              address={m.address?.[f.key]} searchAddress={searchAddress}
               wait={Math.max(0, (vs.wait ?? 0) - ticks)} tried={tried[f.key]} checked={checked[f.key]}
               send={send ? (input) => { if (input.type === 'check_code') { setTried({ ...tried, [f.key]: input.code }); setChecked({ ...checked, [f.key]: input.code }); } return send(input); } : undefined} />
             {error && <p className="fv-err" role="alert"><Alert />{error}</p>}
@@ -261,11 +268,12 @@ export function FormView({ m, active, busy = false, values, codes, onValue, onCo
   );
 }
 
-function FieldInput({ f, values, change, busy, vs, code, onCode, parentLabel, wait, tried, checked, send, remote, retry }: {
+function FieldInput({ f, values, change, busy, vs, code, onCode, parentLabel, wait, tried, checked, send, remote, retry, address, searchAddress }: {
   f: FormFieldView; values: Record<string, string>; change: (key: string, v: string) => void; busy: boolean; vs: FormVerifyView; code: string; onCode: (c: string) => void;
   parentLabel?: string; wait: number; tried?: string; checked?: string; send?: (input: FormInput) => unknown;
   /** API 항목의 모습 — null 이면 부를 수 없는 곳(설정 창 미리보기) */
   remote?: RemoteShow | null; retry?: () => void;
+  address?: AddressView; searchAddress?: (field: string, query: string) => Promise<boolean>;
 }): ReactNode {
   const v = values[f.key] || '';
   const hint = f.hint || HINTS[f.type];
@@ -293,6 +301,7 @@ function FieldInput({ f, values, change, busy, vs, code, onCode, parentLabel, wa
       </label>
     );
   }
+  if (f.type === 'address' && f.search) return <AddressSearch f={f} values={values} change={change} view={address} search={searchAddress} />;
   if (f.type === 'address') {
     return (
       <div className="fv-addr">
@@ -303,6 +312,11 @@ function FieldInput({ f, values, change, busy, vs, code, onCode, parentLabel, wa
         </div>
       </div>
     );
+  }
+  if (f.type === 'date' && f.remote) {
+    if (remote === null) return <p className="fv-wait">API 로 불러온 날짜는 테스트 탭에서 보입니다.</p>;
+    if (remote && remote.kind !== 'ok') return <RemoteState s={remote} retry={retry} />;
+    return <ApiDateInput f={f} value={v} dates={apiDates(remote?.choices ?? [])} onChange={(x) => change(f.key, x)} />;
   }
   if (f.type === 'date') return <DateInput f={f} value={v} hint={hint} onChange={(x) => change(f.key, x)} />;
   if (f.type === 'phone_verify') {
@@ -443,3 +457,116 @@ function DateInput({ f, value, hint, onChange }: { f: FormFieldView; value: stri
     </div>
   );
 }
+
+const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+/** 「2026-12-07」 → 「12/7(월)」 */
+const dayLabel = (iso: string) => { const d = new Date(iso + 'T00:00:00'); return `${d.getMonth() + 1}/${d.getDate()}(${DOW[d.getDay()]})`; };
+
+/** API 날짜 — 말로 적는 칸 없이 폼 안 달력만. 받은 날짜만 진하게 누를 수 있고, 달 이동은 받은 날짜가 있는 달까지 */
+function ApiDateInput({ f, value, dates, onChange }: { f: FormFieldView; value: string; dates: string[]; onChange: (v: string) => void }): ReactNode {
+  const today = isoOf(new Date());
+  const bounds = dateBounds(dates, today, value);
+  const [month, setMonth] = useState(() => bounds?.start ?? today.slice(0, 7));
+  // 받은 목록이 바뀌어(상위 값이 바뀜) 지금 달이 범위 밖이면 처음 달로
+  const shown = bounds && (month < bounds.min || month > bounds.max) ? bounds.start : month;
+  if (!bounds) return <p className="fv-wait" role="status">{f.emptyText || '고를 수 있는 날짜가 없어요.'}</p>;
+  const allowed = new Set(dates);
+  const [y, mo] = shown.split('-').map(Number);
+  const first = new Date(y, mo - 1, 1).getDay(), days = new Date(y, mo, 0).getDate();
+  const cells: (string | null)[] = [...Array(first).fill(null), ...Array.from({ length: days }, (_, i) => `${shown}-${pad(i + 1)}`)];
+  const move = (by: number) => { const d = new Date(y, mo - 1 + by, 1); setMonth(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`); };
+  return (
+    <div className="fv-date api">
+      <p className="fv-picked" aria-live="polite">{value && allowed.has(value) ? <>고른 날 <b>{dayLabel(value)}</b></> : '달력에서 날짜를 골라 주세요.'}</p>
+      <div className="fv-cal is-inline" role="group" aria-label={`${f.label} 달력`}>
+        <div className="fv-cal-head">
+          <button type="button" aria-label="이전 달" disabled={shown <= bounds.min} onClick={() => move(-1)}>‹</button>
+          <span className="fv-cal-month" aria-live="polite">{y}년 {mo}월</span>
+          <button type="button" aria-label="다음 달" disabled={shown >= bounds.max} onClick={() => move(1)}>›</button>
+        </div>
+        <div className="fv-cal-grid" role="grid">
+          {WEEK.map((w, i) => <span key={w} className={'wk' + (i === 0 ? ' sun' : i === 6 ? ' sat' : '')}>{w}</span>)}
+          {cells.map((d, i) => {
+            if (!d) return <span key={i} />;
+            const ok = allowed.has(d), day = new Date(d + 'T00:00:00').getDay();
+            return (
+              <button key={d} type="button" disabled={!ok} aria-label={`${Number(d.slice(5, 7))}월 ${Number(d.slice(8))}일${ok ? '' : ' 고를 수 없음'}`} aria-pressed={value === d}
+                className={(ok ? 'avail ' : '') + (d === today ? 'today ' : '') + (day === 0 ? 'sun ' : day === 6 ? 'sat ' : '') + (value === d ? 'on' : '')}
+                onClick={() => onChange(d)}>{Number(d.slice(8))}</button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 주소 찾기 — 기본주소 줄 + [주소 찾기], 고른 우편번호 칩, 상세주소. [주소 찾기]를 누르면 폼 안에 검색칸이 펼쳐지고,
+ * 결과(20개까지)에서 고르면 기본주소 · 우편번호가 채워지고 상세주소 칸으로 포커스. 기본주소는 고객이 고칠 수 있다
+ */
+function AddressSearch({ f, values, change, view, search }: { f: FormFieldView; values: Record<string, string>; change: (key: string, v: string) => void; view?: AddressView; search?: (field: string, query: string) => Promise<boolean> }): ReactNode {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [state, setState] = useState<{ busy: boolean; text?: string; asked: boolean }>({ busy: false, asked: false });
+  const detail = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLInputElement>(null);
+  const panelId = useId();
+  const zip = values[`${f.key}_zip`] || '';
+  useEffect(() => { if (open) box.current?.focus(); }, [open]);
+  const find = () => {
+    if (!search) { setState({ busy: false, asked: true, text: '주소 찾기는 테스트 탭에서 해 볼 수 있어요.' }); return; }
+    const q = addressQuery(query);
+    if (!q.ok) { setState({ busy: false, asked: true, text: q.text }); return; }
+    setState({ busy: true, asked: true });
+    search(f.key, q.query).then(
+      () => setState({ busy: false, asked: true }),
+      () => setState({ busy: false, asked: true, text: ADDRESS_TEXT.error }),
+    );
+  };
+  const pick = (r: { road: string; zip: string }) => {
+    change(f.key, r.road);
+    change(`${f.key}_zip`, r.zip);
+    setOpen(false);
+    setTimeout(() => detail.current?.focus(), 0);
+  };
+  const rows = view?.state === 'ok' ? (view.rows ?? []).slice(0, 20) : [];
+  const shownText = state.text ?? (state.asked && view && view.state !== 'ok' ? view.text || (view.state === 'empty' ? ADDRESS_TEXT.empty : ADDRESS_TEXT.error) : '');
+  return (
+    <div className="fv-addr">
+      <div className="fv-inline">
+        <input value={values[f.key] || ''} maxLength={200} onChange={(e) => change(f.key, e.target.value)} placeholder="주소 찾기로 채워 주세요" aria-label={`${f.label} 기본주소`} autoComplete="street-address" />
+        <button type="button" className="fv-btn" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>{open ? '닫기' : '주소 찾기'}</button>
+      </div>
+      {open && (
+        <div className="fv-addr-find" id={panelId} role="search" aria-label={`${f.label} 찾기`}
+          onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setOpen(false); } }}>
+          <div className="fv-inline">
+            <input ref={box} value={query} maxLength={ADDRESS_QUERY_MAX} enterKeyHint="search" placeholder="도로명 · 건물 이름 · 지번" aria-label="주소 검색어"
+              onChange={(e) => { setQuery(e.target.value); setState((s) => ({ ...s, text: undefined })); }}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); find(); } }} />
+            <button type="button" className="fv-btn" disabled={state.busy} onClick={find}>{state.busy ? '찾는 중…' : '찾기'}</button>
+          </div>
+          {state.busy ? <div className="fv-skel" aria-busy="true" aria-label="주소를 찾는 중"><span /><span /></div>
+            : shownText ? (
+              <div className="fv-remote-err">
+                <p className={view?.state === 'error' || state.text === ADDRESS_TEXT.error ? 'fv-err' : 'fv-wait'} role="status">{view?.state === 'error' || state.text === ADDRESS_TEXT.error ? <Alert /> : null}{shownText}</p>
+                {(view?.state === 'error' || state.text === ADDRESS_TEXT.error) && view?.retry !== false && <button type="button" className="fv-btn" onClick={find}>다시 시도</button>}
+              </div>
+            ) : state.asked && rows.length > 0 && (
+              <ul className="fv-addr-rows" aria-label="찾은 주소">
+                {rows.map((r, i) => (
+                  <li key={i}><button type="button" onClick={() => pick(r)}>
+                    <b>{r.road}</b>{r.sub && <span>{r.sub}</span>}{r.zip && <small>우편번호 {r.zip}</small>}
+                  </button></li>
+                ))}
+              </ul>
+            )}
+        </div>
+      )}
+      {zip && <span className="fv-zip">우편번호 {zip}</span>}
+      <input ref={detail} value={values[`${f.key}_detail`] || ''} maxLength={200} onChange={(e) => change(`${f.key}_detail`, e.target.value)} placeholder="상세주소(동 · 호수)" aria-label={`${f.label} 상세주소`} />
+    </div>
+  );
+}
+

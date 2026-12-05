@@ -65,15 +65,32 @@
 @container (max-width: 232px) {
   .fv-cal-head { flex-wrap: wrap; row-gap: 4px; }
   .fv-cal-head span { order: -1; flex: 1 0 100%; justify-content: center; }
+  .fv-cal-head span.fv-cal-month { order: 0; flex: 1 1 auto; }
+  .fv-cal-grid button { font-size: 13px; }
 }
 .fv-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
 .fv-cal-grid .wk { padding: 4px 0; color: var(--fv-sub); font-size: 12.5px; }
-.fv-cal-grid button { height: 38px; border: 0; border-radius: 8px; background: none; color: var(--fv-ink); font: inherit; font-size: 14px; cursor: pointer; }
+.fv-cal-grid button { min-width: 0; height: 38px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--fv-ink); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
 .fv-cal-grid .sun { color: #d14343; }
 .fv-cal-grid .sat { color: #2f6fd0; }
 .fv-cal-grid button.today { box-shadow: inset 0 0 0 1px var(--fv-brand); font-weight: 700; }
 .fv-cal-grid button.on { background: var(--fv-brand); color: #fff; font-weight: 700; }
 .fv-cal-grid button:disabled { color: #b8c0c8; cursor: default; }
+/* API 날짜 — 달력만, 받은 날짜만 진하게 */
+.fv-cal.is-inline { position: static; box-shadow: none; }
+.fv-cal-month { justify-content: center; font-size: 14.5px; font-weight: 700; }
+.fv-date.api .fv-cal-grid button:not(.avail) { color: #c3c9cf; font-weight: 400; }
+.fv-date.api .fv-cal-grid button.avail:not(.on) { font-weight: 700; color: var(--fv-ink); background: var(--fv-soft); }
+.fv-picked { margin: 0 0 6px; color: var(--fv-sub); font-size: 14px; }
+.fv-picked b { color: var(--fv-ink); }
+/* 주소 찾기 */
+.fv-addr-find { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--fv-line); border-radius: 10px; background: var(--fv-soft); min-width: 0; }
+.fv-addr-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 280px; overflow-y: auto; }
+.fv-addr-rows button { display: grid; gap: 2px; width: 100%; padding: 8px 10px; border: 1px solid var(--fv-line); border-radius: 8px; background: #fff; color: var(--fv-ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.fv-addr-rows button:hover, .fv-addr-rows button:focus-visible { border-color: var(--fv-brand); }
+.fv-addr-rows span { color: var(--fv-sub); font-size: 13px; }
+.fv-addr-rows small { color: var(--fv-sub); font-size: 12.5px; }
+.fv-zip { justify-self: start; padding: 2px 8px; border-radius: 999px; background: var(--fv-soft); color: var(--fv-sub); font-size: 13px; font-weight: 600; }
 
 .fv-err { display: flex; gap: 5px; align-items: center; margin: 0; color: var(--fv-error); font-size: 13.5px; }
 .fv-ok { display: flex; gap: 5px; align-items: center; margin: 0; color: var(--fv-ok); font-size: 13.5px; font-weight: 600; }
