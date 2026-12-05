@@ -118,6 +118,14 @@
 .fv-sheet-title { margin: 0; padding-right: 36px; line-height: 1.4; }
 .fv-sheet-title:focus { outline: none; }
 .fv-sheet .web-sheet-foot { display: block; }
+.fv-step-head { display: grid; gap: 6px; margin-top: -6px; }
+.fv-progress { height: 4px; border-radius: 999px; background: var(--fv-soft); overflow: hidden; }
+.fv-progress span { display: block; height: 100%; border-radius: inherit; background: var(--fv-brand); transition: width .2s; }
+@media (prefers-reduced-motion: reduce) { .fv-progress span { transition: none; } }
+.fv-step-no { margin: 0; color: var(--fv-sub); font-size: 13.5px; }
+.fv-step-no b { color: var(--fv-ink); }
+.fv-btn.pri.dim { opacity: .6; }
+.fv-adjusted { margin: 0; font-size: 13px; }
 .fv-confirm { display: grid; gap: 8px; }
 .fv-confirm p { margin: 0; font-size: 14px; font-weight: 600; }
 .fv-inline-sheet { display: grid; gap: 12px; margin-top: 8px; padding: 14px 16px; border: 1px solid var(--fv-line); border-radius: 12px; background: var(--fv-bg); }

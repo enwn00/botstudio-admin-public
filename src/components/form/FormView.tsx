@@ -8,6 +8,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type R
 import { visibleOf, type Visible } from '@/lib/cond';
 import { ADDRESS_QUERY_MAX, ADDRESS_TEXT, BUSY, addressQuery, apiDates, dateBounds, descendantsOf, remoteShow, remoteSig, remoteValues, staleRemoteValues, type AddressView, type RemoteShow, type RemoteView } from './remote';
 import { SheetFrame } from '../rich/SheetFrame';
+import { nearestShown, shownSteps, stepIndex, stepOnMessage, type StepView } from './steps';
 import './form.css';
 
 export interface FormChoice { value: string; label: string; parent?: string; wide?: boolean }
@@ -37,8 +38,14 @@ export interface FormMessage {
   display?: 'card' | 'sheet';
   /** 시트가 열리는 방식 — 없으면 button([작성하기]). auto 면 처음 그려질 때 한 번 자동으로 연다 */
   open?: 'button' | 'auto';
+  /** 단계형(시트만) — 단계마다 제목 · 안내 · 항목 key. 없으면 한 화면 */
+  steps?: StepView[];
+  /** 서버가 아는 지금 단계(0부터) */
+  step?: number;
+  /** 단계 검증이 고쳐 넣은 항목 key */
+  adjusted?: string[];
 }
-export type FormInput = { type: 'form'; values: Record<string, string> } | { type: 'form_exit' } | { type: 'send_code'; field: string; phone: string } | { type: 'check_code'; field: string; code: string };
+export type FormInput = { type: 'form'; values: Record<string, string> } | { type: 'form_step'; step: number; values: Record<string, string> } | { type: 'form_exit' } | { type: 'send_code'; field: string; phone: string } | { type: 'check_code'; field: string; code: string };
 
 const HINTS: Record<string, string> = { bizno: '숫자 10자리', date: '내일, 12월 3일', time: '오후 2시, 14:30' };
 const PICK = ['radio', 'select'];
@@ -86,9 +93,11 @@ export interface FormViewProps {
   autoKey?: string;
   /** 시트를 화면 전체가 아니라 그 자리에 펼쳐 보인다(설정 창의 미리보기) */
   inline?: boolean;
+  /** 미리보기에서 보일 단계(설정 창이 펼친 단계) — 주면 이 단계를 보인다 */
+  previewStep?: number;
 }
 
-export function FormView({ m, active, busy = false, values, codes, onValue, onCode, edited = {}, send, loadOptions, searchAddress, autoKey, inline = false }: FormViewProps): ReactNode {
+export function FormView({ m, active, busy = false, values, codes, onValue, onCode, edited = {}, send, loadOptions, searchAddress, autoKey, inline = false, previewStep }: FormViewProps): ReactNode {
   const box = useRef<HTMLDivElement>(null);
   const sheet = m.display === 'sheet';
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -111,7 +120,13 @@ export function FormView({ m, active, busy = false, values, codes, onValue, onCo
   // 메시지가 새로 오면(서버 답) 다시 받기까지 남은 초를 처음부터 센다(앞 렌더의 메시지와 견줘 바꾼다 — 효과 안에서 상태를 바꾸지 않는다)
   const [seen, setSeen] = useState(m);
   const [ticks, setTicks] = useState(0);
-  if (seen !== m) { setSeen(m); setTicks(0); setChecked({}); }
+  // 단계형 — 보이는 단계(cur)는 화면이 들고, 서버 답(step · 오류)이 오면 맞춘다. [이전]은 화면만 바꾼다
+  const steps = m.display === 'sheet' && m.steps?.length ? m.steps : null;
+  const at = useMemo(() => (steps ? stepIndex(steps, m.fields.map((f) => f.key)) : {}), [steps, m.fields]);
+  const [cur, setCur] = useState(() => m.step ?? 0);
+  // 방금 [다음](form_step)을 보냈는가 — 답이 오면 서버 단계로 옮긴다
+  const [sentNext, setSentNext] = useState(false);
+  if (seen !== m) { setSeen(m); setTicks(0); setChecked({}); if (steps) { setCur(stepOnMessage(seen, m, cur, at, sentNext)); setSentNext(false); } }
   const counting = Object.values(m.verify).some((v) => (v.until && !v.ok) || v.wait);
   useEffect(() => {
     if (!counting || !active) return;
@@ -177,18 +192,35 @@ export function FormView({ m, active, busy = false, values, codes, onValue, onCo
     m.fields.filter((f) => f.parent === key && values[f.key] && (f.remote || !choicesOf(f).some((c) => c.parent === v && c.value === values[f.key])))
       .forEach((f) => [f.key, ...descendantsOf(m.fields, f.key)].forEach((k) => { if (values[k]) onValue(k, ''); }));
   };
-  const unverified = visible.some((f) => f.type === 'phone_verify' && !m.verify[f.key]?.ok);
-  const submit = () => {
+  const shown = steps ? shownSteps(steps, at, visible.map((f) => f.key)) : [];
+  const step = steps ? nearestShown(shown, previewStep ?? cur) : 0;
+  const pos = steps ? Math.max(0, shown.indexOf(step)) : 0;
+  const last = !steps || pos >= shown.length - 1;
+  const here = steps ? visible.filter((f) => at[f.key] === step) : visible;
+  const unverified = here.some((f) => f.type === 'phone_verify' && !m.verify[f.key]?.ok);
+  const valuesOut = () => {
     const out: Record<string, string> = {};
     visible.forEach((f) => keysOf(f).forEach((k) => { if (values[k] !== undefined) out[k] = values[k]; }));
-    if (!send) { setNote('미리보기에서는 보내지 않아요 — 테스트 탭에서 실제로 보내 볼 수 있어요.'); return; }
-    void send({ type: 'form', values: out });
+    return out;
   };
+  const submit = () => {
+    if (!send) { setNote('미리보기에서는 보내지 않아요 — 테스트 탭에서 실제로 보내 볼 수 있어요.'); return; }
+    void send({ type: 'form', values: valuesOut() });
+  };
+  /** [다음] — 서버가 이 단계만 검사하고 다음 단계로 옮긴다(오류면 그 단계에 남음). 미리보기는 화면만 넘긴다 */
+  const next = () => {
+    setNote('');
+    if (!send) { setCur(shown[pos + 1] ?? step); return; }
+    setSentNext(true);
+    void send({ type: 'form_step', step, values: valuesOut() });
+  };
+  const prev = () => { setNote(''); setCur(shown[pos - 1] ?? step); setTimeout(() => box.current?.querySelector<HTMLElement>('h2')?.focus(), 0); };
+  const filled = here.every((f) => !f.required || keysOf(f).slice(0, 1).every((k) => (values[k] ?? '').trim()));
 
   const exit = () => (send ? void send({ type: 'form_exit' }) : setNote('미리보기에서는 보내지 않아요.'));
   const fields = (
     <>
-      {visible.map((f) => {
+      {here.map((f) => {
         const error = m.errors[f.key] && !edited[f.key] ? m.errors[f.key] : '';
         const vs = m.verify[f.key] || { sent: false, ok: false };
         const left = vs.until && !vs.ok ? Math.max(0, Math.round((vs.until - now) / 1000)) : 0;
@@ -203,6 +235,7 @@ export function FormView({ m, active, busy = false, values, codes, onValue, onCo
               wait={Math.max(0, (vs.wait ?? 0) - ticks)} tried={tried[f.key]} checked={checked[f.key]}
               send={send ? (input) => { if (input.type === 'check_code') { setTried({ ...tried, [f.key]: input.code }); setChecked({ ...checked, [f.key]: input.code }); } return send(input); } : undefined} />
             {error && <p className="fv-err" role="alert"><Alert />{error}</p>}
+            {!error && m.adjusted?.includes(f.key) && <p className="fv-ok fv-adjusted" role="status"><Check />확인 후 바뀌었어요</p>}
           </div>
         );
       })}
@@ -241,14 +274,24 @@ export function FormView({ m, active, busy = false, values, codes, onValue, onCo
     </div>
   ) : (
     <div className="fv-btns">
-      <button type="button" className="fv-btn" disabled={busy} onClick={() => setConfirming(true)}>취소</button>
-      {ok}
+      {steps && pos > 0
+        ? <button type="button" className="fv-btn" disabled={busy} onClick={prev}>이전</button>
+        : <button type="button" className="fv-btn" disabled={busy} onClick={() => setConfirming(true)}>취소</button>}
+      {steps && !last
+        ? <button type="button" className={'fv-btn pri' + (filled ? '' : ' dim')} disabled={busy || unverified} onClick={next}>{busy ? '확인하는 중…' : '다음'}</button>
+        : steps ? <button type="button" className="fv-btn pri" disabled={busy || unverified} onClick={submit}>{busy && m.checking ? '확인하는 중…' : m.submitLabel || '저장'}</button> : ok}
     </div>
   );
   const body = (
     <div className="fv-sheet-body" ref={box}>
       <h2 className="fv-title fv-sheet-title" id={titleId} tabIndex={-1}>{m.title}</h2>
-      {m.desc && <p className="fv-desc">{m.desc}</p>}
+      {steps ? (
+        <div className="fv-step-head">
+          <div className="fv-progress" role="progressbar" aria-label="진행" aria-valuemin={1} aria-valuemax={shown.length} aria-valuenow={pos + 1}><span style={{ width: `${((pos + 1) / Math.max(1, shown.length)) * 100}%` }} /></div>
+          <p className="fv-step-no" aria-live="polite">{pos + 1} / {shown.length}단계{steps[step]?.title ? <> · <b>{steps[step].title}</b></> : null}</p>
+          {steps[step]?.desc && <p className="fv-desc">{steps[step].desc}</p>}
+        </div>
+      ) : m.desc && <p className="fv-desc">{m.desc}</p>}
       {fields}
     </div>
   );
@@ -259,7 +302,7 @@ export function FormView({ m, active, busy = false, values, codes, onValue, onCo
           <b className="fv-title">{m.title}</b>
           <span className={'fv-chip' + (needs ? ' warn' : started ? ' on' : '')}>{needs ? '확인 필요' : started ? '작성 중' : '작성 전'}</span>
         </div>
-        <span className="fv-entry-meta">입력 항목 {m.fields.length}개</span>
+        <span className="fv-entry-meta">{steps ? `${shown.length}단계 · ` : ''}입력 항목 {m.fields.length}개</span>
         <button ref={entry} type="button" className="fv-btn pri" aria-haspopup="dialog" disabled={inline} onClick={() => setSheetOpen(true)}>{started ? '이어서 작성' : '작성하기'}</button>
       </div>
       {inline && <div className="fv fv-inline-sheet" aria-label="시트로 열렸을 때">{body}<div className="fv-inline-foot">{foot}</div></div>}

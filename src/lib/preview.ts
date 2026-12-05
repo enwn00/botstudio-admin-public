@@ -33,6 +33,8 @@ export type PreviewInput =
   | { type: 'choice'; label: string }
   | { type: 'form'; values: Record<string, string> }
   | { type: 'form_exit' }
+  /** 단계형 시트의 [다음] — step 은 0부터, values 는 폼 전체 값 */
+  | { type: 'form_step'; step: number; values: Record<string, string> }
   | { type: 'send_code'; field: string; phone: string }
   | { type: 'check_code'; field: string; code: string }
   /** 입력 폼 API 항목의 보기 조회 — values 는 그 항목이 쓰는 이 폼 항목 값 */

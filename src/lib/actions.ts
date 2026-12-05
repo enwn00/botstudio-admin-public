@@ -554,6 +554,7 @@ export const chat = {
   say(t: TestSession, text: string) { if (text.trim()) void sendTest(t, { type: 'text', text }, ED.toolResults); },
   choose(t: TestSession, label: string) { void sendTest(t, { type: 'choice', label }, ED.toolResults); },
   submit(t: TestSession, values: Record<string, string>) { void sendTest(t, { type: 'form', values }, ED.toolResults); },
+  step(t: TestSession, step: number, values: Record<string, string>) { void sendTest(t, { type: 'form_step', step, values }, ED.toolResults); },
   exit(t: TestSession) { void sendTest(t, { type: 'form_exit' }, ED.toolResults); },
   sendCode(t: TestSession, field: string, phone: string) { void sendTest(t, { type: 'send_code', field, phone }, ED.toolResults); },
   checkCode(t: TestSession, field: string, code: string) { void sendTest(t, { type: 'check_code', field, code }, ED.toolResults); },
