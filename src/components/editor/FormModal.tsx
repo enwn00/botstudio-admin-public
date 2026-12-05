@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { FIELD_TYPES, SAMPLE_TOOLS, apiToolOf } from '@/lib/catalog';
 import { CHECK_DEFAULTS, EMPTY_TEXT, FORM_LIMITS, MASKS_BY_TYPE, PICK_TYPES, VERIFY_DEFAULTS, derivedVars, formCfgErrors, formSpec, keepVars, type FormField, type FormSpec } from '@/lib/form';
-import { api, type OptionsProbe } from '@/lib/api';
+import { api, type AddressProbe, type OptionsProbe } from '@/lib/api';
 import { FM, applyChoices, cancelFormEdit, choicesText, commitFormEdit, formPreview, formSummaryOf, pickSourceTool, readChoiceLines, setFormDraft, toApiSource, toManualChoices, type FieldTab } from '@/lib/formEdit';
 import { MASK_LABELS, type MaskType } from '@/lib/mask';
 import { allVars } from '@/lib/rules';
@@ -14,6 +14,12 @@ import { S, curBot, curFlow, emit } from '@/lib/store';
 import SettingsModal, { PreviewPane } from './SettingsModal';
 
 type Raw = Record<string, unknown>;
+const DATE_FORMATS = ['YYYY-MM-DD', 'YYYYMMDD', 'YYYY.MM.DD', 'YYYY/MM/DD'] as const;
+const DATE_EMPTY = '고를 수 있는 날짜가 없어요.';
+/** 받은 날짜 상한(계약 FORM_LIMITS.remoteDates — 백엔드가 form.ts 에 더하면 그것을 쓴다) */
+const REMOTE_DATES = 366;
+/** 주소 찾기 검색어 · 결과 상한(계약 FORM_LIMITS.addressQuery · addressRows) */
+const ADDRESS_QUERY = 60, ADDRESS_ROWS = 20;
 
 /** 미리보기의 폼 메시지에 지금 고르고 있는 표시 방식을 입힌다 — 저장 전에도 시트 모양으로 보이게 */
 function withDisplay(state: typeof formPreview.state, c: Raw): typeof formPreview.state {
@@ -88,7 +94,8 @@ function FieldCard({ i, fl, raw, fields, set, move, remove }: { i: number; fl: F
   const pick = PICK_TYPES.includes(fl.type);
   const earlierPicks = fields.slice(0, i).filter((x) => PICK_TYPES.includes(x.type));
   const chips = [FIELD_TYPES[fl.type] ?? fl.type, fl.required ? '필수' : '', fl.visible ? '조건부' : '', fl.parent ? '상위값 연동' : '', fl.source ? 'API' : '', fl.mask ? `마스킹${fl.keepRaw ? '·원본' : ''}` : '', fl.type === 'phone_verify' ? `인증 ${fl.verify.tries}회` : ''].filter(Boolean);
-  const tabs: [FieldTab, string][] = [['basic', '기본'], ...(pick ? [['choices', '선택지'] as [FieldTab, string]] : []), ...(i > 0 ? [['link', '연동 · 조건'] as [FieldTab, string]] : [])];
+  const srcLabel = pick || fl.type === 'date' ? '선택지' : fl.type === 'address' ? '주소 찾기' : '';
+  const tabs: [FieldTab, string][] = [['basic', '기본'], ...(srcLabel ? [['choices', srcLabel] as [FieldTab, string]] : []), ...(i > 0 ? [['link', '연동 · 조건'] as [FieldTab, string]] : [])];
   const tab = tabs.some(([k]) => k === FM.tab) ? FM.tab : 'basic';
   return (
     <div className={'fm-item' + (open ? ' open' : '')}>
@@ -147,7 +154,8 @@ function BasicTab({ fl, raw, set }: { fl: FormField; raw: Raw; set: (fn: (r: Raw
           <span className="help">붙여 넣은 기호(-)는 지우고 숫자만 받습니다</span>
         </div>
       )}
-      {fl.type === 'date' && (
+      {fl.type === 'date' && fl.source && <span className="help">고를 수 있는 날은 API 가 정합니다([선택지] 탭).</span>}
+      {fl.type === 'date' && !fl.source && (
         <div className="seg" role="group" aria-label="고를 수 있는 날">
           {([['future', '오늘부터'], ['any', '지난 날도']] as const).map(([k, label]) => <button key={k} type="button" aria-pressed={fl.range === k} onClick={() => set((r) => { if (k === 'future') delete r.range; else r.range = k; })}>{label}</button>)}
         </div>
@@ -182,7 +190,20 @@ function BasicTab({ fl, raw, set }: { fl: FormField; raw: Raw; set: (fn: (r: Raw
 }
 
 function ChoicesTab({ i, fl, raw, fields, set }: { i: number; fl: FormField; raw: Raw; fields: FormField[]; set: (fn: (r: Raw) => void) => void }) {
+  if (fl.type === 'address') return <AddressSearchTab i={i} raw={raw} set={set} />;
   const stash = (FM.stash[i] ||= {});
+  if (fl.type === 'date') {
+    // 날짜 출처 — 모든 날짜(달력 · 말로 적기) / API 도구(받은 날짜만). API 로 바꾸면 「지난 날도」는 보지 않는다
+    return (
+      <div className="fm-tab">
+        <div className="seg" role="group" aria-label="날짜 출처">
+          <button type="button" aria-pressed={!fl.source} onClick={() => fl.source && set((r) => { stash.source = r.source; delete r.source; })}>모든 날짜</button>
+          <button type="button" aria-pressed={!!fl.source} onClick={() => !fl.source && set((r) => { r.source = stash.source ?? { tool: '', inputs: {}, list: '', value: '' }; })}>API 도구</button>
+        </div>
+        {fl.source ? <SourceTab i={i} fl={fl} raw={raw} fields={fields} set={set} date /> : <p className="help">고객은 달력에서 고르거나 「내일」 · 「12월 3일」처럼 말로 적습니다. 지난 날을 받을지는 [기본] 탭에서 정합니다.</p>}
+      </div>
+    );
+  }
   const origin = (
     <div className="seg" role="group" aria-label="보기 출처">
       <button type="button" aria-pressed={!fl.source} onClick={() => fl.source && set((r) => toManualChoices(r, stash))}>직접 입력</button>
@@ -224,7 +245,7 @@ function ChoicesTab({ i, fl, raw, fields, set }: { i: number; fl: FormField; raw
 }
 
 /** 보기를 API 도구로 불러오는 설정 — 도구, 도구 입력마다 넣을 앞 항목 · 변수, 응답 경로 셋, 0건 문구, [시험 호출] */
-function SourceTab({ i, fl, raw, fields, set }: { i: number; fl: FormField; raw: Raw; fields: FormField[]; set: (fn: (r: Raw) => void) => void }) {
+function SourceTab({ i, fl, raw, fields, set, date = false }: { i: number; fl: FormField; raw: Raw; fields: FormField[]; set: (fn: (r: Raw) => void) => void; date?: boolean }) {
   const bot = curBot(), f = curFlow();
   const k = fl.source!;
   const own = bot?.tools ?? [];
@@ -278,8 +299,14 @@ function SourceTab({ i, fl, raw, fields, set }: { i: number; fl: FormField; raw:
       {missingParent && <p className="err" role="alert">「{fl.label}」은 상위 항목 「{parent!.label}」을 API 입력에 넣어야 합니다</p>}
       <div className="lm-inline">
         <label className="f" style={{ flex: 1 }}>목록 위치(응답 경로)<input className="ctl sm mono" placeholder="예: data.items — 비우면 응답 전체" maxLength={FORM_LIMITS.sourcePath} value={k.list} onFocus={() => setSlot('list')} onChange={(e) => setSrc((s) => { s.list = e.target.value.trim(); })} /></label>
-        <label className="f" style={{ flex: 1 }}>저장값 경로<input className="ctl sm mono" placeholder="예: code" maxLength={FORM_LIMITS.sourcePath} value={k.value} onFocus={() => setSlot('value')} onChange={(e) => setSrc((s) => { s.value = e.target.value.trim(); })} /></label>
-        <label className="f" style={{ flex: 1 }}>표시명 경로<input className="ctl sm mono" placeholder="비우면 저장값" maxLength={FORM_LIMITS.sourcePath} value={k.label} onFocus={() => setSlot('label')} onChange={(e) => setSrc((s) => { s.label = e.target.value.trim(); })} /></label>
+        <label className="f" style={{ flex: 1 }}>{date ? '날짜 경로' : '저장값 경로'}<input className="ctl sm mono" placeholder={date ? '예: date' : '예: code'} maxLength={FORM_LIMITS.sourcePath} value={k.value} onFocus={() => setSlot('value')} onChange={(e) => setSrc((s) => { s.value = e.target.value.trim(); })} /></label>
+        {date ? (
+          <label className="f">날짜 형식
+            <select className="ctl sm" value={String((raw.source as Raw | undefined)?.dateFormat ?? '') || 'YYYY-MM-DD'} onChange={(e) => setSrc((s) => { if (e.target.value === 'YYYY-MM-DD') delete s.dateFormat; else s.dateFormat = e.target.value; })}>
+              {DATE_FORMATS.map((x) => <option key={x} value={x}>{x}</option>)}
+            </select>
+          </label>
+        ) : <label className="f" style={{ flex: 1 }}>표시명 경로<input className="ctl sm mono" placeholder="비우면 저장값" maxLength={FORM_LIMITS.sourcePath} value={k.label} onFocus={() => setSlot('label')} onChange={(e) => setSrc((s) => { s.label = e.target.value.trim(); })} /></label>}
       </div>
       <div className="lm-inline">
         <label className="f" style={{ flex: 1 }}>성공 조건(선택) — 응답 경로<input className="ctl sm mono" placeholder="예: result.code" maxLength={FORM_LIMITS.sourcePath} value={ok.path} onFocus={() => setSlot('ok')} onChange={(e) => setOk('path', e.target.value.trim())} /></label>
@@ -298,8 +325,8 @@ function SourceTab({ i, fl, raw, fields, set }: { i: number; fl: FormField; raw:
         <button type="button" className="btn xs" style={{ justifySelf: 'start' }} disabled={k.keep.length >= FORM_LIMITS.keep} onClick={() => setKeep((rows) => { rows.push({ path: '', key: '' }); })}>+ 추가{k.keep.length >= FORM_LIMITS.keep ? ` (${FORM_LIMITS.keep}개까지)` : ''}</button>
         <span className="help">도구 응답 값이 가리지 않고 그대로 저장됩니다. 고객 개인정보를 돌려주는 도구에는 쓰지 마세요.</span>
       </div>
-      <label className="f">0건일 때 문구(선택)<input className="ctl sm" maxLength={FORM_LIMITS.emptyText} placeholder={EMPTY_TEXT} value={k.emptyText} onChange={(e) => setSrc((s) => { if (e.target.value) s.emptyText = e.target.value; else delete s.emptyText; })} /></label>
-      <p className="help">고객이 앞 항목을 다 고르면 보기를 불러옵니다(폼 하나에서 {FORM_LIMITS.remoteCalls}번 · {FORM_LIMITS.remoteRows}개까지). 저장값은 {`{${fl.key}}`}, 표시명은 {`{${fl.key}_label}`} 에 들어갑니다. 오른쪽 미리보기에는 불러온 보기가 보이지 않습니다 — 아래 [시험 호출]이나 테스트 탭에서 확인합니다.</p>
+      <label className="f">0건일 때 문구(선택)<input className="ctl sm" maxLength={FORM_LIMITS.emptyText} placeholder={date ? DATE_EMPTY : EMPTY_TEXT} value={k.emptyText} onChange={(e) => setSrc((s) => { if (e.target.value) s.emptyText = e.target.value; else delete s.emptyText; })} /></label>
+      {date ? <p className="help">고객이 앞 항목을 다 고르면 날짜를 불러옵니다. 받은 날짜만 달력에서 진하게 누를 수 있고, 못 읽는 줄 · 겹친 날짜는 버립니다({REMOTE_DATES}개까지). 저장은 {`{${fl.key}}`}(「11/29(일)」 꼴) · {`{${fl.key}_iso}`}.</p> : <p className="help">고객이 앞 항목을 다 고르면 보기를 불러옵니다(폼 하나에서 {FORM_LIMITS.remoteCalls}번 · {FORM_LIMITS.remoteRows}개까지). 저장값은 {`{${fl.key}}`}, 표시명은 {`{${fl.key}_label}`} 에 들어갑니다. 오른쪽 미리보기에는 불러온 보기가 보이지 않습니다 — 아래 [시험 호출]이나 테스트 탭에서 확인합니다.</p>}
 
       {found && (
         <div className="fm-probe">
@@ -452,6 +479,88 @@ function CheckSection({ spec, raw }: { spec: FormSpec; raw: Raw }) {
         </>
       )}
     </section>
+  );
+}
+
+/** 주소 찾기 도구(명세 E) — 도구 · 검색어를 넣을 도구 입력 · 응답 경로(목록 · 도로명 · 우편번호 · 지번) · 성공 조건 · [시험 호출] */
+function AddressSearchTab({ i, raw, set }: { i: number; raw: Raw; set: (fn: (r: Raw) => void) => void }) {
+  const stash = (FM.stash[i] ||= {});
+  const bot = curBot();
+  const own = bot?.tools ?? [];
+  const search = raw.search && typeof raw.search === 'object' && !Array.isArray(raw.search) ? (raw.search as Raw) : null;
+  const str = (v: unknown) => (typeof v === 'string' ? v : '');
+  const k = { tool: str(search?.tool), input: str(search?.input), list: str(search?.list), road: str(search?.road), zip: str(search?.zip), sub: str(search?.sub) };
+  const okRaw = search?.ok && typeof search.ok === 'object' ? (search.ok as Raw) : {};
+  const ok = { path: str(okRaw.path), value: str(okRaw.value) };
+  const found = k.tool ? apiToolOf(k.tool, own) : undefined;
+  const setS = (fn: (s: Raw) => void) => set((r) => { r.search = r.search && typeof r.search === 'object' && !Array.isArray(r.search) ? r.search : {}; fn(r.search as Raw); });
+  const setOk = (part: 'path' | 'value', v: string) => setS((s) => { const next = { ...ok, [part]: v }; if (next.path || next.value) s.ok = next; else delete s.ok; });
+  const [slot, setSlot] = useState<PathSlot | null>(null);
+  const [query, setQuery] = useState('');
+  const [probe, setProbe] = useState<{ busy: boolean; result?: AddressProbe; error?: string }>({ busy: false });
+  const pickPath = (path: string) => { if (slot) setS((s) => putPath(s, slot, path)); else void navigator.clipboard?.writeText(path); };
+  const runProbe = async () => {
+    setProbe({ busy: true });
+    try { setProbe({ busy: false, result: await api.previewAddress(S.botId, { field: raw, query }) }); }
+    catch (e) { setProbe({ busy: false, error: e instanceof Error ? e.message : '대화 실행 서비스에 닿지 못했습니다.' }); }
+  };
+  const path = (label: string, key: 'list' | 'road' | 'zip' | 'sub', placeholder: string) => (
+    <label className="f" style={{ flex: 1 }}>{label}<input className="ctl sm mono" placeholder={placeholder} maxLength={FORM_LIMITS.sourcePath} value={k[key]} onFocus={() => setSlot(key)} onChange={(e) => setS((s) => { s[key] = e.target.value.trim(); })} /></label>
+  );
+  return (
+    <div className="fm-tab">
+      <div className="seg" role="group" aria-label="주소 입력 방식">
+        <button type="button" aria-pressed={!search} onClick={() => search && set((r) => { stash.source = r.search; delete r.search; })}>직접 입력만</button>
+        <button type="button" aria-pressed={!!search} onClick={() => !search && set((r) => { r.search = (stash.source as Raw | undefined) ?? { tool: '', input: '', list: '', road: '', zip: '', sub: '' }; })}>주소 찾기 도구</button>
+      </div>
+      {!search ? <p className="help">고객이 기본주소 · 상세주소 · 우편번호를 직접 적습니다. 주소 찾기 도구를 고르면 [주소 찾기]로 검색해 채웁니다(실제 주소 API 는 키를 넣어 API 도구로 등록한 뒤 고릅니다).</p> : (
+        <>
+          <label className="f">API 도구
+            <select className="ctl sm" value={k.tool} onChange={(e) => { const id = e.target.value; const t = apiToolOf(id, own)?.tool; setProbe({ busy: false }); setS((s) => { s.tool = id; s.input = t?.inputs.find((x) => x.req)?.label ?? t?.inputs[0]?.label ?? ''; }); }}>
+              <option value="">(고르세요)</option>
+              {own.length > 0 && <optgroup label="등록한 API 도구">{own.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>}
+              <optgroup label="예시 API 도구(흉내 응답)">{SAMPLE_TOOLS.filter((t) => !own.some((o) => o.id === t.id)).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>
+            </select>
+          </label>
+          {k.tool && !found && <p className="err">도구 「{k.tool}」가 이 봇의 API 도구에 없습니다.</p>}
+          {found && (
+            <label className="f">검색어를 넣을 도구 입력
+              <select className="ctl sm" value={k.input} onChange={(e) => setS((s) => { s.input = e.target.value; })}>
+                <option value="">(고르세요)</option>
+                {found.tool.inputs.map((x) => <option key={x.label} value={x.label}>{x.label}{x.req ? ' (필수)' : ''}</option>)}
+              </select>
+            </label>
+          )}
+          {found && found.tool.inputs.some((x) => x.req && x.label !== k.input) && <p className="err">검색어 말고 필수 입력이 있는 도구는 쓸 수 없습니다(검색어 하나만 보냅니다).</p>}
+          <div className="lm-inline">{path('목록 위치(응답 경로)', 'list', '예: results — 비우면 응답 전체')}{path('기본주소 경로', 'road', '예: road')}</div>
+          <div className="lm-inline">{path('우편번호 경로', 'zip', '예: zip')}{path('보조 표시(지번) 경로', 'sub', '예: jibun')}</div>
+          <div className="lm-inline">
+            <label className="f" style={{ flex: 1 }}>성공 조건(선택) — 응답 경로<input className="ctl sm mono" placeholder="예: result.code" maxLength={FORM_LIMITS.sourcePath} value={ok.path} onFocus={() => setSlot('ok')} onChange={(e) => setOk('path', e.target.value.trim())} /></label>
+            <label className="f" style={{ flex: 1 }}>값<input className="ctl sm mono" placeholder="예: 0000" maxLength={100} value={ok.value} onChange={(e) => setOk('value', e.target.value)} /></label>
+          </div>
+          <p className="help">성공 조건을 비우면 2xx 이고 목록이 배열이면 성공입니다. 고객은 두 글자 이상 적어 찾고(폼 하나에서 보기 조회와 합쳐 {FORM_LIMITS.remoteCalls}번까지), 결과는 {ADDRESS_ROWS}개까지 보입니다. 검색어는 대화 기록에 남지 않습니다.</p>
+          {found && (
+            <div className="fm-probe">
+              <span className="help" style={{ fontWeight: 600 }}>시험 호출 — 시험 값은 저장하지 않습니다</span>
+              <div className="lm-inline">
+                <label className="f" style={{ flex: 1 }}>검색어<input className="ctl sm" value={query} maxLength={ADDRESS_QUERY} placeholder="예: 판교" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void runProbe(); } }} /></label>
+              </div>
+              <button type="button" className="btn xs" style={{ justifySelf: 'start' }} disabled={probe.busy || query.trim().length < 2} onClick={() => void runProbe()}>{probe.busy ? '부르는 중…' : '시험 호출'}</button>
+              {probe.error && <p className="err" role="alert">{probe.error}</p>}
+              {probe.result && (
+                <div className="fm-probe-out" role="status">
+                  <b className={probe.result.state === 'error' ? 'bad' : ''}>{probe.result.state === 'ok' ? `주소 ${probe.result.count}건` : probe.result.state === 'empty' ? '0건' : probe.result.state === 'wait' ? '검색어가 짧습니다' : '오류'}</b>
+                  {probe.result.text && <span className="help">고객 문구: {probe.result.text}</span>}
+                  {probe.result.why && <span className="help">까닭: {probe.result.why}</span>}
+                  {(probe.result.rows ?? []).length > 0 && <ol>{probe.result.rows!.map((r, j) => <li key={j}>{r.road}{r.sub && <span className="help"> · {r.sub}</span>}{r.zip && <code> {r.zip}</code>}</li>)}</ol>}
+                </div>
+              )}
+              {probe.result?.body !== undefined && <BodyTree body={probe.result.body} cut={!!probe.result.bodyCut} status={probe.result.status} slot={slot} onPick={pickPath} />}
+            </div>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 
