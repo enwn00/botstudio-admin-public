@@ -37,6 +37,8 @@ export type PreviewInput =
   | { type: 'check_code'; field: string; code: string }
   /** 입력 폼 API 항목의 보기 조회 — values 는 그 항목이 쓰는 이 폼 항목 값 */
   | { type: 'form_options'; field: string; values: Record<string, string> }
+  /** 입력 폼 주소 항목의 주소 찾기 — 조회만 */
+  | { type: 'form_address'; field: string; query: string }
   | { type: 'pick'; index: number };
 
 export interface ClassifyResult {
@@ -136,6 +138,19 @@ export function loadTestOptions(t: TestSession, field: string, values: Record<st
     const base = t.view;
     if (!t.id || SESS.test !== t || base?.wait?.type !== 'form') return false;
     const next = await api.previewInput(t.botId, t.id, { input: { type: 'form_options', field, values }, toolResults });
+    if (SESS.test !== t || t.view !== base) return false;
+    t.view = next;
+    emit();
+    return true;
+  });
+}
+
+/** 입력 폼 주소 찾기(form_address) — 보기 조회와 같은 줄로 보내고, 그 사이 대화가 바뀌었으면 버린다(false) */
+export function loadTestAddress(t: TestSession, field: string, query: string, toolResults: Record<string, string>): Promise<boolean> {
+  return t.queue.run(async () => {
+    const base = t.view;
+    if (!t.id || SESS.test !== t || base?.wait?.type !== 'form') return false;
+    const next = await api.previewInput(t.botId, t.id, { input: { type: 'form_address', field, query }, toolResults });
     if (SESS.test !== t || t.view !== base) return false;
     t.view = next;
     emit();
