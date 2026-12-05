@@ -120,7 +120,7 @@ export default function SettingsModal({ title, summary, onCancel, onDone, childr
  * 고객 화면 미리보기 — 실행 서비스가 실제로 그린 메시지(목록 · 봇 말 · 안내)를 그린다. 미리보기에서는 누를 수 없다.
  * 웹 콘텐츠는 시트로 열리는 것도 그 자리에 펼쳐 보인다. 입력 폼의 메시지 모양이 생기면 여기에 더한다
  */
-export function PreviewPane({ state, empty, note }: { state: PreviewState; empty: string; note?: ReactNode }) {
+export function PreviewPane({ state, empty, note, formStep }: { state: PreviewState; empty: string; note?: ReactNode; /** 단계형 폼 — 보일 단계(설정 창에서 펼친 단계) */ formStep?: number }) {
   return (
     <>
       <h3>고객 화면 미리보기 <span className="help" role="status">{state.busy ? '그리는 중…' : state.port ? `나간 출구 「${state.port}」` : ''}</span></h3>
@@ -128,7 +128,7 @@ export function PreviewPane({ state, empty, note }: { state: PreviewState; empty
         {state.error ? <p className="sysline err" role="alert">{state.error}</p> : state.messages.map((m) => (m.type === 'list'
           ? <ListView key={m.index} m={m} waiting={false} />
           : m.type === 'web' ? <WebView key={m.index} m={m} inline />
-          : m.type === 'form' ? <PreviewForm key={m.index} m={m} />
+          : m.type === 'form' ? <PreviewForm key={m.index} m={m} step={formStep} />
           : m.type === 'bot' ? <div key={m.index} className="bot">{m.text}</div> : m.type === 'notice' ? <div key={m.index} className="sysline">{m.text}</div> : null))}
         {!state.error && !state.busy && !state.messages.length && <p className="help">{empty}</p>}
       </div>
@@ -138,8 +138,8 @@ export function PreviewPane({ state, empty, note }: { state: PreviewState; empty
 }
 
 /** 설정 창의 폼 미리보기 — 고객 채팅창과 같은 부품으로 그리고, 친 값은 이 창에만 둔다(서버로 보내지 않는다) */
-function PreviewForm({ m }: { m: FormMessage }) {
+function PreviewForm({ m, step }: { m: FormMessage; step?: number }) {
   const [values, setValues] = useState<Record<string, string>>(() => ({ ...m.values }));
   const [codes, setCodes] = useState<Record<string, string>>({});
-  return <FormView m={m} active inline values={values} codes={codes} onValue={(k, v) => setValues((x) => ({ ...x, [k]: v }))} onCode={(k, c) => setCodes((x) => ({ ...x, [k]: c }))} />;
+  return <FormView m={m} active inline previewStep={step} values={values} codes={codes} onValue={(k, v) => setValues((x) => ({ ...x, [k]: v }))} onCode={(k, c) => setCodes((x) => ({ ...x, [k]: c }))} />;
 }

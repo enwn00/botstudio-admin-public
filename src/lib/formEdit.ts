@@ -16,6 +16,8 @@ export const FM = {
   /** 펼친 항목(열 때는 모두 접힘) */
   openIdx: -1,
   tab: 'basic' as FieldTab,
+  /** 펼친 단계(단계형 시트) — 미리보기가 이 단계를 보인다 */
+  openStep: -1,
   /** 선택지 칸에 쓴 글 — 틀린 줄도 지우지 않고 그대로 둔다(저장되는 것은 읽힌 줄만) */
   choiceText: {} as Record<number, string>,
   /** 보기 출처를 바꿀 때 숨겨 둔 쪽 설정(항목 차례마다) — 되돌리면 다시 쓴다. 노드에는 넣지 않는다 */
@@ -27,7 +29,7 @@ export interface Stash { choices?: unknown; options?: unknown; source?: unknown 
 const nodeOf = (): GNode | undefined => curFlow()?.graph.nodes.find((n) => n.id === FM.nodeId);
 
 export function openFormEdit(n: GNode) {
-  Object.assign(FM, { open: true, nodeId: n.id, title: n.title, draft: clone(n.cfg) as Cfg, openIdx: -1, tab: 'basic', choiceText: {}, stash: {} });
+  Object.assign(FM, { open: true, nodeId: n.id, title: n.title, draft: clone(n.cfg) as Cfg, openIdx: -1, openStep: -1, tab: 'basic', choiceText: {}, stash: {} });
   formPreview.reset();
   emit();
   scheduleFormPreview(0);

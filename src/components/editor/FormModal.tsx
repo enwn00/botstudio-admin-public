@@ -11,6 +11,7 @@ import { MASK_LABELS, type MaskType } from '@/lib/mask';
 import { allVars } from '@/lib/rules';
 import { TREE_LIMITS, putPath, slotLabel, treeRows, type PathSlot } from '@/lib/sourcePath';
 import { S, curBot, curFlow, emit } from '@/lib/store';
+import { stepIndex } from '@/components/form/steps';
 import SettingsModal, { PreviewPane } from './SettingsModal';
 
 type Raw = Record<string, unknown>;
@@ -19,7 +20,30 @@ const DATE_EMPTY = '고를 수 있는 날짜가 없어요.';
 /** 미리보기의 폼 메시지에 지금 고르고 있는 표시 방식을 입힌다 — 저장 전에도 시트 모양으로 보이게 */
 function withDisplay(state: typeof formPreview.state, c: Raw): typeof formPreview.state {
   const display = c.display === 'sheet' ? 'sheet' : 'card', open = c.open === 'auto' ? 'auto' : 'button';
-  return { ...state, messages: state.messages.map((m) => (m.type === 'form' ? { ...m, display, open } : m)) };
+  const steps = display === 'sheet' ? rawSteps(c).map((x) => ({ title: String(x.title ?? ''), desc: String(x.desc ?? ''), keys: stepKeys(x) })) : [];
+  const step = steps.length ? { steps, step: 0 } : { steps: undefined, step: undefined };
+  return { ...state, messages: state.messages.map((m) => (m.type === 'form' ? { ...m, display, open, ...step } : m)) };
+}
+
+/** 단계 상한(계약 1장) — form.ts FORM_LIMITS 에 steps · stepTitle · stepDesc 가 들어오면 그 값을 쓴다 */
+const STEP_LIMITS = { steps: 5, title: 40, desc: 200 };
+const rawSteps = (c: Raw): Raw[] => (Array.isArray(c.steps) ? c.steps.filter((x) => x && typeof x === 'object' && !Array.isArray(x)) : []) as Raw[];
+const stepKeys = (x: Raw): string[] => (Array.isArray(x.keys) ? x.keys.filter((k): k is string => typeof k === 'string') : []);
+/** 단계마다 항목 이름을 폼 항목 차례로 맞추고, 없는 항목 · 앞 단계에 이미 든 항목은 뺀다(항목 이동 · 삭제 · 이름 바꾸기 뒤) */
+function syncSteps(d: Raw) {
+  if (!Array.isArray(d.steps)) return;
+  const order = (Array.isArray(d.fields) ? d.fields : []).map((x: Raw) => String(x.key));
+  const seen = new Set<string>();
+  for (const x of rawSteps(d)) {
+    const mine = new Set(stepKeys(x));
+    x.keys = order.filter((k: string) => mine.has(k) && !seen.has(k));
+    (x.keys as string[]).forEach((k) => seen.add(k));
+  }
+}
+/** 항목 한 개를 j 단계로 옮긴다(다른 단계에서는 뺀다) */
+export function putInStep(d: Raw, key: string, j: number) {
+  rawSteps(d).forEach((x, i) => { x.keys = stepKeys(x).filter((k) => k !== key); if (i === j) (x.keys as string[]).push(key); });
+  syncSteps(d);
 }
 const OPS: [string, string][] = [['eq', '이 값이면'], ['ne', '이 값이 아니면'], ['in', '그중 하나면'], ['not_empty', '값이 있으면'], ['empty', '비어 있으면']];
 
@@ -31,8 +55,8 @@ export default function FormModal() {
   const spec = formSpec(c);
   const errors = formCfgErrors(c, `「${FM.title}」`);
   const set = (i: number, fn: (r: Raw) => void) => setFormDraft((d) => fn(d.fields[i]));
-  const move = (i: number, by: number) => setFormDraft((d) => { const j = i + by; if (j < 0 || j >= d.fields.length) return; [d.fields[i], d.fields[j]] = [d.fields[j], d.fields[i]]; FM.openIdx = FM.openIdx === i ? j : FM.openIdx; FM.choiceText = {}; FM.stash = {}; });
-  const remove = (i: number) => setFormDraft((d) => { d.fields.splice(i, 1); FM.openIdx = -1; FM.choiceText = {}; FM.stash = {}; });
+  const move = (i: number, by: number) => setFormDraft((d) => { const j = i + by; if (j < 0 || j >= d.fields.length) return; [d.fields[i], d.fields[j]] = [d.fields[j], d.fields[i]]; FM.openIdx = FM.openIdx === i ? j : FM.openIdx; FM.choiceText = {}; FM.stash = {}; syncSteps(d); });
+  const remove = (i: number) => setFormDraft((d) => { d.fields.splice(i, 1); FM.openIdx = -1; FM.choiceText = {}; FM.stash = {}; syncSteps(d); });
   const add = () => setFormDraft((d) => {
     d.fields = Array.isArray(d.fields) ? d.fields : [];
     let k = d.fields.length + 1;
@@ -41,10 +65,15 @@ export default function FormModal() {
     FM.openIdx = d.fields.length - 1; FM.tab = 'basic';
   });
 
+  const sheet = c.display === 'sheet';
+  const steps = sheet ? rawSteps(c) : [];
+  const at = steps.length ? stepIndex(steps.map((x) => ({ title: '', desc: '', keys: stepKeys(x) })), spec.fields.map((x) => x.key)) : {};
+  const openKey = spec.fields[FM.openIdx]?.key;
+  const formStep = !steps.length ? undefined : FM.openStep >= 0 ? FM.openStep : openKey !== undefined ? at[openKey] : undefined;
   return (
     <SettingsModal title={`입력 폼 설정 · ${FM.title}`} summary={formSummaryOf(c)} onCancel={cancelFormEdit} onDone={commitFormEdit} saved={c} limitBytes={FORM_LIMITS.cfgBytes} errors={errors}
       onImport={(cfg) => (!Array.isArray(cfg.fields) ? '입력 폼 설정 창에서 복사한 설정이 아닙니다(입력 항목이 없음).' : (setFormDraft((d) => { Object.keys(d).forEach((k) => delete d[k]); Object.assign(d, cfg); FM.openIdx = -1; FM.choiceText = {}; FM.stash = {}; }), null))}
-      preview={<PreviewPane state={withDisplay(formPreview.state, c)} empty="입력 항목을 넣으면 고객에게 보일 폼이 여기에 보입니다." note={<> 미리보기의 [확인]은 보내지 않습니다 — 인증 · 저장은 테스트 탭에서 확인합니다.</>} />}>
+      preview={<PreviewPane state={withDisplay(formPreview.state, c)} formStep={formStep} empty="입력 항목을 넣으면 고객에게 보일 폼이 여기에 보입니다." note={<> 미리보기의 [확인]은 보내지 않습니다 — 인증 · 저장은 테스트 탭에서 확인합니다.</>} />}>
 
       <section className="lm-sec" aria-labelledby="fm-s1">
         <h3 id="fm-s1"><span className="no">1</span>화면 설정</h3>
@@ -67,19 +96,24 @@ export default function FormModal() {
             </span>
           )}
         </div>
+        {!sheet && rawSteps(c).length > 0 && <p className="err">단계는 전체 화면 시트에서만 쓸 수 있습니다 — 시트로 돌리거나 「단계와 입력 항목」을 다시 나누세요.</p>}
         {c.display === 'sheet' && <p className="help">채팅에는 입구 카드([작성하기])가 보이고, 누르면 채팅창 전체를 덮는 시트로 엽니다. 닫기(×)는 잠시 닫기라 적은 값이 남고, [취소]는 「그만둘까요?」를 물은 뒤 「나가기」 출구로 갑니다.{c.open === 'auto' ? ' 「바로」는 폼이 처음 보일 때 한 번만 자동으로 엽니다.' : ''}</p>}
         <label className="chk"><input type="checkbox" checked={c.echo !== false} onChange={(e) => setFormDraft((d) => { d.echo = e.target.checked; })} /> 낸 값을 고객 말풍선으로 남기기 <span className="help">— 끄면 「입력을 마쳤어요」 카드만 남습니다. 가린 항목은 가린 값으로 남습니다</span></label>
       </section>
 
       <section className="lm-sec" aria-labelledby="fm-s2">
-        <h3 id="fm-s2"><span className="no">2</span>입력 항목 <span className="help" style={{ fontWeight: 400 }}>{spec.fields.length} / {FORM_LIMITS.fields}개 · 누르면 펼칩니다</span></h3>
+        <h3 id="fm-s2"><span className="no">2</span>{sheet ? '단계와 입력 항목' : '입력 항목'} <span className="help" style={{ fontWeight: 400 }}>{spec.fields.length} / {FORM_LIMITS.fields}개 · 누르면 펼칩니다</span></h3>
+        {sheet && <StepsBlock c={c} spec={spec} at={at} />}
         <div className="fm-list">
           {spec.fields.map((fl, i) => <FieldCard key={i} i={i} fl={fl} raw={raws[i]} fields={spec.fields} set={(fn) => set(i, fn)} move={move} remove={remove} />)}
         </div>
         {spec.fields.length < FORM_LIMITS.fields && <button type="button" className="btn xs" style={{ justifySelf: 'start' }} onClick={add}>+ 입력 항목 추가</button>}
       </section>
 
-      <CheckSection spec={spec} raw={(c.check && typeof c.check === 'object' ? c.check : {}) as Raw} />
+      <section className="lm-sec" aria-labelledby="fm-s3">
+        <h3 id="fm-s3"><span className="no">3</span>제출 시 검증 <span className="help" style={{ fontWeight: 400 }}>선택 — {steps.length ? '마지막 [저장]을 누르면 단계 검증 뒤에' : '[확인]을 누르면'} API 도구로 낸 값을 확인합니다</span></h3>
+        <CheckFields k={spec.check} raw={(c.check && typeof c.check === 'object' ? c.check : {}) as Raw} write={(fn) => setFormDraft((d) => fn(d))} inputKeys={spec.fields.map((x) => x.key)} msgFields={spec.fields} />
+      </section>
     </SettingsModal>
   );
 }
@@ -122,6 +156,8 @@ function FieldCard({ i, fl, raw, fields, set, move, remove }: { i: number; fl: F
 function BasicTab({ fl, raw, set }: { fl: FormField; raw: Raw; set: (fn: (r: Raw) => void) => void }) {
   const masks = MASKS_BY_TYPE[fl.type] ?? [];
   const vars = [...derivedVars(fl), ...keepVars({ fields: [fl] })];
+  const steps = FM.draft.display === 'sheet' ? rawSteps(FM.draft) : [];
+  const stepOf = steps.findIndex((x) => stepKeys(x).includes(fl.key));
   return (
     <div className="fm-tab">
       <div className="lm-inline">
@@ -137,7 +173,15 @@ function BasicTab({ fl, raw, set }: { fl: FormField; raw: Raw; set: (fn: (r: Raw
         </label>
       </div>
       <div className="lm-inline">
-        <label className="f" style={{ flex: 1 }}>저장 이름(변수)<VarPicker value={fl.key} onChange={(v) => set((r) => { r.key = v; })} /></label>
+        <label className="f" style={{ flex: 1 }}>저장 이름(변수)<VarPicker value={fl.key} onChange={(v) => { const old = fl.key; set((r) => { r.key = v; }); setFormDraft((d) => { rawSteps(d).forEach((x) => { x.keys = stepKeys(x).map((k) => (k === old ? v : k)); }); syncSteps(d); }); }} /></label>
+        {steps.length > 0 && (
+          <label className="f">단계
+            <select className="ctl sm" value={stepOf} onChange={(e) => setFormDraft((d) => putInStep(d, fl.key, Number(e.target.value)))}>
+              {stepOf < 0 && <option value={-1}>고르지 않음(마지막 단계)</option>}
+              {steps.map((x, j) => <option key={j} value={j}>{j + 1}단계{x.title ? ` · ${String(x.title)}` : ''}</option>)}
+            </select>
+          </label>
+        )}
         {fl.type !== 'consent' && fl.type !== 'phone_verify' && <label className="f" style={{ flex: 1 }}>흐린 안내(선택)<input className="ctl sm" maxLength={FORM_LIMITS.hint} value={fl.hint} onChange={(e) => set((r) => { r.hint = e.target.value; })} /></label>}
       </div>
       {fl.type !== 'phone_verify' && <label className="chk"><input type="checkbox" checked={fl.required} onChange={(e) => set((r) => { r.required = e.target.checked; })} /> 필수 {fl.type === 'consent' && <span className="help">— 동의해야 낼 수 있습니다</span>}</label>}
@@ -403,20 +447,22 @@ function LinkTab({ fl, raw, earlier, earlierPicks, set }: { fl: FormField; raw: 
 }
 
 /** 저장 이름 고르기 — 「봇 전체 변수」와 「이 흐름 변수」 두 묶음. 목록에 없는 새 이름도 적을 수 있다 */
-/** ③ 제출 시 검증 — [확인]을 누르면 API 도구로 낸 값을 확인한다(판정은 실행 서비스). 도구를 고르지 않으면 검증하지 않는다 */
-function CheckSection({ spec, raw }: { spec: FormSpec; raw: Raw }) {
+/**
+ * 검증 설정(③ 제출 시 검증 · 단계 검증이 같이 쓴다) — 버튼을 누르면 API 도구로 낸 값을 확인한다(판정은 실행 서비스). 도구를 고르지 않으면 검증하지 않는다.
+ * write 는 check 를 가진 쪽(폼 설정 또는 단계 한 줄)을 고친다. inputKeys = 도구에 넘길 수 있는 항목, msgFields = 실패 문구를 보일 수 있는 항목
+ */
+function CheckFields({ k, raw, write, inputKeys, msgFields }: { k: FormSpec['check']; raw: Raw; write: (fn: (holder: Raw) => void) => void; inputKeys: string[]; msgFields: FormField[] }) {
   const bot = curBot(), f = curFlow();
-  const k = spec.check;
+  const spec = formSpec(FM.draft);
   const found = k ? apiToolOf(k.tool, bot?.tools ?? []) : undefined;
-  const setCheck = (fn: (r: Raw) => void) => setFormDraft((d) => { d.check = d.check && typeof d.check === 'object' && !Array.isArray(d.check) ? d.check : {}; fn(d.check); });
+  const setCheck = (fn: (r: Raw) => void) => write((d) => { d.check = d.check && typeof d.check === 'object' && !Array.isArray(d.check) ? d.check : {}; fn(d.check as Raw); });
   const own = bot?.tools ?? [];
   const flowVars = f ? Object.values(allVars(f)).filter((v) => !v.sys && !spec.fields.some((x) => x.key === v.key)).map((v) => v.key).sort() : [];
   const map = (Array.isArray(raw.map) ? raw.map : []) as Raw[];
   return (
-    <section className="lm-sec" aria-labelledby="fm-s3">
-      <h3 id="fm-s3"><span className="no">3</span>제출 시 검증 <span className="help" style={{ fontWeight: 400 }}>선택 — [확인]을 누르면 API 도구로 낸 값을 확인합니다</span></h3>
+    <>
       <label className="f">API 도구
-        <select className="ctl sm" value={k?.tool ?? ''} onChange={(e) => setFormDraft((d) => {
+        <select className="ctl sm" value={k?.tool ?? ''} onChange={(e) => write((d) => {
           if (!e.target.value) { delete d.check; return; }
           d.check = { ...(d.check && typeof d.check === 'object' ? d.check : {}), tool: e.target.value, inputs: {} };
         })}>
@@ -434,7 +480,7 @@ function CheckSection({ spec, raw }: { spec: FormSpec; raw: Raw }) {
               <label key={i.label} className="f"><span>{i.label}{i.req && <> <span className="req">필수</span></>}</span>
                 <select className="ctl sm" value={k.inputs[i.label] ?? ''} onChange={(e) => setCheck((r) => { const inputs = (r.inputs && typeof r.inputs === 'object' ? r.inputs : {}) as Raw; if (e.target.value) inputs[i.label] = e.target.value; else delete inputs[i.label]; r.inputs = inputs; })}>
                   <option value="">넘기지 않음</option>
-                  <optgroup label="이 폼의 항목">{spec.fields.flatMap((x) => [x.key, ...derivedVars(x).map((d) => d.key)]).map((key) => <option key={key} value={key}>{key}</option>)}</optgroup>
+                  <optgroup label="이 폼의 항목">{spec.fields.filter((x) => inputKeys.includes(x.key)).flatMap((x) => [x.key, ...derivedVars(x).map((d) => d.key)]).map((key) => <option key={key} value={key}>{key}</option>)}</optgroup>
                   {flowVars.length > 0 && <optgroup label="앞에서 만든 변수">{flowVars.map((key) => <option key={key} value={key}>{key}</option>)}</optgroup>}
                 </select>
               </label>
@@ -454,7 +500,7 @@ function CheckSection({ spec, raw }: { spec: FormSpec; raw: Raw }) {
             <label className="f">문구를 보일 곳
               <select className="ctl sm" value={k.field} onChange={(e) => setCheck((r) => { if (e.target.value) r.field = e.target.value; else delete r.field; })}>
                 <option value="">확인 버튼 위</option>
-                {spec.fields.map((x) => <option key={x.key} value={x.key}>「{x.label}」 아래</option>)}
+                {msgFields.map((x) => <option key={x.key} value={x.key}>「{x.label}」 아래</option>)}
               </select>
             </label>
             <label className="f" style={{ maxWidth: 160 }}>업무 실패 횟수<input className="ctl sm" type="number" min={1} max={FORM_LIMITS.checkTries} placeholder={String(CHECK_DEFAULTS.maxTries)} value={raw.maxTries === undefined ? '' : Number(raw.maxTries)} onChange={(e) => setCheck((r) => { if (e.target.value === '') delete r.maxTries; else r.maxTries = Math.trunc(Number(e.target.value)); })} /></label>
@@ -473,7 +519,61 @@ function CheckSection({ spec, raw }: { spec: FormSpec; raw: Raw }) {
           </div>
         </>
       )}
-    </section>
+    </>
+  );
+}
+
+/**
+ * 단계(시트 전용, 명세 G) — 단계마다 제목 · 안내 · 이 단계 검증. 어느 항목이 어느 단계인지는 항목 [기본] 탭의 「단계」에서 고른다.
+ * 단계를 펼치면 미리보기도 그 단계를 보인다. 단계를 지우면 그 항목은 고르지 않은 상태(마지막 단계에 보임)가 된다
+ */
+function StepsBlock({ c, spec, at }: { c: Raw; spec: FormSpec; at: Record<string, number> }) {
+  const steps = rawSteps(c);
+  const setStep = (j: number, fn: (x: Raw) => void) => setFormDraft((d) => fn(d.steps[j]));
+  const add = () => setFormDraft((d) => {
+    const first = !rawSteps(d).length;
+    d.steps = first ? [] : d.steps;
+    d.steps.push({ title: '', desc: '', keys: first ? spec.fields.map((x) => x.key) : [] });
+    FM.openStep = d.steps.length - 1; FM.openIdx = -1;
+  });
+  const drop = (j: number) => setFormDraft((d) => { d.steps.splice(j, 1); if (!d.steps.length) delete d.steps; FM.openStep = -1; });
+  const loose = spec.fields.filter((x) => !steps.some((st) => stepKeys(st).includes(x.key)));
+  return (
+    <div className="fm-list">
+      {!steps.length && <p className="help">항목이 많으면 단계로 나눠 한 화면에 몇 개씩 보일 수 있습니다. 고객은 [다음]으로 넘기고, 단계마다 API 도구로 확인할 수 있습니다.</p>}
+      {steps.map((st, j) => {
+        const open = FM.openStep === j;
+        const keys = stepKeys(st);
+        const here = spec.fields.filter((x) => at[x.key] === j);
+        const title = String(st.title ?? '');
+        const check = st.check && typeof st.check === 'object' && !Array.isArray(st.check) ? (st.check as Raw) : undefined;
+        return (
+          <div key={j} className={'fm-item' + (open ? ' open' : '')}>
+            <div className="fm-head">
+              <button type="button" className="fm-toggle" aria-expanded={open} onClick={() => { FM.openStep = open ? -1 : j; FM.openIdx = -1; emit(); }}>
+                <span className="fm-no">{j + 1}단계</span><b>{title || '(제목 없음)'}</b>
+                <span className="chip">항목 {here.length}개</span>{check && <span className="chip">단계 검증</span>}
+              </button>
+              <div className="mini-btns">
+                <button type="button" aria-label={`${j + 1}단계 지우기`} onClick={() => drop(j)}>×</button>
+              </div>
+            </div>
+            {open && (
+              <div className="fm-body">
+                <label className="f">단계 제목<input className="ctl sm" maxLength={STEP_LIMITS.title} placeholder="예: 기본 정보" value={title} onChange={(e) => setStep(j, (x) => { x.title = e.target.value; })} /></label>
+                <label className="f">안내(선택)<input className="ctl sm" maxLength={STEP_LIMITS.desc} value={String(st.desc ?? '')} onChange={(e) => setStep(j, (x) => { x.desc = e.target.value; })} /></label>
+                <p className="help">이 단계 항목: {here.length ? here.map((x) => `「${x.label}」`).join(' · ') : '없음'} — 항목의 [기본] 탭 「단계」에서 바꿉니다.{keys.length < here.length ? ' 단계를 고르지 않은 항목은 마지막 단계에 보입니다.' : ''}</p>
+                <div className="f">이 단계 검증(선택) <span className="help">— [다음]을 누르면 이 단계 값을 API 도구로 확인합니다. 통과 값을 이 폼의 글자 · 숫자 항목 이름으로 받으면 그 값을 고쳐 넣습니다</span></div>
+                <CheckFields k={check ? formSpec({ ...c, check }).check : null} raw={check ?? {}} write={(fn) => setStep(j, fn)}
+                  inputKeys={spec.fields.filter((x) => at[x.key] <= j).map((x) => x.key)} msgFields={here} />
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {loose.length > 0 && steps.length > 0 && <p className="help">단계를 고르지 않은 항목 {loose.length}개({loose.map((x) => `「${x.label}」`).join(' · ')})는 마지막 단계에 보입니다. 공개 전에 단계를 골라 주세요.</p>}
+      {steps.length < STEP_LIMITS.steps && <button type="button" className="btn xs" style={{ justifySelf: 'start' }} onClick={add}>{steps.length ? '+ 단계 추가' : '+ 단계로 나누기'}</button>}
+    </div>
   );
 }
 
