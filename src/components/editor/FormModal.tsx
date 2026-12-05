@@ -4,7 +4,7 @@
 // [편집 완료]는 노드에 넣고 닫기만 한다(서버 저장은 편집기의 [저장]). [변경 취소]는 열 때의 값으로 되돌린다.
 import { useState } from 'react';
 import { FIELD_TYPES, SAMPLE_TOOLS, apiToolOf } from '@/lib/catalog';
-import { CHECK_DEFAULTS, EMPTY_TEXT, FORM_LIMITS, MASKS_BY_TYPE, PICK_TYPES, VERIFY_DEFAULTS, derivedVars, formCfgErrors, formSpec, keepVars, type FormField, type FormSpec } from '@/lib/form';
+import { CHECK_DEFAULTS, DATE_FORMATS, EMPTY_TEXT, FORM_LIMITS, MASKS_BY_TYPE, PICK_TYPES, VERIFY_DEFAULTS, derivedVars, formCfgErrors, formSpec, keepVars, type FormField, type FormSpec } from '@/lib/form';
 import { api, type AddressProbe, type OptionsProbe } from '@/lib/api';
 import { FM, applyChoices, cancelFormEdit, choicesText, commitFormEdit, formPreview, formSummaryOf, pickSourceTool, readChoiceLines, setFormDraft, toApiSource, toManualChoices, type FieldTab } from '@/lib/formEdit';
 import { MASK_LABELS, type MaskType } from '@/lib/mask';
@@ -14,12 +14,7 @@ import { S, curBot, curFlow, emit } from '@/lib/store';
 import SettingsModal, { PreviewPane } from './SettingsModal';
 
 type Raw = Record<string, unknown>;
-const DATE_FORMATS = ['YYYY-MM-DD', 'YYYYMMDD', 'YYYY.MM.DD', 'YYYY/MM/DD'] as const;
 const DATE_EMPTY = '고를 수 있는 날짜가 없어요.';
-/** 받은 날짜 상한(계약 FORM_LIMITS.remoteDates — 백엔드가 form.ts 에 더하면 그것을 쓴다) */
-const REMOTE_DATES = 366;
-/** 주소 찾기 검색어 · 결과 상한(계약 FORM_LIMITS.addressQuery · addressRows) */
-const ADDRESS_QUERY = 60, ADDRESS_ROWS = 20;
 
 /** 미리보기의 폼 메시지에 지금 고르고 있는 표시 방식을 입힌다 — 저장 전에도 시트 모양으로 보이게 */
 function withDisplay(state: typeof formPreview.state, c: Raw): typeof formPreview.state {
@@ -302,7 +297,7 @@ function SourceTab({ i, fl, raw, fields, set, date = false }: { i: number; fl: F
         <label className="f" style={{ flex: 1 }}>{date ? '날짜 경로' : '저장값 경로'}<input className="ctl sm mono" placeholder={date ? '예: date' : '예: code'} maxLength={FORM_LIMITS.sourcePath} value={k.value} onFocus={() => setSlot('value')} onChange={(e) => setSrc((s) => { s.value = e.target.value.trim(); })} /></label>
         {date ? (
           <label className="f">날짜 형식
-            <select className="ctl sm" value={String((raw.source as Raw | undefined)?.dateFormat ?? '') || 'YYYY-MM-DD'} onChange={(e) => setSrc((s) => { if (e.target.value === 'YYYY-MM-DD') delete s.dateFormat; else s.dateFormat = e.target.value; })}>
+            <select className="ctl sm" value={k.dateFormat || 'YYYY-MM-DD'} onChange={(e) => setSrc((s) => { if (e.target.value === 'YYYY-MM-DD') delete s.dateFormat; else s.dateFormat = e.target.value; })}>
               {DATE_FORMATS.map((x) => <option key={x} value={x}>{x}</option>)}
             </select>
           </label>
@@ -326,7 +321,7 @@ function SourceTab({ i, fl, raw, fields, set, date = false }: { i: number; fl: F
         <span className="help">도구 응답 값이 가리지 않고 그대로 저장됩니다. 고객 개인정보를 돌려주는 도구에는 쓰지 마세요.</span>
       </div>
       <label className="f">0건일 때 문구(선택)<input className="ctl sm" maxLength={FORM_LIMITS.emptyText} placeholder={date ? DATE_EMPTY : EMPTY_TEXT} value={k.emptyText} onChange={(e) => setSrc((s) => { if (e.target.value) s.emptyText = e.target.value; else delete s.emptyText; })} /></label>
-      {date ? <p className="help">고객이 앞 항목을 다 고르면 날짜를 불러옵니다. 받은 날짜만 달력에서 진하게 누를 수 있고, 못 읽는 줄 · 겹친 날짜는 버립니다({REMOTE_DATES}개까지). 저장은 {`{${fl.key}}`}(「11/29(일)」 꼴) · {`{${fl.key}_iso}`}.</p> : <p className="help">고객이 앞 항목을 다 고르면 보기를 불러옵니다(폼 하나에서 {FORM_LIMITS.remoteCalls}번 · {FORM_LIMITS.remoteRows}개까지). 저장값은 {`{${fl.key}}`}, 표시명은 {`{${fl.key}_label}`} 에 들어갑니다. 오른쪽 미리보기에는 불러온 보기가 보이지 않습니다 — 아래 [시험 호출]이나 테스트 탭에서 확인합니다.</p>}
+      {date ? <p className="help">고객이 앞 항목을 다 고르면 날짜를 불러옵니다. 받은 날짜만 달력에서 진하게 누를 수 있고, 못 읽는 줄 · 겹친 날짜는 버립니다({FORM_LIMITS.remoteDates}개까지). 저장은 {`{${fl.key}}`}(「11/29(일)」 꼴) · {`{${fl.key}_iso}`}.</p> : <p className="help">고객이 앞 항목을 다 고르면 보기를 불러옵니다(폼 하나에서 {FORM_LIMITS.remoteCalls}번 · {FORM_LIMITS.remoteRows}개까지). 저장값은 {`{${fl.key}}`}, 표시명은 {`{${fl.key}_label}`} 에 들어갑니다. 오른쪽 미리보기에는 불러온 보기가 보이지 않습니다 — 아래 [시험 호출]이나 테스트 탭에서 확인합니다.</p>}
 
       {found && (
         <div className="fm-probe">
@@ -538,12 +533,12 @@ function AddressSearchTab({ i, raw, set }: { i: number; raw: Raw; set: (fn: (r: 
             <label className="f" style={{ flex: 1 }}>성공 조건(선택) — 응답 경로<input className="ctl sm mono" placeholder="예: result.code" maxLength={FORM_LIMITS.sourcePath} value={ok.path} onFocus={() => setSlot('ok')} onChange={(e) => setOk('path', e.target.value.trim())} /></label>
             <label className="f" style={{ flex: 1 }}>값<input className="ctl sm mono" placeholder="예: 0000" maxLength={100} value={ok.value} onChange={(e) => setOk('value', e.target.value)} /></label>
           </div>
-          <p className="help">성공 조건을 비우면 2xx 이고 목록이 배열이면 성공입니다. 고객은 두 글자 이상 적어 찾고(폼 하나에서 보기 조회와 합쳐 {FORM_LIMITS.remoteCalls}번까지), 결과는 {ADDRESS_ROWS}개까지 보입니다. 검색어는 대화 기록에 남지 않습니다.</p>
+          <p className="help">성공 조건을 비우면 2xx 이고 목록이 배열이면 성공입니다. 고객은 두 글자 이상 적어 찾고(폼 하나에서 보기 조회와 합쳐 {FORM_LIMITS.remoteCalls}번까지), 결과는 {FORM_LIMITS.addressRows}개까지 보입니다. 검색어는 대화 기록에 남지 않습니다.</p>
           {found && (
             <div className="fm-probe">
               <span className="help" style={{ fontWeight: 600 }}>시험 호출 — 시험 값은 저장하지 않습니다</span>
               <div className="lm-inline">
-                <label className="f" style={{ flex: 1 }}>검색어<input className="ctl sm" value={query} maxLength={ADDRESS_QUERY} placeholder="예: 판교" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void runProbe(); } }} /></label>
+                <label className="f" style={{ flex: 1 }}>검색어<input className="ctl sm" value={query} maxLength={FORM_LIMITS.addressQuery} placeholder="예: 판교" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void runProbe(); } }} /></label>
               </div>
               <button type="button" className="btn xs" style={{ justifySelf: 'start' }} disabled={probe.busy || query.trim().length < 2} onClick={() => void runProbe()}>{probe.busy ? '부르는 중…' : '시험 호출'}</button>
               {probe.error && <p className="err" role="alert">{probe.error}</p>}
