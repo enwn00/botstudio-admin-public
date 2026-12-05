@@ -7,6 +7,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { visibleOf, type Visible } from '@/lib/cond';
 import { BUSY, descendantsOf, remoteShow, remoteSig, remoteValues, staleRemoteValues, type RemoteShow, type RemoteView } from './remote';
+import { SheetFrame } from '../rich/SheetFrame';
 import './form.css';
 
 export interface FormChoice { value: string; label: string; parent?: string; wide?: boolean }
@@ -28,6 +29,10 @@ export interface FormMessage {
   remote?: Record<string, RemoteView>;
   /** 닫힌 까닭 — 예전 대화에는 없다 */
   closedBy?: 'done' | 'exit' | 'check_fail' | 'verify_fail' | 'abandoned';
+  /** 표시 방식 — 없으면 카드(옛 폼). sheet 면 채팅에는 입구 카드, 누르면 전체 화면 시트 */
+  display?: 'card' | 'sheet';
+  /** 시트가 열리는 방식 — 없으면 button([작성하기]). auto 면 처음 그려질 때 한 번 자동으로 연다 */
+  open?: 'button' | 'auto';
 }
 export type FormInput = { type: 'form'; values: Record<string, string> } | { type: 'form_exit' } | { type: 'send_code'; field: string; phone: string } | { type: 'check_code'; field: string; code: string };
 
@@ -45,6 +50,11 @@ const CLOSED: Record<NonNullable<FormMessage['closedBy']>, { text: string; tone:
   done: { text: '입력을 마쳤어요', tone: 'ok' }, exit: { text: '입력을 그만뒀어요', tone: '' }, check_fail: { text: '확인하지 못해 닫았어요', tone: 'warn' },
   verify_fail: { text: '인증하지 못해 닫았어요', tone: 'warn' }, abandoned: { text: '다른 문의로 넘어가 닫았어요', tone: '' },
 };
+/** 자동으로 연 시트 — 같은 폼을 다시 그려도(탭 이동) · 새로 고쳐도(sessionStorage) 또 열지 않는다 */
+const autoOpened = new Set<string>();
+const AUTO_KEY = (k: string) => `fv-auto:${k}`;
+const wasOpened = (k: string) => { if (autoOpened.has(k)) return true; try { return sessionStorage.getItem(AUTO_KEY(k)) === '1'; } catch { return false; } };
+const markOpened = (k: string) => { autoOpened.add(k); try { sessionStorage.setItem(AUTO_KEY(k), '1'); } catch { /* 저장소를 못 쓰면 이 화면에서만 기억 */ } };
 const Alert = () => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5h.01" /></svg>;
 
 export interface FormViewProps {
@@ -66,10 +76,28 @@ export interface FormViewProps {
    * 결과가 이 폼에 반영되지 않았으면(그 사이 대화가 바뀜) false, 보내지 못했으면 거부. 없으면(설정 창 미리보기) 자리 글만 그린다
    */
   loadOptions?: (field: string, values: Record<string, string>) => Promise<boolean>;
+  /** 시트를 「바로」 열어도 되는 새 메시지일 때만 준다(대화 ID + 순번). 대화 기록 · 미리보기는 주지 않는다 */
+  autoKey?: string;
+  /** 시트를 화면 전체가 아니라 그 자리에 펼쳐 보인다(설정 창의 미리보기) */
+  inline?: boolean;
 }
 
-export function FormView({ m, active, busy = false, values, codes, onValue, onCode, edited = {}, send, loadOptions }: FormViewProps): ReactNode {
+export function FormView({ m, active, busy = false, values, codes, onValue, onCode, edited = {}, send, loadOptions, autoKey, inline = false }: FormViewProps): ReactNode {
   const box = useRef<HTMLDivElement>(null);
+  const sheet = m.display === 'sheet';
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const entry = useRef<HTMLButtonElement>(null);
+  const stay = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
+  const live = sheet && active && !m.done;
+  useEffect(() => {
+    if (!live || inline || m.open !== 'auto' || !autoKey || wasOpened(autoKey)) return;
+    // 다음 틀에서 열고, 연 때에 「열었음」을 남긴다(개발 모드가 효과를 두 번 돌려 첫 번째를 취소해도 두 번째가 연다)
+    const id = setTimeout(() => { markOpened(autoKey); setSheetOpen(true); }, 0);
+    return () => clearTimeout(id);
+  }, [live, inline, m.open, autoKey]);
+  useEffect(() => { if (confirming) stay.current?.focus(); }, [confirming]);
   const [now, setNow] = useState(() => Date.now());
   const [note, setNote] = useState('');
   const [tried, setTried] = useState<Record<string, string>>({});
@@ -87,10 +115,10 @@ export function FormView({ m, active, busy = false, values, codes, onValue, onCo
   // 서버가 오류를 돌려주면 첫 오류 항목으로 포커스를 옮긴다
   const errorKey = Object.keys(m.errors).join(',');
   useEffect(() => {
-    if (!active || !errorKey) return;
+    if (!active || !errorKey || (sheet && !inline && !sheetOpen)) return;
     const first = m.fields.find((f) => m.errors[f.key]);
     box.current?.querySelector<HTMLElement>(`[data-field="${first?.key}"] :is(input, button)`)?.focus();
-  }, [errorKey, active, m.fields, m.errors]);
+  }, [errorKey, active, m.fields, m.errors, sheet, inline, sheetOpen]);
 
   const visible = useMemo(() => m.fields.filter((f) => visibleOf(f, values, {}, m.fixed)), [m.fields, values, m.fixed]);
 
@@ -151,10 +179,9 @@ export function FormView({ m, active, busy = false, values, codes, onValue, onCo
     void send({ type: 'form', values: out });
   };
 
-  return (
-    <div className="fv fv-card" ref={box}>
-      <b className="fv-title">{m.title}</b>
-      {m.desc && <p className="fv-desc">{m.desc}</p>}
+  const exit = () => (send ? void send({ type: 'form_exit' }) : setNote('미리보기에서는 보내지 않아요.'));
+  const fields = (
+    <>
       {visible.map((f) => {
         const error = m.errors[f.key] && !edited[f.key] ? m.errors[f.key] : '';
         const vs = m.verify[f.key] || { sent: false, ok: false };
@@ -175,11 +202,62 @@ export function FormView({ m, active, busy = false, values, codes, onValue, onCo
       {unverified && <p className="fv-note">휴대폰 인증을 마치면 [{m.submitLabel || '확인'}]을 누를 수 있어요.</p>}
       {note && <p className="fv-note" role="status">{note}</p>}
       {m.formError && !busy && <p className="fv-err" role="alert"><Alert />{m.formError.text}</p>}
+    </>
+  );
+  const ok = <button type="button" className="fv-btn pri" disabled={busy || unverified} onClick={submit}>{busy && m.checking ? '확인하는 중…' : m.submitLabel || '확인'}</button>;
+
+  if (!sheet) {
+    return (
+      <div className="fv fv-card" ref={box}>
+        <b className="fv-title">{m.title}</b>
+        {m.desc && <p className="fv-desc">{m.desc}</p>}
+        {fields}
+        <div className="fv-btns">
+          <button type="button" className="fv-btn" disabled={busy} onClick={exit}>나가기</button>
+          {ok}
+        </div>
+      </div>
+    );
+  }
+
+  // 전체 화면 시트 — 채팅에는 입구 카드. 닫기(×)는 잠시 닫기(값은 앱이 들고 있어 다시 열면 그대로), [취소]는 「그만둘까요?」 뒤 나가기
+  const started = visible.some((f) => keysOf(f).some((k) => values[k]));
+  const needs = Object.keys(m.errors).length > 0 || !!m.formError;
+  const close = () => { setSheetOpen(false); setConfirming(false); setTimeout(() => entry.current?.focus(), 0); };
+  const foot = confirming ? (
+    <div className="fv-confirm" role="alertdialog" aria-label="그만둘까요?">
+      <p>그만둘까요? 적은 내용은 저장되지 않아요.</p>
       <div className="fv-btns">
-        <button type="button" className="fv-btn" disabled={busy} onClick={() => (send ? void send({ type: 'form_exit' }) : setNote('미리보기에서는 보내지 않아요.'))}>나가기</button>
-        <button type="button" className="fv-btn pri" disabled={busy || unverified} onClick={submit}>{busy && m.checking ? '확인하는 중…' : m.submitLabel || '확인'}</button>
+        <button ref={stay} type="button" className="fv-btn" onClick={() => setConfirming(false)}>계속 작성</button>
+        <button type="button" className="fv-btn pri" disabled={busy} onClick={() => { setConfirming(false); exit(); }}>그만두기</button>
       </div>
     </div>
+  ) : (
+    <div className="fv-btns">
+      <button type="button" className="fv-btn" disabled={busy} onClick={() => setConfirming(true)}>취소</button>
+      {ok}
+    </div>
+  );
+  const body = (
+    <div className="fv-sheet-body" ref={box}>
+      <h2 className="fv-title fv-sheet-title" id={titleId} tabIndex={-1}>{m.title}</h2>
+      {m.desc && <p className="fv-desc">{m.desc}</p>}
+      {fields}
+    </div>
+  );
+  return (
+    <>
+      <div className="fv fv-entry">
+        <div className="fv-entry-head">
+          <b className="fv-title">{m.title}</b>
+          <span className={'fv-chip' + (needs ? ' warn' : started ? ' on' : '')}>{needs ? '확인 필요' : started ? '작성 중' : '작성 전'}</span>
+        </div>
+        <span className="fv-entry-meta">입력 항목 {m.fields.length}개</span>
+        <button ref={entry} type="button" className="fv-btn pri" aria-haspopup="dialog" disabled={inline} onClick={() => setSheetOpen(true)}>{started ? '이어서 작성' : '작성하기'}</button>
+      </div>
+      {inline && <div className="fv fv-inline-sheet" aria-label="시트로 열렸을 때">{body}<div className="fv-inline-foot">{foot}</div></div>}
+      {sheetOpen && !inline && <SheetFrame labelledBy={titleId} className="fv fv-sheet" onClose={close} foot={foot}>{body}</SheetFrame>}
+    </>
   );
 }
 
