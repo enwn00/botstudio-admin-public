@@ -3,17 +3,14 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { addNode, fitView, markDirty, pushUndo, select, setCanvasEl, toWorld, zoomAt } from '@/lib/actions';
 import { TYPES, portTone, portsOf } from '@/lib/catalog';
-import { edgeFrom, inPoint, outPoint, setEdge } from '@/lib/graph';
+import { curve, edgePath } from '@/lib/edgePath';
+import { edgeFrom, inPoint, nodeHeight, outPoint, setEdge } from '@/lib/graph';
 import { problems } from '@/lib/rules';
 import { ED, SESS, curBot, curFlow, emit, toast } from '@/lib/store';
-import type { GNode, NodeType, Point } from '@/lib/types';
+import type { GNode, NodeType } from '@/lib/types';
 
 type Drag = { kind: 'node' | 'pan'; id?: string; sx: number; sy: number; ox: number; oy: number; moved: boolean } | null;
 
-const curve = (a: Point, b: Point) => {
-  const dx = Math.max(50, Math.abs(b.x - a.x) * 0.5);
-  return `M${a.x.toFixed(1)},${a.y.toFixed(1)} C${(a.x + dx).toFixed(1)},${a.y.toFixed(1)} ${(b.x - dx).toFixed(1)},${b.y.toFixed(1)} ${b.x.toFixed(1)},${b.y.toFixed(1)}`;
-};
 
 function summary(n: GNode, flowName: (id: string) => string | undefined): string {
   const c = n.cfg || {};
@@ -108,7 +105,7 @@ export default function Canvas() {
   const edges = f.graph.edges.map((e) => {
     const a = byId[e.from], b = byId[e.to]; if (!a || !b) return null;
     const idx = portsOf(a).indexOf(e.port); if (idx < 0) return null;
-    const p2 = inPoint(b), d = curve(outPoint(a, idx), { x: p2.x - 4, y: p2.y });
+    const p2 = inPoint(b), d = edgePath(outPoint(a, idx), { x: p2.x - 4, y: p2.y }, Math.max(a.y + nodeHeight(a), b.y + nodeHeight(b)));
     const tone = portTone(e.port), sel = ED.sel?.kind === 'edge' && ED.sel.id === e.id;
     return (
       <g key={e.id}>
