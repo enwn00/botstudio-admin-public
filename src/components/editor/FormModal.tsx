@@ -4,11 +4,12 @@
 // [편집 완료]는 노드에 넣고 닫기만 한다(서버 저장은 편집기의 [저장]). [변경 취소]는 열 때의 값으로 되돌린다.
 import { useState } from 'react';
 import { FIELD_TYPES, SAMPLE_TOOLS, apiToolOf } from '@/lib/catalog';
-import { CHECK_DEFAULTS, EMPTY_TEXT, FORM_LIMITS, MASKS_BY_TYPE, PICK_TYPES, VERIFY_DEFAULTS, derivedVars, formCfgErrors, formSpec, type FormField, type FormSpec } from '@/lib/form';
+import { CHECK_DEFAULTS, EMPTY_TEXT, FORM_LIMITS, MASKS_BY_TYPE, PICK_TYPES, VERIFY_DEFAULTS, derivedVars, formCfgErrors, formSpec, keepVars, type FormField, type FormSpec } from '@/lib/form';
 import { api, type OptionsProbe } from '@/lib/api';
 import { FM, applyChoices, cancelFormEdit, choicesText, commitFormEdit, formPreview, formSummaryOf, pickSourceTool, readChoiceLines, setFormDraft, toApiSource, toManualChoices, type FieldTab } from '@/lib/formEdit';
 import { MASK_LABELS, type MaskType } from '@/lib/mask';
 import { allVars } from '@/lib/rules';
+import { TREE_LIMITS, putPath, slotLabel, treeRows, type PathSlot } from '@/lib/sourcePath';
 import { S, curBot, curFlow, emit } from '@/lib/store';
 import SettingsModal, { PreviewPane } from './SettingsModal';
 
@@ -97,7 +98,7 @@ function FieldCard({ i, fl, raw, fields, set, move, remove }: { i: number; fl: F
 
 function BasicTab({ fl, raw, set }: { fl: FormField; raw: Raw; set: (fn: (r: Raw) => void) => void }) {
   const masks = MASKS_BY_TYPE[fl.type] ?? [];
-  const vars = derivedVars(fl);
+  const vars = [...derivedVars(fl), ...keepVars({ fields: [fl] })];
   return (
     <div className="fm-tab">
       <div className="lm-inline">
@@ -215,6 +216,12 @@ function SourceTab({ i, fl, raw, fields, set }: { i: number; fl: FormField; raw:
   const missingParent = !!parent && !Object.values(k.inputs).includes(parent.key);
   const [probe, setProbe] = useState<{ busy: boolean; result?: OptionsProbe; error?: string }>({ busy: false });
   const [tries, setTries] = useState<Record<string, string>>({});
+  // 응답 보기에서 키를 누르면 마지막으로 커서를 둔 경로 칸에 넣는다
+  const [slot, setSlot] = useState<PathSlot | null>(null);
+  const pick = (path: string) => { if (slot) setSrc((s) => putPath(s, slot, path)); else void navigator.clipboard?.writeText(path); };
+  const ok = k.ok ?? { path: '', value: '' };
+  const setOk = (part: 'path' | 'value', v: string) => setSrc((s) => { const next = { ...ok, [part]: v }; if (next.path || next.value) s.ok = next; else delete s.ok; });
+  const setKeep = (fn: (rows: { path: string; key: string }[]) => void) => setSrc((s) => { const rows = k.keep.map((x) => ({ ...x })); fn(rows); if (rows.length) s.keep = rows; else delete s.keep; });
   const runProbe = async () => {
     setProbe({ busy: true });
     try {
@@ -249,9 +256,26 @@ function SourceTab({ i, fl, raw, fields, set }: { i: number; fl: FormField; raw:
       )}
       {missingParent && <p className="err" role="alert">「{fl.label}」은 상위 항목 「{parent!.label}」을 API 입력에 넣어야 합니다</p>}
       <div className="lm-inline">
-        <label className="f" style={{ flex: 1 }}>목록 위치(응답 경로)<input className="ctl sm mono" placeholder="예: data.items — 비우면 응답 전체" maxLength={FORM_LIMITS.sourcePath} value={k.list} onChange={(e) => setSrc((s) => { s.list = e.target.value.trim(); })} /></label>
-        <label className="f" style={{ flex: 1 }}>저장값 경로<input className="ctl sm mono" placeholder="예: code" maxLength={FORM_LIMITS.sourcePath} value={k.value} onChange={(e) => setSrc((s) => { s.value = e.target.value.trim(); })} /></label>
-        <label className="f" style={{ flex: 1 }}>표시명 경로<input className="ctl sm mono" placeholder="비우면 저장값" maxLength={FORM_LIMITS.sourcePath} value={k.label} onChange={(e) => setSrc((s) => { s.label = e.target.value.trim(); })} /></label>
+        <label className="f" style={{ flex: 1 }}>목록 위치(응답 경로)<input className="ctl sm mono" placeholder="예: data.items — 비우면 응답 전체" maxLength={FORM_LIMITS.sourcePath} value={k.list} onFocus={() => setSlot('list')} onChange={(e) => setSrc((s) => { s.list = e.target.value.trim(); })} /></label>
+        <label className="f" style={{ flex: 1 }}>저장값 경로<input className="ctl sm mono" placeholder="예: code" maxLength={FORM_LIMITS.sourcePath} value={k.value} onFocus={() => setSlot('value')} onChange={(e) => setSrc((s) => { s.value = e.target.value.trim(); })} /></label>
+        <label className="f" style={{ flex: 1 }}>표시명 경로<input className="ctl sm mono" placeholder="비우면 저장값" maxLength={FORM_LIMITS.sourcePath} value={k.label} onFocus={() => setSlot('label')} onChange={(e) => setSrc((s) => { s.label = e.target.value.trim(); })} /></label>
+      </div>
+      <div className="lm-inline">
+        <label className="f" style={{ flex: 1 }}>성공 조건(선택) — 응답 경로<input className="ctl sm mono" placeholder="예: result.code" maxLength={FORM_LIMITS.sourcePath} value={ok.path} onFocus={() => setSlot('ok')} onChange={(e) => setOk('path', e.target.value.trim())} /></label>
+        <label className="f" style={{ flex: 1 }}>값<input className="ctl sm mono" placeholder="예: 0000" maxLength={100} value={ok.value} onChange={(e) => setOk('value', e.target.value)} /></label>
+      </div>
+      <p className="help">성공 조건을 비우면 2xx 이고 목록이 배열이면 성공으로 봅니다. 적으면 응답 전체에서 그 경로 값이 이 값과 같을 때만 성공입니다.</p>
+      <div className="fm-keep" role="group" aria-label="함께 저장할 값">
+        <span className="help" style={{ fontWeight: 600 }}>함께 저장할 값(선택) — 고른 줄에서 함께 꺼내 저장합니다</span>
+        {k.keep.map((x, j) => (
+          <div key={j} className="lm-inline">
+            <label className="f" style={{ flex: 1 }}>줄 안 경로<input className="ctl sm mono" placeholder="예: tel" maxLength={FORM_LIMITS.sourcePath} value={x.path} onFocus={() => setSlot(`keep:${j}`)} onChange={(e) => setKeep((rows) => { rows[j].path = e.target.value.trim(); })} /></label>
+            <label className="f" style={{ flex: 1 }}>저장 이름(변수)<VarPicker value={x.key} onChange={(v) => setKeep((rows) => { rows[j].key = v; })} /></label>
+            <button type="button" className="btn xs ghost" style={{ alignSelf: 'end' }} aria-label={`함께 저장할 값 ${j + 1}번째 지우기`} onClick={() => { setKeep((rows) => { rows.splice(j, 1); }); setSlot(null); }}>삭제</button>
+          </div>
+        ))}
+        <button type="button" className="btn xs" style={{ justifySelf: 'start' }} disabled={k.keep.length >= FORM_LIMITS.keep} onClick={() => setKeep((rows) => { rows.push({ path: '', key: '' }); })}>+ 추가{k.keep.length >= FORM_LIMITS.keep ? ` (${FORM_LIMITS.keep}개까지)` : ''}</button>
+        <span className="help">도구 응답 값이 가리지 않고 그대로 저장됩니다. 고객 개인정보를 돌려주는 도구에는 쓰지 마세요.</span>
       </div>
       <label className="f">0건일 때 문구(선택)<input className="ctl sm" maxLength={FORM_LIMITS.emptyText} placeholder={EMPTY_TEXT} value={k.emptyText} onChange={(e) => setSrc((s) => { if (e.target.value) s.emptyText = e.target.value; else delete s.emptyText; })} /></label>
       <p className="help">고객이 앞 항목을 다 고르면 보기를 불러옵니다(폼 하나에서 {FORM_LIMITS.remoteCalls}번 · {FORM_LIMITS.remoteRows}개까지). 저장값은 {`{${fl.key}}`}, 표시명은 {`{${fl.key}_label}`} 에 들어갑니다. 오른쪽 미리보기에는 불러온 보기가 보이지 않습니다 — 아래 [시험 호출]이나 테스트 탭에서 확인합니다.</p>
@@ -267,6 +291,7 @@ function SourceTab({ i, fl, raw, fields, set }: { i: number; fl: FormField; raw:
           <button type="button" className="btn xs" style={{ justifySelf: 'start' }} disabled={probe.busy} onClick={() => void runProbe()}>{probe.busy ? '부르는 중…' : '시험 호출'}</button>
           {probe.error && <p className="err" role="alert">{probe.error}</p>}
           {probe.result && <ProbeResult r={probe.result} />}
+          {probe.result?.body !== undefined && <BodyTree body={probe.result.body} cut={!!probe.result.bodyCut} status={probe.result.status} slot={slot} onPick={pick} />}
         </div>
       )}
     </>
@@ -281,7 +306,7 @@ function ProbeResult({ r }: { r: OptionsProbe }) {
       {r.text && <span className="help">고객 문구: {r.text}</span>}
       {r.why && <span className="help">까닭: {r.why}</span>}
       {r.choices.length > 0 && (
-        <ol>{r.choices.map((c) => <li key={c.value}><code>{c.value}</code> {c.label}</li>)}</ol>
+        <ol>{r.choices.map((c) => <li key={c.value}><code>{c.value}</code> {c.label}{c.keep && Object.keys(c.keep).length > 0 && <span className="help"> — {Object.entries(c.keep).map(([key, v]) => `{${key}} ${v}`).join(' · ')}</span>}</li>)}</ol>
       )}
       {r.count > r.choices.length && <span className="help">앞 {r.choices.length}개만 보입니다.</span>}
       {r.cut && <span className="help">응답이 {FORM_LIMITS.remoteRows}개를 넘어 앞 {FORM_LIMITS.remoteRows}개만 보기로 씁니다.</span>}
@@ -406,6 +431,30 @@ function CheckSection({ spec, raw }: { spec: FormSpec; raw: Raw }) {
         </>
       )}
     </section>
+  );
+}
+
+/** 「응답 보기」 — 받은 응답을 접이식 나무로. 키를 누르면 마지막으로 커서를 둔 경로 칸에 넣고, 칸이 없으면 경로를 복사한다 */
+function BodyTree({ body, cut, status, slot, onPick }: { body: unknown; cut: boolean; status?: number; slot: PathSlot | null; onPick: (path: string) => void }) {
+  const [closed, setClosed] = useState<Set<string>>(() => new Set());
+  const { rows, more } = treeRows(body, closed);
+  const toggle = (path: string) => setClosed((c) => { const n = new Set(c); if (n.has(path)) n.delete(path); else n.add(path); return n; });
+  return (
+    <details className="fm-tree">
+      <summary>응답 보기{status ? ` · HTTP ${status}` : ''}</summary>
+      <p className="help">{slot ? `키를 누르면 「${slotLabel(slot)}」 칸에 경로가 들어갑니다.` : '경로 칸에 커서를 두고 키를 누르면 그 칸에 경로가 들어갑니다. 지금은 누르면 경로를 복사합니다.'} 개인정보는 가려서 보입니다.</p>
+      <ul aria-label="받은 응답">
+        {rows.map((r) => (
+          <li key={r.path || '(응답)'} style={{ paddingLeft: r.depth * 14 }}>
+            {r.kind !== 'value' && !r.deep ? <button type="button" className="tw" aria-label={`${r.key} ${closed.has(r.path) ? '펼치기' : '접기'}`} aria-expanded={!closed.has(r.path)} onClick={() => toggle(r.path)}>{closed.has(r.path) ? '▸' : '▾'}</button> : <span className="tw" />}
+            {r.path ? <button type="button" className="tk" data-path={r.path} title={r.path} onClick={() => onPick(r.path)}>{r.key}</button> : <span className="tk root">{r.key}</span>}
+            <span className="tv">{r.text}{r.deep ? ' …' : ''}</span>
+          </li>
+        ))}
+      </ul>
+      {more && <p className="help">…더 있음 — {TREE_LIMITS.rows}줄까지 보입니다.</p>}
+      {cut && <p className="help">응답이 8KB 를 넘어 앞부분만 보입니다.</p>}
+    </details>
   );
 }
 

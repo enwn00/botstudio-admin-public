@@ -235,4 +235,14 @@ input.f-in[readonly] { background: var(--surface-2); color: var(--muted); }
 .fm-probe-out b.bad { color: var(--error); }
 .fm-probe-out ol { margin: 0; padding-left: 22px; font-size: 13px; }
 .fm-probe-out li { overflow-wrap: anywhere; }
+.fm-keep { display: grid; gap: 8px; }
+.fm-tree { min-width: 0; font-size: 13px; }
+.fm-tree summary { cursor: pointer; font-weight: 600; }
+.fm-tree ul { list-style: none; margin: 6px 0 0; padding: 6px 8px; max-height: 320px; overflow: auto; border-radius: 6px; background: var(--surface-2); font-family: var(--mono, ui-monospace, monospace); font-size: 12.5px; }
+.fm-tree li { display: flex; align-items: baseline; gap: 4px; min-width: 0; white-space: nowrap; }
+.fm-tree .tw { flex: none; width: 16px; padding: 0; border: 0; background: none; color: var(--sub); text-align: center; }
+.fm-tree .tk { flex: none; padding: 0 3px; border: 0; border-radius: 4px; background: none; color: var(--brand); font: inherit; cursor: pointer; }
+.fm-tree .tk:hover, .fm-tree .tk:focus-visible { background: color-mix(in srgb, var(--brand) 12%, transparent); }
+.fm-tree .tk.root { color: var(--sub); cursor: default; }
+.fm-tree .tv { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--sub); }
 .fm-map-row { display: grid; grid-template-columns: 1fr auto 1fr auto; gap: 8px; align-items: center; }
