@@ -6,6 +6,7 @@ import { GB, NODE_W, TEMPLATES, autoLayout, gkey, nodeHeight, normalizeGraph, se
 import { eulreul, eunneun } from './josa';
 import { classifyNow, expectOk, loadTestAddress, loadTestOptions, sendTest, startTest, type TestSession } from './preview';
 import { allVars, botVarUsage, isRegistered } from './rules';
+import { RN, currentRename, renameUses, resetRenameTrack, trackRename } from './renameRefs';
 import type { BotSettings } from './settings';
 import { ED, RELEASES, S, SESS, SETTINGS, curBot, curFlow, emit, flowById, selNode, toast, type RightTab, type Route } from './store';
 import type { ApiTool, Entity, Flow, FlowKind, GNode, Graph, Intent, NodeType } from './types';
@@ -83,7 +84,7 @@ export function switchBot(id: string) {
 }
 
 /* ── 편집: 되돌리기 · 저장 안 됨 ── */
-export function markDirty() { const f = curFlow(); if (f) markDirtyOf(f); }
+export function markDirty() { const f = curFlow(); if (f) { markDirtyOf(f); trackRename(f, curBot()); } }
 export function pushUndo() { const f = curFlow(); if (!f) return; ED.undo.push(JSON.stringify(f.graph)); if (ED.undo.length > 80) ED.undo.shift(); ED.redo = []; }
 /** 글자 칸은 칸에 들어갈 때 한 번만 되돌리기 지점을 남긴다(한 칸에서 친 글자를 한 단계로). */
 export function armUndo() { if (ED.undoArmed) { pushUndo(); ED.undoArmed = false; } }
@@ -101,8 +102,21 @@ function afterGraphReplace() {
   const f = curFlow()!;
   if (ED.sel?.kind === 'node' && !f.graph.nodes.some((n) => n.id === ED.sel!.id)) ED.sel = null;
   if (ED.sel?.kind === 'edge' && !f.graph.edges.some((e) => e.id === ED.sel!.id)) ED.sel = null;
+  resetRenameTrack(f, curBot());
   markDirty(); emit();
 }
+/** 저장 이름을 바꾼 뒤 [쓰는 곳도 바꾸기] — 같은 흐름에서 옛 이름을 쓰는 곳을 새 이름으로(한 번에 되돌릴 수 있음) */
+export function applyRename() {
+  const f = curFlow(); if (!f) return;
+  const r = currentRename(f, curBot()); if (!r) return;
+  const nodes = new Set(r.places.map((p) => p.node));
+  mutate((g) => g.graph.nodes.filter((n) => nodes.has(n.id)).forEach((n) => renameUses(n, r.map)));
+  RN.pending = null;
+  toast(`쓰는 곳 ${r.places.length}곳을 새 이름으로 바꿨습니다`);
+  emit();
+}
+/** [그대로 두기] — 묻기를 닫는다(쓰는 곳은 문제 탭에 「변수가 없습니다」로 남는다) */
+export function dismissRename() { RN.pending = null; emit(); }
 /** 그래프를 바꾸는 한 번의 동작 — 되돌리기 지점, 변경, 저장 안 됨 계산, 다시 그리기. */
 export function mutate(fn: (f: Flow) => void) { const f = curFlow(); if (!f) return; pushUndo(); fn(f); markDirty(); emit(); }
 

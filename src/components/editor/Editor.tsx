@@ -1,7 +1,8 @@
 'use client';
 
 import { Fragment, useEffect } from 'react';
-import { addNodeAtCenter, deleteSel, go, markDirty, redo, saveFlow, undo, layout } from '@/lib/actions';
+import { addNodeAtCenter, applyRename, deleteSel, dismissRename, go, markDirty, redo, saveFlow, undo, layout } from '@/lib/actions';
+import { currentRename, resetRenameTrack } from '@/lib/renameRefs';
 import { PALETTE, TYPES } from '@/lib/catalog';
 import { versionLabel } from '@/lib/graph';
 import { kindLabel, kindTone } from '@/lib/labels';
@@ -37,8 +38,12 @@ export default function Editor() {
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
+  // 흐름을 열 때 지금 저장 이름을 기준으로 잡는다 — 첫 글자를 바꾸기 전 이름을 알아야 「쓰는 곳도 바꿀까요?」를 물을 수 있다
+  useEffect(() => { const fl = curFlow(); if (fl) resetRenameTrack(fl, curBot()); }, [f?.id]);
+
   if (!f) return <div className="loading">이 봇에 그 시나리오가 없습니다. <button className="btn sm" onClick={() => go('flows')}>목록으로</button></div>;
   const v = versionLabel(f), e = errCount(f, bot), w = warnCount(f, bot);
+  const rename = currentRename(f, bot);
   const tab = (t: RightTab) => { ED.tab = t; emit(); };
   const tabs: [RightTab, React.ReactNode][] = [['props', '설정'], ['test', '테스트'], ['problems', <Fragment key="problems">문제{e > 0 && <span className="chip err">{e}</span>}</Fragment>], ['vars', '변수'], ['ai', <span key="ai" className="chip new">AI</span>]];
 
@@ -61,6 +66,17 @@ export default function Editor() {
         <button className="btn sm" onClick={() => void saveFlow()} disabled={S.saving}>{S.saving ? '저장 중…' : '저장'}</button>
         <button className="btn sm pri" onClick={() => { S.modal = { kind: 'publish', flow: f.id, memo: '' }; emit(); }}>공개</button>
       </div>
+      {rename && (
+        <div className="notice warn ed-rename" role="status">
+          <span>
+            저장 이름을 바꿨습니다: {Object.entries(rename.map).slice(0, 1).map(([a, b]) => <b key={a}>「{a}」 → 「{b}」</b>)}. 같은 흐름에서 옛 이름을 쓰는 곳 {rename.places.length}곳도 바꿀까요?
+            <small> {rename.places.slice(0, 4).map((p) => `${p.title} › ${p.where}`).join(' · ')}{rename.places.length > 4 ? ` 외 ${rename.places.length - 4}곳` : ''}</small>
+          </span>
+          <span className="sp" />
+          <button className="btn xs pri" onClick={applyRename}>쓰는 곳도 바꾸기</button>
+          <button className="btn xs" onClick={dismissRename}>그대로 두기</button>
+        </div>
+      )}
       <div className="ed-body">
         <aside className="palette" aria-label="노드 추가">
           {PALETTE.map(([group, types]) => (
