@@ -4,7 +4,7 @@ import { api, toClientBot, toClientFlow } from './api';
 import { TYPES, allParts, defaultCfg, portsOf } from './catalog';
 import { GB, NODE_W, TEMPLATES, autoLayout, gkey, nodeHeight, normalizeGraph, setEdge, edgeFrom, startOf, systemFlowPayloads, type NewFlowPayload } from './graph';
 import { eulreul, eunneun } from './josa';
-import { classifyNow, expectOk, loadTestAddress, loadTestOptions, sendTest, startTest, type TestSession } from './preview';
+import { classifyNow, expectOk, loadTestAddress, loadTestOptions, sendTest, startTest, type PreviewInput, type TestSession } from './preview';
 import { allVars, botVarUsage, isRegistered } from './rules';
 import { RN, currentRename, renameUses, resetRenameTrack, trackRename } from './renameRefs';
 import type { BotSettings } from './settings';
@@ -572,6 +572,8 @@ export const chat = {
   exit(t: TestSession) { void sendTest(t, { type: 'form_exit' }, ED.toolResults); },
   sendCode(t: TestSession, field: string, phone: string) { void sendTest(t, { type: 'send_code', field, phone }, ED.toolResults); },
   checkCode(t: TestSession, field: string, code: string) { void sendTest(t, { type: 'check_code', field, code }, ED.toolResults); },
+  /** 입력 폼의 목록 줄 고르기 · 본인인증 시작 · 상태 알림 */
+  formInput(t: TestSession, input: Extract<PreviewInput, { type: 'form_pick' | 'idv_start' | 'idv_status' }>) { void sendTest(t, input, ED.toolResults); },
   pick(t: TestSession, index: number) { void sendTest(t, { type: 'pick', index }, ED.toolResults); },
   /** 입력 폼 API 항목의 보기 조회 — 반영되면 true */
   options(t: TestSession, field: string, values: Record<string, string>) { return loadTestOptions(t, field, values, ED.toolResults); },

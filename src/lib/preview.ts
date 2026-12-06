@@ -41,6 +41,11 @@ export type PreviewInput =
   | { type: 'form_options'; field: string; values: Record<string, string> }
   /** 입력 폼 주소 항목의 주소 찾기 — 조회만 */
   | { type: 'form_address'; field: string; query: string }
+  /** 입력 폼 목록 항목의 줄 고르기 — values 는 폼 전체 값 */
+  | { type: 'form_pick'; field: string; index: number; values: Record<string, string> }
+  /** 흉내 본인인증 — 창 열기 · 창의 끝 신호나 닫힘 알림 */
+  | { type: 'idv_start'; field: string }
+  | { type: 'idv_status'; field: string; closed?: boolean }
   | { type: 'pick'; index: number };
 
 export interface ClassifyResult {
