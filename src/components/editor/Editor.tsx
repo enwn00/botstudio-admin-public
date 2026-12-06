@@ -107,9 +107,10 @@ export default function Editor() {
           </div>
         </aside>
             </div>
-      {LM.open && <ListModal />}
       {WM.open && <WebModal />}
       {FM.open && <FormModal />}
+      {/* 목록 설정 창은 입력 폼 설정 창의 목록 항목에서도 열리므로 그 위에 둔다 */}
+      {LM.open && <ListModal />}
     </div>
   );
 }

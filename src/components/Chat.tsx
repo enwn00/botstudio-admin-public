@@ -63,6 +63,7 @@ function FormCard({ t, m }: { t: TestSession; m: Extract<ViewMessage, { type: 'f
     else if (input.type === 'form_step') chat.step(t, input.step, input.values);
     else if (input.type === 'form_exit') chat.exit(t);
     else if (input.type === 'send_code') chat.sendCode(t, input.field, input.phone);
+    else if (input.type === 'form_pick' || input.type === 'idv_start' || input.type === 'idv_status') chat.formInput(t, input);
     else { chat.checkCode(t, input.field, input.code); t.codes[`${m.index}:${input.field}`] = ''; }
   };
   return (

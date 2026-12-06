@@ -9,6 +9,9 @@ import { ListView } from '../rich/ListView';
 import { WebView } from '../rich/WebView';
 import { FormView, type FormMessage } from '../form/FormView';
 
+/** 열린 설정 창 차례 — 입력 폼 설정 창 위에 목록 설정 창을 겹쳐 열면 Esc · Tab 은 맨 위 창만 받는다 */
+const openDialogs: HTMLElement[] = [];
+
 /** 포커스 가두기 · Esc */
 function useDialog(ref: React.RefObject<HTMLDivElement | null>, onCancel: () => void) {
   const cancel = useRef(onCancel);
@@ -17,7 +20,9 @@ function useDialog(ref: React.RefObject<HTMLDivElement | null>, onCancel: () => 
     const el = ref.current;
     const before = document.activeElement as HTMLElement | null;
     el?.querySelector<HTMLElement>('h2')?.focus();
+    if (el) openDialogs.push(el);
     const onKey = (e: KeyboardEvent) => {
+      if (el && openDialogs[openDialogs.length - 1] !== el) return;
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel.current(); return; }
       if (e.key !== 'Tab' || !el) return;
       const items = [...el.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex="0"]')].filter((x) => x.offsetParent !== null);
@@ -27,7 +32,7 @@ function useDialog(ref: React.RefObject<HTMLDivElement | null>, onCancel: () => 
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     };
     document.addEventListener('keydown', onKey, true);
-    return () => { document.removeEventListener('keydown', onKey, true); before?.focus?.(); };
+    return () => { document.removeEventListener('keydown', onKey, true); if (el) openDialogs.splice(openDialogs.indexOf(el), 1); before?.focus?.(); };
   }, [ref]);
 }
 

@@ -4,7 +4,9 @@
 // [편집 완료]는 노드에 넣고 닫기만 한다(서버 저장은 편집기의 [저장]). [변경 취소]는 열 때의 값으로 되돌린다.
 import { useState } from 'react';
 import { FIELD_TYPES, SAMPLE_TOOLS, apiToolOf } from '@/lib/catalog';
-import { CHECK_DEFAULTS, DATE_FORMATS, EMPTY_TEXT, FORM_LIMITS, MASKS_BY_TYPE, PICK_TYPES, VERIFY_DEFAULTS, derivedVars, formCfgErrors, formSpec, keepVars, type FormField, type FormSpec } from '@/lib/form';
+import { CHECK_DEFAULTS, DATE_FORMATS, EMPTY_TEXT, FORM_LIMITS, IDV_SAVES, MASKS_BY_TYPE, PICK_TYPES, VERIFY_DEFAULTS, derivedVars, formCfgErrors, formSpec, keepVars, stepOfKeys, type FormField, type FormSpec } from '@/lib/form';
+import { defaultTemplate, LAYOUT_LABELS } from '@/lib/list';
+import { openFormListEdit } from '@/lib/listEdit';
 import { api, type AddressProbe, type OptionsProbe } from '@/lib/api';
 import { FM, applyChoices, shiftStep, cancelFormEdit, choicesText, commitFormEdit, formPreview, formSummaryOf, pickSourceTool, readChoiceLines, setFormDraft, toApiSource, toManualChoices, type FieldTab } from '@/lib/formEdit';
 import { MASK_LABELS, type MaskType } from '@/lib/mask';
@@ -120,8 +122,8 @@ function FieldCard({ i, fl, raw, fields, set, move, remove }: { i: number; fl: F
   const open = FM.openIdx === i;
   const pick = PICK_TYPES.includes(fl.type);
   const earlierPicks = fields.slice(0, i).filter((x) => PICK_TYPES.includes(x.type));
-  const chips = [FIELD_TYPES[fl.type] ?? fl.type, fl.required ? '필수' : '', fl.visible ? '조건부' : '', fl.parent ? '상위값 연동' : '', fl.source ? 'API' : '', fl.mask ? `마스킹${fl.keepRaw ? '·원본' : ''}` : '', fl.type === 'phone_verify' ? `인증 ${fl.verify.tries}회` : ''].filter(Boolean);
-  const srcLabel = pick || fl.type === 'date' ? '선택지' : fl.type === 'address' ? '주소 찾기' : '';
+  const chips = [FIELD_TYPES[fl.type] ?? fl.type, fl.required ? '필수' : '', fl.visible ? '조건부' : '', fl.parent ? '상위값 연동' : '', fl.source ? 'API' : '', fl.mask ? `마스킹${fl.keepRaw ? '·원본' : ''}` : '', fl.type === 'phone_verify' ? `인증 ${fl.verify.tries}회` : '', fl.type === 'list' && fl.list ? TAP_LABELS[fl.list.tap] : ''].filter(Boolean);
+  const srcLabel = pick || fl.type === 'date' ? '선택지' : fl.type === 'address' ? '주소 찾기' : fl.type === 'list' ? '목록' : '';
   const tabs: [FieldTab, string][] = [['basic', '기본'], ...(srcLabel ? [['choices', srcLabel] as [FieldTab, string]] : []), ...(i > 0 ? [['link', '연동 · 조건'] as [FieldTab, string]] : [])];
   const tab = tabs.some(([k]) => k === FM.tab) ? FM.tab : 'basic';
   return (
@@ -164,6 +166,9 @@ function BasicTab({ fl, raw, set }: { fl: FormField; raw: Raw; set: (fn: (r: Raw
           <select className="ctl sm" value={fl.type} onChange={(e) => set((r) => {
             const t = e.target.value; r.type = t;
             if (PICK_TYPES.includes(t) && !Array.isArray(r.options) && !Array.isArray(r.choices)) r.options = ['보기 1', '보기 2'];
+            // 목록 · 본인인증은 자기 설정만 쓴다 — 다른 유형으로 바꾸면 그 설정을 뺀다(저장 검사가 「… 항목만 쓸 수 있습니다」를 내지 않게)
+            if (t === 'list') { if (!r.list) r.list = newFormList(); delete r.options; delete r.choices; delete r.parent; delete r.hint; } else delete r.list;
+            if (t === 'idv') { if (!r.idv) r.idv = { button: '본인인증하기', save: {} }; delete r.mask; delete r.keepRaw; delete r.required; delete r.hint; } else delete r.idv;
             if (r.mask && !(MASKS_BY_TYPE[t] ?? []).includes(String(r.mask))) { delete r.mask; delete r.keepRaw; }
           })}>
             {Object.entries(FIELD_TYPES).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
@@ -180,9 +185,10 @@ function BasicTab({ fl, raw, set }: { fl: FormField; raw: Raw; set: (fn: (r: Raw
             </select>
           </label>
         )}
-        {fl.type !== 'consent' && fl.type !== 'phone_verify' && <label className="f" style={{ flex: 1 }}>흐린 안내(선택)<input className="ctl sm" maxLength={FORM_LIMITS.hint} value={fl.hint} onChange={(e) => set((r) => { r.hint = e.target.value; })} /></label>}
+        {!['consent', 'phone_verify', 'list', 'idv'].includes(fl.type) && <label className="f" style={{ flex: 1 }}>흐린 안내(선택)<input className="ctl sm" maxLength={FORM_LIMITS.hint} value={fl.hint} onChange={(e) => set((r) => { r.hint = e.target.value; })} /></label>}
       </div>
-      {fl.type !== 'phone_verify' && <label className="chk"><input type="checkbox" checked={fl.required} onChange={(e) => set((r) => { r.required = e.target.checked; })} /> 필수 {fl.type === 'consent' && <span className="help">— 동의해야 낼 수 있습니다</span>}</label>}
+      {fl.type === 'idv' && <IdvFields fl={fl} set={set} />}
+      {fl.type !== 'phone_verify' && fl.type !== 'idv' && <label className="chk"><input type="checkbox" checked={fl.required} onChange={(e) => set((r) => { r.required = e.target.checked; })} /> 필수 {fl.type === 'consent' && <span className="help">— 동의해야 낼 수 있습니다</span>}</label>}
       {fl.type === 'text' && <label className="f" style={{ maxWidth: 200 }}>최대 글자 수<input className="ctl sm" type="number" min={1} max={FORM_LIMITS.value} value={raw.maxLength === undefined ? '' : Number(raw.maxLength)} placeholder={`${FORM_LIMITS.value}`} onChange={(e) => set((r) => { if (e.target.value === '') delete r.maxLength; else r.maxLength = Math.trunc(Number(e.target.value)); })} /></label>}
       {fl.type === 'number' && (
         <div className="lm-inline">
@@ -219,7 +225,7 @@ function BasicTab({ fl, raw, set }: { fl: FormField; raw: Raw; set: (fn: (r: Raw
       )}
       <div className="fm-vars" aria-label="저장되는 변수">
         <span className="help" style={{ fontWeight: 600 }}>저장되는 변수</span>
-        <span><code>{`{${fl.key}}`}</code> {fl.type === 'consent' ? '예 · 아니오' : PICK_TYPES.includes(fl.type) ? '저장값' : fl.mask && !fl.keepRaw ? '가린 값' : fl.type === 'date' ? '「11/29(일)」 꼴' : '적은 값'}</span>
+        <span><code>{`{${fl.key}}`}</code> {fl.type === 'idv' ? '인증을 마치면 「예」' : fl.type === 'list' ? '고른 줄의 저장값 칸' : fl.type === 'consent' ? '예 · 아니오' : PICK_TYPES.includes(fl.type) ? '저장값' : fl.mask && !fl.keepRaw ? '가린 값' : fl.type === 'date' ? '「11/29(일)」 꼴' : '적은 값'}</span>
         {vars.map((v) => <span key={v.key}><code>{`{${v.key}}`}</code> {v.label}</span>)}
       </div>
     </div>
@@ -228,6 +234,7 @@ function BasicTab({ fl, raw, set }: { fl: FormField; raw: Raw; set: (fn: (r: Raw
 
 function ChoicesTab({ i, fl, raw, fields, set }: { i: number; fl: FormField; raw: Raw; fields: FormField[]; set: (fn: (r: Raw) => void) => void }) {
   if (fl.type === 'address') return <AddressSearchTab i={i} raw={raw} set={set} />;
+  if (fl.type === 'list') return <ListTab i={i} fl={fl} raw={raw} fields={fields} set={set} />;
   const stash = (FM.stash[i] ||= {});
   if (fl.type === 'date') {
     // 날짜 출처 — 모든 날짜(달력 · 말로 적기) / API 도구(받은 날짜만). API 로 바꾸면 「지난 날도」는 보지 않는다
@@ -282,7 +289,7 @@ function ChoicesTab({ i, fl, raw, fields, set }: { i: number; fl: FormField; raw
 }
 
 /** 보기를 API 도구로 불러오는 설정 — 도구, 도구 입력마다 넣을 앞 항목 · 변수, 응답 경로 셋, 0건 문구, [시험 호출] */
-function SourceTab({ i, fl, raw, fields, set, date = false }: { i: number; fl: FormField; raw: Raw; fields: FormField[]; set: (fn: (r: Raw) => void) => void; date?: boolean }) {
+function SourceTab({ i, fl, raw, fields, set, date = false, forList = false }: { i: number; fl: FormField; raw: Raw; fields: FormField[]; set: (fn: (r: Raw) => void) => void; date?: boolean; forList?: boolean }) {
   const bot = curBot(), f = curFlow();
   const k = fl.source!;
   const own = bot?.tools ?? [];
@@ -336,8 +343,8 @@ function SourceTab({ i, fl, raw, fields, set, date = false }: { i: number; fl: F
       {missingParent && <p className="err" role="alert">「{fl.label}」은 상위 항목 「{parent!.label}」을 API 입력에 넣어야 합니다</p>}
       <div className="lm-inline">
         <label className="f" style={{ flex: 1 }}>목록 위치(응답 경로)<input className="ctl sm mono" placeholder="예: data.items — 비우면 응답 전체" maxLength={FORM_LIMITS.sourcePath} value={k.list} onFocus={() => setSlot('list')} onChange={(e) => setSrc((s) => { s.list = e.target.value.trim(); })} /></label>
-        <label className="f" style={{ flex: 1 }}>{date ? '날짜 경로' : '저장값 경로'}<input className="ctl sm mono" placeholder={date ? '예: date' : '예: code'} maxLength={FORM_LIMITS.sourcePath} value={k.value} onFocus={() => setSlot('value')} onChange={(e) => setSrc((s) => { s.value = e.target.value.trim(); })} /></label>
-        {date ? (
+        {!forList && <label className="f" style={{ flex: 1 }}>{date ? '날짜 경로' : '저장값 경로'}<input className="ctl sm mono" placeholder={date ? '예: date' : '예: code'} maxLength={FORM_LIMITS.sourcePath} value={k.value} onFocus={() => setSlot('value')} onChange={(e) => setSrc((s) => { s.value = e.target.value.trim(); })} /></label>}
+        {forList ? null : date ? (
           <label className="f">날짜 형식
             <select className="ctl sm" value={k.dateFormat || 'YYYY-MM-DD'} onChange={(e) => setSrc((s) => { if (e.target.value === 'YYYY-MM-DD') delete s.dateFormat; else s.dateFormat = e.target.value; })}>
               {DATE_FORMATS.map((x) => <option key={x} value={x}>{x}</option>)}
@@ -350,7 +357,7 @@ function SourceTab({ i, fl, raw, fields, set, date = false }: { i: number; fl: F
         <label className="f" style={{ flex: 1 }}>값<input className="ctl sm mono" placeholder="예: 0000" maxLength={100} value={ok.value} onChange={(e) => setOk('value', e.target.value)} /></label>
       </div>
       <p className="help">성공 조건을 비우면 2xx 이고 목록이 배열이면 성공으로 봅니다. 적으면 응답 전체에서 그 경로 값이 이 값과 같을 때만 성공입니다.</p>
-      <div className="fm-keep" role="group" aria-label="함께 저장할 값">
+      {!forList && <div className="fm-keep" role="group" aria-label="함께 저장할 값">
         <span className="help" style={{ fontWeight: 600 }}>함께 저장할 값(선택) — 고른 줄에서 함께 꺼내 저장합니다</span>
         {k.keep.map((x, j) => (
           <div key={j} className="lm-inline">
@@ -361,11 +368,13 @@ function SourceTab({ i, fl, raw, fields, set, date = false }: { i: number; fl: F
         ))}
         <button type="button" className="btn xs" style={{ justifySelf: 'start' }} disabled={k.keep.length >= FORM_LIMITS.keep} onClick={() => setKeep((rows) => { rows.push({ path: '', key: '' }); })}>+ 추가{k.keep.length >= FORM_LIMITS.keep ? ` (${FORM_LIMITS.keep}개까지)` : ''}</button>
         <span className="help">도구 응답 값이 가리지 않고 그대로 저장됩니다. 고객 개인정보를 돌려주는 도구에는 쓰지 마세요.</span>
-      </div>
+      </div>}
+      {forList ? <p className="help">고객이 앞 항목을 다 채우면 목록을 불러옵니다(폼 하나에서 {FORM_LIMITS.remoteCalls}번까지). 줄에서 꺼낼 칸은 [목록 설정 열기]에서, 저장값 · 표시값 · 함께 저장할 값은 아래에서 고릅니다. 시험 호출은 테스트 탭에서 합니다.</p> : <>
       <label className="f">0건일 때 문구(선택)<input className="ctl sm" maxLength={FORM_LIMITS.emptyText} placeholder={date ? DATE_EMPTY : EMPTY_TEXT} value={k.emptyText} onChange={(e) => setSrc((s) => { if (e.target.value) s.emptyText = e.target.value; else delete s.emptyText; })} /></label>
       {date ? <p className="help">고객이 앞 항목을 다 고르면 날짜를 불러옵니다. 받은 날짜만 달력에서 진하게 누를 수 있고, 못 읽는 줄 · 겹친 날짜는 버립니다({FORM_LIMITS.remoteDates}개까지). 저장은 {`{${fl.key}}`}(「11/29(일)」 꼴) · {`{${fl.key}_iso}`}.</p> : <p className="help">고객이 앞 항목을 다 고르면 보기를 불러옵니다(폼 하나에서 {FORM_LIMITS.remoteCalls}번 · {FORM_LIMITS.remoteRows}개까지). 저장값은 {`{${fl.key}}`}, 표시명은 {`{${fl.key}_label}`} 에 들어갑니다. 오른쪽 미리보기에는 불러온 보기가 보이지 않습니다 — 아래 [시험 호출]이나 테스트 탭에서 확인합니다.</p>}
 
-      {found && (
+      </>}
+      {found && !forList && (
         <div className="fm-probe">
           <span className="help" style={{ fontWeight: 600 }}>시험 호출 — 시험 값은 저장하지 않습니다{found.sample ? '' : '. 등록 도구는 저장된 설정으로 부릅니다'}</span>
           {found.tool.inputs.length > 0 && (
@@ -380,6 +389,123 @@ function SourceTab({ i, fl, raw, fields, set, date = false }: { i: number; fl: F
         </div>
       )}
     </>
+  );
+}
+
+const TAP_LABELS = { select: '고르기만', submit: '누르면 이동', next: '누르면 다음 단계' } as const;
+/** 새 목록 항목 — 직접 입력 두 줄 · 기본 틀 · 「이름」 칸을 저장값으로 */
+function newFormList(): Raw {
+  const fields = [{ key: 'name', label: '이름', type: 'text' as const }, { key: 'desc', label: '설명', type: 'text' as const }];
+  return { from: 'manual', fields, rows: [{ name: '항목 1', desc: '설명 1' }, { name: '항목 2', desc: '설명 2' }], layout: 'vertical', ...defaultTemplate('vertical', fields), value: 'name', tap: 'select' };
+}
+
+/** 목록 항목 — 출처(직접 입력 · 목록 변수 · API), [목록 설정 열기](칸 · 줄 · 틀), 저장값 · 표시값 · 함께 저장할 값, 누르면 동작, 0건 문구 */
+function ListTab({ i, fl, raw, fields, set }: { i: number; fl: FormField; raw: Raw; fields: FormField[]; set: (fn: (r: Raw) => void) => void }) {
+  const f = curFlow();
+  const k = fl.list;
+  const stash = (FM.stash[i] ||= {});
+  if (!k) return <div className="fm-tab"><button type="button" className="btn xs" onClick={() => set((r) => { r.list = newFormList(); })}>목록 설정 만들기</button></div>;
+  const setList = (fn: (l: Raw) => void) => set((r) => { r.list = r.list && typeof r.list === 'object' && !Array.isArray(r.list) ? r.list : {}; fn(r.list as Raw); });
+  const listVars = f ? Object.values(allVars(f)).filter((v) => v.type === 'list') : [];
+  const cols = k.fields;
+  const spec = formSpec(FM.draft);
+  const steps = spec.steps.length > 0, sheet = spec.display === 'sheet';
+  const at = stepOfKeys(spec), mine = at.get(fl.key);
+  const lastInStep = spec.fields.filter((x) => at.get(x.key) === mine).pop()?.key === fl.key;
+  const setFrom = (from: 'manual' | 'var' | 'api') => set((r) => {
+    const l = (r.list ?? {}) as Raw;
+    if (l.from === from) return;
+    // API 설정은 다른 출처로 가면 숨겨 두었다가 돌아오면 다시 쓴다
+    if (l.from === 'api') { stash.source = r.source; delete r.source; }
+    if (from === 'api') r.source = stash.source ?? { tool: '', inputs: {}, list: '' };
+    l.from = from;
+    if (from !== 'var') delete l.var;
+    r.list = l;
+  });
+  const setKeep = (fn: (rows: { field: string; key: string }[]) => void) => setList((l) => { const rows = k.keep.map((x) => ({ ...x })); fn(rows); if (rows.length) l.keep = rows; else delete l.keep; });
+  const open = () => openFormListEdit(FM.nodeId, fl.label || fl.key, i, raw.list as Raw, (got) => setFormDraft((d) => { const r = (d.fields as Raw[])[i]; if (r && r.list && typeof r.list === 'object') Object.assign(r.list as Raw, got); }));
+  return (
+    <div className="fm-tab">
+      <div className="seg" role="group" aria-label="목록 데이터">
+        {([['manual', '직접 입력'], ['var', '목록 변수'], ['api', 'API 도구']] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={k.from === key} onClick={() => setFrom(key)}>{label}</button>)}
+      </div>
+      {k.from === 'var' && (
+        <label className="f">목록 변수
+          <select className="ctl sm" value={k.var} onChange={(e) => setList((l) => { l.var = e.target.value; })}>
+            <option value="">(고르세요)</option>
+            {listVars.map((v) => <option key={v.key} value={v.key}>{v.label} · {v.key}</option>)}
+          </select>
+          <span className="help">폼이 열릴 때 그 변수의 목록으로 줄을 만듭니다. 칸은 [목록 설정 열기]에서 도구의 칸으로 채웁니다.</span>
+        </label>
+      )}
+      {k.from === 'api' && fl.source && <SourceTab i={i} fl={fl} raw={raw} fields={fields} set={set} forList />}
+      {k.from === 'api' && !fl.source && <button type="button" className="btn xs" style={{ justifySelf: 'start' }} onClick={() => set((r) => { r.source = { tool: '', inputs: {}, list: '' }; })}>API 설정 만들기</button>}
+      <div className="lm-inline">
+        <button type="button" className="btn sm pri" onClick={open}>목록 설정 열기</button>
+        <span className="help">칸 {cols.length}개{k.from === 'manual' ? ` · 줄 ${k.rows.length}개` : ''} · {LAYOUT_LABELS[k.layout]}{k.max ? ` · 최대 ${k.max}개` : ''} — 칸 · 줄 · 항목 HTML · CSS · 코드 값 바꾸기는 목록 노드와 같은 창에서 고칩니다.</span>
+      </div>
+      <div className="lm-inline">
+        <label className="f" style={{ flex: 1 }}>저장값 칸
+          <select className="ctl sm" value={k.value} onChange={(e) => setList((l) => { l.value = e.target.value; })}>
+            <option value="">(고르세요)</option>
+            {cols.map((x) => <option key={x.key} value={x.key}>{x.label} · {x.key}</option>)}
+          </select>
+        </label>
+        <label className="f" style={{ flex: 1 }}>표시값 칸
+          <select className="ctl sm" value={k.label} onChange={(e) => setList((l) => { if (e.target.value) l.label = e.target.value; else delete l.label; })}>
+            <option value="">저장값 칸과 같음</option>
+            {cols.map((x) => <option key={x.key} value={x.key}>{x.label} · {x.key}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="fm-keep" role="group" aria-label="함께 저장할 값">
+        <span className="help" style={{ fontWeight: 600 }}>함께 저장할 값(선택) — 고른 줄의 다른 칸도 변수로 저장합니다</span>
+        {k.keep.map((x, j) => (
+          <div key={j} className="lm-inline">
+            <label className="f" style={{ flex: 1 }}>칸
+              <select className="ctl sm" value={x.field} onChange={(e) => setKeep((rows) => { rows[j].field = e.target.value; })}>
+                <option value="">(고르세요)</option>
+                {cols.map((c) => <option key={c.key} value={c.key}>{c.label} · {c.key}</option>)}
+              </select>
+            </label>
+            <label className="f" style={{ flex: 1 }}>저장 이름(변수)<VarPicker value={x.key} onChange={(v) => setKeep((rows) => { rows[j].key = v; })} /></label>
+            <button type="button" className="btn xs ghost" style={{ alignSelf: 'end' }} aria-label={`함께 저장할 값 ${j + 1}번째 지우기`} onClick={() => setKeep((rows) => { rows.splice(j, 1); })}>삭제</button>
+          </div>
+        ))}
+        <button type="button" className="btn xs" style={{ justifySelf: 'start' }} disabled={k.keep.length >= FORM_LIMITS.keep} onClick={() => setKeep((rows) => { rows.push({ field: '', key: '' }); })}>+ 추가{k.keep.length >= FORM_LIMITS.keep ? ` (${FORM_LIMITS.keep}개까지)` : ''}</button>
+      </div>
+      <div className="f">
+        <span className="help" style={{ fontWeight: 600 }}>누르면</span>
+        <div className="seg" role="group" aria-label="누르면">
+          {(['select', 'submit', 'next'] as const).map((t) => {
+            const off = t === 'submit' ? sheet : t === 'next' ? !steps : false;
+            return <button key={t} type="button" aria-pressed={k.tap === t} disabled={off && k.tap !== t} onClick={() => setList((l) => { l.tap = t; })}>{TAP_LABELS[t]}</button>;
+          })}
+        </div>
+        <span className="help">{k.tap === 'select' ? '줄을 누르면 고르기만 하고, 다시 누르면 바뀝니다.' : k.tap === 'submit' ? '줄을 누르면 바로 폼을 냅니다 — 카드의 [확인] 버튼은 숨깁니다. 카드에서만, 폼에 하나만 둘 수 있습니다.' : `줄을 누르면 그 단계의 [다음]과 같습니다 — 그 단계의 마지막 항목이어야 합니다${lastInStep ? '' : '(지금은 아님)'}.`} {sheet ? '「누르면 이동」은 카드에서만 씁니다.' : ''}{!steps ? ' 「누르면 다음 단계」는 단계가 있는 시트에서만 씁니다.' : ''}</span>
+      </div>
+      <label className="f">0건일 때 문구(선택)<input className="ctl sm" maxLength={FORM_LIMITS.emptyText} placeholder={EMPTY_TEXT} value={k.emptyText} onChange={(e) => setList((l) => { if (e.target.value) l.emptyText = e.target.value; else delete l.emptyText; })} /></label>
+    </div>
+  );
+}
+
+/** 본인인증 항목 — 버튼 문구, 결과(늘 가린 값)를 넣을 변수 이름. 시험용 흉내라는 것을 알린다 */
+function IdvFields({ fl, set }: { fl: FormField; set: (fn: (r: Raw) => void) => void }) {
+  const k = fl.idv ?? { button: '', save: { name: '', phone: '', birth: '' } };
+  const setIdv = (fn: (v: Raw) => void) => set((r) => { r.idv = r.idv && typeof r.idv === 'object' && !Array.isArray(r.idv) ? r.idv : {}; fn(r.idv as Raw); });
+  return (
+    <div className="fm-idv">
+      <p className="lm-note">시험용 흉내 본인인증입니다 — 고객 화면에 「시험용 본인확인」 띠가 보이고, 새 창에서 가상 사람을 골라 확인합니다. 실제 대행사 창은 아직 붙이지 않았습니다. 늘 필수이며, 한 폼에 하나만 둘 수 있고 휴대폰 인증번호 항목과 함께 둘 수 없습니다.</p>
+      <label className="f" style={{ maxWidth: 260 }}>버튼 문구<input className="ctl sm" maxLength={20} value={k.button} onChange={(e) => setIdv((v) => { v.button = e.target.value; })} /></label>
+      <div className="fm-check-grid">
+        {IDV_SAVES.map(([key, name]) => (
+          <label key={key} className="f">{name} 저장 이름(선택)
+            <VarPicker value={k.save[key]} onChange={(val) => setIdv((v) => { const save = (v.save && typeof v.save === 'object' ? v.save : {}) as Raw; if (val) save[key] = val; else delete save[key]; v.save = save; })} />
+          </label>
+        ))}
+      </div>
+      <p className="help">결과는 늘 가린 값으로 저장합니다(이름 「홍*동」 · 번호 「010-****-5678」 · 생년월일 「1990-**-**」). 비운 이름은 저장하지 않습니다.</p>
+    </div>
   );
 }
 

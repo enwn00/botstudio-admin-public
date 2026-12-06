@@ -35,6 +35,9 @@ export default function ListModal() {
   const rows: Record<string, string>[] = Array.isArray(c.rows) ? c.rows : [];
   const sourcePart = partById(LM.sample.tool);
   const asName = String(c.as || '');
+  /** 입력 폼의 목록 항목에서 열었다 — 출처 · 저장값 · 누르면은 입력 폼 설정 창이 정한다 */
+  const form = LM.form;
+  const apiRows = form?.from === 'api';
 
   return (
     <SettingsModal title={`목록 설정 · ${LM.title}`} summary={summaryOf(c)} onCancel={cancelListEdit} onDone={commitListEdit} saved={c} limitBytes={LIST_LIMITS.cfgBytes} errors={errors}
@@ -44,20 +47,35 @@ export default function ListModal() {
 
             <section className="lm-sec" aria-labelledby="lm-s1">
               <h3 id="lm-s1"><span className="no">1</span>데이터</h3>
-              <div className="seg" role="group" aria-label="목록 데이터">
+              {form && <p className="lm-note">입력 폼 「{LM.title}」 항목의 목록입니다 — {form.from === 'manual' ? '직접 입력' : form.from === 'var' ? `목록 변수 ${String(c.source || '(없음)')}` : 'API 도구'}. 출처 · 저장값 · 표시값 · 누르면 동작은 입력 폼 설정 창에서 정하고, 여기서는 칸 · 줄 · 보이는 모양을 정합니다.</p>}
+              {!form && <div className="seg" role="group" aria-label="목록 데이터">
                 {([['var', '목록 변수(도구 결과)'], ['manual', '직접 입력']] as const).map(([k, label]) => (
                   <button key={k} type="button" aria-pressed={(c.from || 'var') === k} onClick={() => setDraft((d) => { d.from = k; if (k === 'manual' && !(d.rows || []).length) { if (!(d.fields || []).length) d.fields = [{ key: 'name', label: '이름', type: 'text' }, { key: 'desc', label: '설명', type: 'text' }]; d.rows = autoRows(d.fields).map((r) => Object.fromEntries(Object.entries(r).filter(([k2]) => k2 !== 'no'))); applyDefault(d); } })}>{label}</button>
                 ))}
-              </div>
-              {c.from !== 'manual' ? (
+              </div>}
+              {apiRows ? (
                 <>
-                  <label className="f">목록 변수
+                  <FieldTable fields={fields} onChange={field} paths onRemove={(i) => setDraft((d) => { d.fields = fields.filter((_x, j) => j !== i); })}
+                    onMove={(i, by) => setDraft((d) => { d.fields = move(fields, i, by); })}
+                    onRename={(i, key) => setDraft((d) => { d.fields = fields.map((x, j) => (j === i ? { ...x, key } : x)); })} />
+                  {fields.length < LIST_LIMITS.fields && <button type="button" className="btn xs" onClick={() => setDraft((d) => { const n = fields.length + 1; d.fields = [...fields, { key: `field${n}`, label: `값 ${n}`, type: 'text', from: `field${n}` }]; })}>+ 항목 값 추가</button>}
+                  <p className="help">API 응답의 줄 하나에서 꺼낼 칸입니다. 「줄 안 경로」는 점으로 잇습니다(예: room.name). 미리보기는 칸 이름으로 만든 보기 항목이나 붙여 넣은 JSON 으로 그립니다.</p>
+                  <div className="lm-sub">
+                    <div className="seg" role="group" aria-label="미리보기 자료">
+                      {([['auto', '칸 이름으로 만든 보기'], ['json', 'JSON 붙여 넣기']] as const).map(([k, label]) => <button key={k} type="button" aria-pressed={LM.sample.mode === k} onClick={() => { LM.sample.mode = k; emit(); schedulePreview(0); }}>{label}</button>)}
+                    </div>
+                    {LM.sample.mode === 'json' && <textarea className="ctl mono" rows={4} aria-label="미리보기 항목 JSON" placeholder='[{"id":"r1","name":"작은 방"}]' value={LM.sample.json} onChange={(e) => { LM.sample.json = e.target.value; emit(); schedulePreview(); }} />}
+                  </div>
+                </>
+              ) : c.from !== 'manual' ? (
+                <>
+                  {!form && <label className="f">목록 변수
                     <select className="ctl sm" value={c.source || ''} onChange={(e) => setDraft((d) => { d.source = e.target.value; fillFromSource(d); LM.sample.tool = (curFlow() && LM.sample.tool) || ''; })}>
                       <option value="">(고르세요)</option>
                       {listVars.map((v) => <option key={v.key} value={v.key}>{v.label} · {v.key}</option>)}
                     </select>
                     <span className="help">도구 호출 노드가 담아 둔 목록입니다. 항목의 칸은 API 도구 화면의 「목록 출력 · 칸」에서 정합니다.</span>
-                  </label>
+                  </label>}
                   <FieldTable fields={fields} onChange={field} fixedKeys />
                   {c.source && <button type="button" className="btn xs" onClick={() => setDraft((d) => fillFromSource(d))}>도구의 칸으로 다시 채우기</button>}
                   <div className="lm-sub">
@@ -138,6 +156,7 @@ export default function ListModal() {
               <p className="help">남는 태그: div span p br b strong em i u small img ul ol li table … hr · 속성: class, img 의 src · alt. CSS 의 url() 은 https 만, @media · @supports 밖의 @규칙은 쓸 수 없습니다.</p>
             </section>
 
+            {form ? <p className="help">0건 문구 · 저장값 · 표시값 · 함께 저장할 값 · 누르면 동작은 입력 폼 설정 창의 [목록] 탭에서 정합니다.</p> : <>
             <section className="lm-sec" aria-labelledby="lm-s3">
               <h3 id="lm-s3"><span className="no">3</span>안내 문구</h3>
               <label className="f">목록 위 안내 문구(선택, {'{변수}'} 가능)<input className="ctl sm" value={c.title || ''} onChange={(e) => setDraft((d) => { d.title = e.target.value; })} />
@@ -179,18 +198,20 @@ export default function ListModal() {
               )}
               {c.pick === 'none' && <p className="help">목록을 보여 주고 「다음」 출구로 바로 이어집니다.</p>}
             </section>
+            </>}
     </SettingsModal>
   );
 }
 
-function FieldTable({ fields, onChange, onRemove, onMove, onRename, fixedKeys = false }: { fields: ListField[]; onChange: (i: number, patch: Partial<ListField>) => void; onRemove?: (i: number) => void; onMove?: (i: number, by: number) => void; onRename?: (i: number, key: string) => void; fixedKeys?: boolean }) {
+function FieldTable({ fields, onChange, onRemove, onMove, onRename, fixedKeys = false, paths = false }: { fields: ListField[]; onChange: (i: number, patch: Partial<ListField>) => void; onRemove?: (i: number) => void; onMove?: (i: number, by: number) => void; onRename?: (i: number, key: string) => void; fixedKeys?: boolean; paths?: boolean }) {
   if (!fields.length) return <p className="help">항목 값이 없습니다.</p>;
   return (
     <div className="table-wrap"><table className="out">
-      <thead><tr><th>항목 값 이름</th><th>보이는 이름</th><th>유형</th>{!fixedKeys && <th aria-label="순서 · 빼기" />}</tr></thead>
+      <thead><tr><th>항목 값 이름</th>{paths && <th>줄 안 경로</th>}<th>보이는 이름</th><th>유형</th>{!fixedKeys && <th aria-label="순서 · 빼기" />}</tr></thead>
       <tbody>{fields.map((x, i) => (
         <tr key={i}>
           <td>{fixedKeys ? <code>{x.key}</code> : <input className="ctl sm mono" aria-label={`항목 값 ${i + 1} 이름`} value={x.key} onChange={(e) => onRename?.(i, fieldKey(e.target.value) || e.target.value)} />}{fixedKeys && x.from && x.from !== x.key && <span className="help"> ← {x.from}</span>}</td>
+          {paths && <td><input className="ctl sm mono" aria-label={`항목 값 ${x.key} 줄 안 경로`} placeholder={x.key} value={x.from ?? ''} onChange={(e) => onChange(i, { from: e.target.value.trim() })} /></td>}
           <td><input className="ctl sm" aria-label={`항목 값 ${x.key} 보이는 이름`} value={x.label} onChange={(e) => onChange(i, { label: e.target.value })} /></td>
           <td><select className="ctl sm" aria-label={`항목 값 ${x.key} 유형`} value={x.type} onChange={(e) => onChange(i, { type: e.target.value as FieldType })}>{TYPES.map((t) => <option key={t} value={t}>{FIELD_TYPE_LABELS[t]}</option>)}</select></td>
           {!fixedKeys && (

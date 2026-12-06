@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 // 브라우저는 Next(3200) 하나만 부른다. /api/* 는 도커 안에서 nginx(web) → Laravel 로 넘긴다.
 const apiOrigin = process.env.API_INTERNAL_URL ?? "http://localhost:8200";
-// 이미지 대신 받기(목록 · 웹 콘텐츠의 이미지)만 대화 실행 서비스로 넘긴다 — 관리자 화면이 실행 서비스에 직접 닿는 유일한 길이다.
+// 이미지 대신 받기(목록 · 웹 콘텐츠의 이미지)와 테스트 탭의 흉내 본인인증 창만 대화 실행 서비스로 넘긴다 — 관리자 화면이 실행 서비스에 직접 닿는 길은 이 둘뿐이다.
 // 실행 서비스가 서명한 주소만 받으므로(/v1/media?u=…&s=…), 이 길로 다른 것을 부를 수 없다. 운영 구성에도 RUNTIME_INTERNAL_URL 을 준다
 const runtimeOrigin = process.env.RUNTIME_INTERNAL_URL ?? "http://localhost:8300";
 
@@ -47,6 +47,9 @@ const nextConfig: NextConfig = {
     return [
       { source: "/api/:path*", destination: `${apiOrigin}/api/:path*` },
       { source: "/runtime/v1/media", destination: `${runtimeOrigin}/v1/media` },
+      // 테스트 탭의 흉내 본인인증 창 — 실행 서비스의 흉내 페이지를 이 앱과 같은 origin 으로 연다(창이 끝 신호를 같은 origin 으로만 보낸다).
+      // 거래 id 와 토큰이 맞아야 열리는 페이지 하나뿐이고, 실행 서비스가 흉내(IDV_PROVIDER=mock)가 아니면 404 다
+      { source: "/runtime/v1/idv/mock/:tx", destination: `${runtimeOrigin}/v1/idv/mock/:tx` },
     ];
   },
 };

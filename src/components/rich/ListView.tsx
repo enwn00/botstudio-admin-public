@@ -5,6 +5,7 @@
 // 접기와 「더보기」, 누르기(키보드 포함)만 둔다.
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { RichView, safeHref, type Rich } from './Rich';
+import { isBlank } from './safe';
 import './rich.css';
 
 /** 카드에 보이는 글을 이어 붙인다(읽히는 이름) */
@@ -64,9 +65,11 @@ export function ListView({ m, waiting = false, busy = false, onPick, fontScale =
     // 고를 수 있을 때만 버튼이다(키보드 Enter · Space 로도 고른다). 읽히는 이름은 카드의 글 전부 — 이름 · 가격처럼 카드에 보이는 것
     if (canPick) {
       return (
-        <div className="lst-card" role="button" tabIndex={0} aria-disabled={busy} aria-label={textOf(nodes) || name}
+        <div className="lst-card" role="button" tabIndex={0} aria-disabled={busy} aria-label={textOf(nodes) || name} aria-pressed={m.chosen === null ? undefined : m.chosen === j}
           onClick={() => pick(j)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(j); } }}>
           {body}
+          {/* 입력 폼 안 목록은 고른 뒤에도 다시 고를 수 있다 — 고른 줄을 표시한다 */}
+          {m.chosen === j && <span className="lst-check" aria-hidden="true">✓</span>}
         </div>
       );
     }
@@ -89,7 +92,7 @@ export function ListView({ m, waiting = false, busy = false, onPick, fontScale =
         <div className="lst-frame">
           {m.layout === 'carousel' && <button type="button" className="lst-nav prev" aria-label="이전 항목" disabled={edge.start} onClick={() => slide(-1)}>‹</button>}
           <ul className="lst-items" ref={track} onScroll={measure}>
-            {m.cards.slice(0, visible).map((nodes, j) => (
+            {m.cards.slice(0, visible).map((nodes, j) => isBlank(nodes) ? null : (
               <li key={j} className={'lst-li' + (m.chosen === j ? ' is-picked' : '') + (m.pick === 'next' && m.done && m.chosen !== j ? ' is-done' : '')}>{card(nodes, j)}</li>
             ))}
           </ul>

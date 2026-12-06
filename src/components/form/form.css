@@ -148,3 +148,10 @@
 .fv-remote-err { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; min-width: 0; }
 .fv-remote-err .fv-err { flex: 1 1 180px; min-width: 0; }
 .fv-remote-err .fv-btn { flex: none; font-size: 14px; }
+
+/* 목록 항목(폼 안 목록) · 흉내 본인인증 */
+.fv-list-field { display: grid; gap: 6px; min-width: 0; }
+.fv-idv { display: grid; gap: 6px; }
+.fv-idv-band { margin: 0; padding: 6px 10px; border-radius: 8px; background: #fff7e6; color: #8a5a00; font-size: 12.5px; line-height: 1.5; }
+.fv-idv-band b { margin-right: 4px; }
+.fv-idv-who { margin-left: 6px; color: inherit; font-weight: 400; }
