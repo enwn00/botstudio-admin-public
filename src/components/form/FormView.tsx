@@ -59,7 +59,7 @@ export type FormInput = { type: 'form'; values: Record<string, string> } | { typ
   /** 목록 항목의 줄을 고른다 — 고른 줄은 서버가 정하고, values 는 폼 전체 값(누르면 동작이 제출 · 다음 단계면 그 값으로 처리) */
   | { type: 'form_pick'; field: string; index: number; values: Record<string, string> }
   /** 본인인증 창을 연다 · 창이 끝났다고 알렸거나(closed 없음) 신호 없이 닫혔다(closed) */
-  | { type: 'idv_start'; field: string } | { type: 'idv_status'; field: string; closed?: boolean };
+  | { type: 'idv_start'; field: string; values?: Record<string, string> } | { type: 'idv_status'; field: string; closed?: boolean };
 
 const HINTS: Record<string, string> = { bizno: '숫자 10자리', date: '내일, 12월 3일', time: '오후 2시, 14:30' };
 const PICK = ['radio', 'select'];
@@ -366,7 +366,7 @@ function FieldInput({ f, values, change, busy, vs, code, onCode, parentLabel, wa
       </div>
     );
   }
-  if (f.type === 'idv' && idv) return <IdvInput f={f} view={idv.view} id={idv.id} busy={busy} send={send} />;
+  if (f.type === 'idv' && idv) return <IdvInput f={f} view={idv.view} id={idv.id} busy={busy} send={send} values={values} />;
   const hint = f.hint || HINTS[f.type];
   if (PICK.includes(f.type)) {
     if (remote === null) return <p className="fv-wait">API 로 불러온 보기는 테스트 탭에서 보입니다.</p>;
@@ -602,7 +602,7 @@ const idvWindows = new Map<string, { win: Window; url: string; signaled: boolean
  * 흉내 휴대폰 본인인증 — 누른 순간 빈 창을 먼저 열고(팝업 막힘 방지) idv_start 의 url 로 옮긴다.
  * 창이 같은 origin 에서 「끝났다」 신호를 보내면 idv_status, 신호 없이 닫히면 idv_status { closed }. 결과(가린 이름 · 번호)는 서버가 준다
  */
-function IdvInput({ f, view, id, busy, send }: { f: FormFieldView; view?: FormIdvView; id: string; busy: boolean; send?: (input: FormInput) => unknown }): ReactNode {
+function IdvInput({ f, view, id, busy, send, values }: { f: FormFieldView; view?: FormIdvView; id: string; busy: boolean; send?: (input: FormInput) => unknown; values: Record<string, string> }): ReactNode {
   const [local, setLocal] = useState('');
   const state = view?.state ?? 'ready';
   const tx = idvTx(view?.url);
@@ -646,7 +646,8 @@ function IdvInput({ f, view, id, busy, send }: { f: FormFieldView; view?: FormId
     if (!win) { setLocal(IDV_TEXT.blocked); return; }
     idvWindows.get(id)?.win.close();
     idvWindows.set(id, { win, url: '', signaled: false });
-    void send({ type: 'idv_start', field: f.key });
+    // 아직 내지 않은 값에 따라 보이는 본인인증도 시작되게 지금까지 적은 값을 함께 보낸다
+    void send({ type: 'idv_start', field: f.key, values });
   };
   /** 열린 거래인데 창을 잃었다(새로 고침) — 같은 거래 창을 다시 연다 */
   const reopen = () => {
