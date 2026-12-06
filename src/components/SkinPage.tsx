@@ -5,7 +5,7 @@
 import { editSettings, revertSettings, saveSettings, settingsDirty, settingsView } from '@/lib/actions';
 import { chatUrl } from '@/lib/links';
 import { classified, type ClassifyResult } from '@/lib/preview';
-import { COLOR_FIELDS, FONT_SIZES, GUIDE_DEFAULTS, GUIDE_LINES, GUIDE_MAX, MAX_MENUS, MENU_ICONS, PRESETS, contrastWarnings, isHex, type BotSettings, type ColorKey, type IntroGuide, type Skin } from '@/lib/settings';
+import { COLOR_FIELDS, FONT_SIZES, GUIDE_DEFAULTS, GUIDE_LINES, GUIDE_MAX, MAX_MENUS, MENU_ICONS, PRESETS, contrastWarnings, guideLines, pickTryItems, isHex, type BotSettings, type ColorKey, type IntroGuide, type Skin } from '@/lib/settings';
 import { S, curBot } from '@/lib/store';
 import type { Bot } from '@/lib/types';
 import { BotFace, Icon } from './icons';
@@ -244,6 +244,9 @@ function Preview({ settings, botName }: { settings: BotSettings; botName: string
     '--pv-radius': skin.radius + 'px', '--pv-fs': fs + 'px',
   } as React.CSSProperties;
   const brand = safe('brand', '#0A78C2');
+  // 안내 카드 — 챗봇 페이지처럼 인트로를 꺼도 보인다. 메뉴는 인트로를 켰을 때만 붙는다
+  const tries = pickTryItems(intro.use ? intro.menus : []);
+  const guide = guideLines(intro.guide, tries.flow?.label);
   return (
     <div className="pv" style={vars} inert>
       <div className="pv-band">{skin.title || botName}</div>
@@ -263,6 +266,17 @@ function Preview({ settings, botName }: { settings: BotSettings; botName: string
             </>
           ) : (
             <div className="pv-bot"><BotFace size={34} color={brand} /><div>안녕하세요, {botName}예요. 무엇을 도와드릴까요?</div></div>
+          )}
+          {guide && (
+            <div className="pv-guide">
+              {guide.title && <p className="tg-title">{guide.title}</p>}
+              <ol>
+                {GUIDE_LINES.filter(([k]) => guide[k]).map(([k, head]) => {
+                  const m = k === 'flow' ? tries.flow : k === 'ask' ? tries.question : undefined;
+                  return <li key={k}><b>{head}</b><span>{guide[k]}</span>{m && <i>{m.say}</i>}</li>;
+                })}
+              </ol>
+            </div>
           )}
           <div className="pv-me">{skin.showTime ? <small>14:02</small> : <span />}<div>{talk.q}</div></div>
           <div className="pv-bot"><BotFace size={34} color={brand} /><div>{talk.a}</div></div>

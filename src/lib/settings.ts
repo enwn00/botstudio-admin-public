@@ -68,6 +68,29 @@ export const GUIDE_LINES: ['flow' | 'ask' | 'resume', string, string][] = [
 ];
 export const FONT_SIZES: [Skin['fontSize'], string, number][] = [['sm', '작게', 14], ['md', '보통', 15], ['lg', '크게', 16.5]];
 
+/** 사람에게 넘기는 메뉴 · 물음표로 끝나는 질문 메뉴 — 챗봇 페이지(firstrun.ts pickTryItems)와 같은 규칙 */
+const isHandoff = (m: IntroMenu) => /상담사|상담원/.test(m.say + m.label);
+const isQuestion = (m: IntroMenu) => /[?？]\s*$/.test(m.say);
+/** 안내 카드 줄에 붙는 메뉴 — 시나리오를 여는 메뉴, 문서 답을 받는 질문 메뉴 */
+export function pickTryItems(menus: IntroMenu[]): { flow?: IntroMenu; question?: IntroMenu } {
+  const usable = menus.filter((m) => m.say.trim() && !isHandoff(m));
+  return { flow: usable.find((m) => !isQuestion(m)), question: usable.find(isQuestion) };
+}
+/**
+ * 안내 카드에 보일 문구 — 숨기면 null. 챗봇 페이지(firstrun.ts guideLines)와 같은 규칙:
+ * guide 가 없으면 기본 문구(셋째 줄 앞에 시나리오 메뉴 이름), 있으면 적은 그대로 · 비운 줄은 숨김, 끄거나 세 줄이 비면 카드를 숨긴다
+ */
+export function guideLines(guide: Partial<IntroGuide> | null | undefined, flowLabel?: string): Omit<IntroGuide, 'use'> | null {
+  if (!guide || typeof guide !== 'object') {
+    const d = GUIDE_DEFAULTS;
+    return { title: d.title, flow: d.flow, ask: d.ask, resume: flowLabel ? `「${flowLabel}」 ${d.resume}` : d.resume };
+  }
+  if (guide.use === false) return null;
+  const s = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  const out = { title: s(guide.title), flow: s(guide.flow), ask: s(guide.ask), resume: s(guide.resume) };
+  return out.flow || out.ask || out.resume ? out : null;
+}
+
 export const isHex = (v: string) => /^#[0-9a-fA-F]{6}$/.test(v);
 
 function luminance(hex: string): number {
