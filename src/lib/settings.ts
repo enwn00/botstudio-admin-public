@@ -15,7 +15,9 @@ export interface Skin {
   placeholder: string;
 }
 export interface IntroMenu { icon: string; label: string; say: string }
-export interface Intro { use: boolean; greeting: string; highlight: string; sub: string; menus: IntroMenu[] }
+/** 첫 화면 안내 카드(챗봇 페이지의 「처음이라면 이렇게 해 보세요」) — 없으면 챗봇 페이지가 기본 문구를 보이고, 비운 줄은 숨긴다 */
+export interface IntroGuide { use: boolean; title: string; flow: string; ask: string; resume: string }
+export interface Intro { use: boolean; greeting: string; highlight: string; sub: string; menus: IntroMenu[]; guide?: IntroGuide }
 /** 스킨 · 인트로와 관리자가 등록한 API 도구(API 도구 화면에서 따로 저장) */
 export interface BotSettings { skin: Skin; intro: Intro; tools?: ApiTool[] }
 
@@ -48,6 +50,22 @@ export const PRESETS: { id: string; name: string; colors: Colors }[] = [
 /** 빠른 메뉴 아이콘 — 서버의 MENU_ICONS 와 같은 이름 */
 export const MENU_ICONS: [string, string][] = [['calendar', '달력'], ['info', '안내'], ['receipt', '영수증'], ['price', '요금'], ['headset', '상담사'], ['clock', '시계'], ['user', '회원'], ['help', '물음표']];
 export const MAX_MENUS = 8;
+/** 안내 카드 기본 문구 — 챗봇 페이지(botstudio-chat lib/firstrun.ts GUIDE_DEFAULTS)와 같다 */
+export const GUIDE_DEFAULTS: IntroGuide = {
+  use: true,
+  title: '처음이라면 이렇게 해 보세요',
+  flow: '단계별로 물어보며 신청까지 도와드려요.',
+  ask: '등록된 안내 문서에서 찾아 근거와 함께 답해요.',
+  resume: '입력 중에 궁금한 걸 물어보면, 답한 뒤 하던 입력으로 돌아와요.',
+};
+/** 안내 카드 글자 수 상한(계약: 제목 30 · 줄마다 60) */
+export const GUIDE_MAX = { title: 30, line: 60 } as const;
+/** 안내 카드 세 줄 — [키, 굵은 머리(고정), 설명] */
+export const GUIDE_LINES: ['flow' | 'ask' | 'resume', string, string][] = [
+  ['flow', '메뉴로 시작하기', '빠른 메뉴 중 시나리오를 여는 메뉴가 버튼으로 붙습니다'],
+  ['ask', '그냥 물어보기', '물음표로 끝나는 빠른 메뉴가 버튼으로 붙습니다'],
+  ['resume', '입력하다가 딴 질문하기', ''],
+];
 export const FONT_SIZES: [Skin['fontSize'], string, number][] = [['sm', '작게', 14], ['md', '보통', 15], ['lg', '크게', 16.5]];
 
 export const isHex = (v: string) => /^#[0-9a-fA-F]{6}$/.test(v);

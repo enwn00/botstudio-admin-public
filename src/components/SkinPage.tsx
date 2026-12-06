@@ -5,7 +5,7 @@
 import { editSettings, revertSettings, saveSettings, settingsDirty, settingsView } from '@/lib/actions';
 import { chatUrl } from '@/lib/links';
 import { classified, type ClassifyResult } from '@/lib/preview';
-import { COLOR_FIELDS, FONT_SIZES, MAX_MENUS, MENU_ICONS, PRESETS, contrastWarnings, isHex, type BotSettings, type ColorKey, type Skin } from '@/lib/settings';
+import { COLOR_FIELDS, FONT_SIZES, GUIDE_DEFAULTS, GUIDE_LINES, GUIDE_MAX, MAX_MENUS, MENU_ICONS, PRESETS, contrastWarnings, isHex, type BotSettings, type ColorKey, type IntroGuide, type Skin } from '@/lib/settings';
 import { S, curBot } from '@/lib/store';
 import type { Bot } from '@/lib/types';
 import { BotFace, Icon } from './icons';
@@ -29,6 +29,10 @@ export default function SkinPage() {
 
   const setColor = (key: ColorKey, value: string) => editSettings((d) => { d.skin[key] = value; d.skin.preset = 'custom'; });
   const setSkin = <K extends keyof Skin>(key: K, value: Skin[K]) => editSettings((d) => { d.skin[key] = value; });
+  /** 안내 카드 — 저장된 guide 가 없으면 기본 문구로 보이고, 처음 고칠 때 기본 문구를 채워 넣는다 */
+  const guide: IntroGuide = { ...GUIDE_DEFAULTS, ...intro.guide };
+  const guideEmpty = !GUIDE_LINES.some(([k]) => guide[k].trim());
+  const setGuide = (fn: (g: IntroGuide) => void) => editSettings((d) => { const g = { ...GUIDE_DEFAULTS, ...d.intro.guide }; fn(g); d.intro.guide = g; });
   const moveMenu = (i: number, by: number) => editSettings((d) => { const m = d.intro.menus, j = i + by; if (j < 0 || j >= m.length) return; [m[i], m[j]] = [m[j], m[i]]; });
 
   return (
@@ -148,6 +152,28 @@ export default function SkinPage() {
                   </div>
                 </div>
               </>
+            )}
+            <div className="srow">
+              <div className="sk">안내 카드<small>첫 말을 보내기 전까지 인사 아래에 보입니다</small></div>
+              <div className="sv">
+                <label className="rowline"><span className="switch"><input type="checkbox" checked={guide.use} onChange={(e) => setGuide((g) => { g.use = e.target.checked; })} aria-label="안내 카드 보이기" /><span /></span>{guide.use ? '「처음이라면 이렇게 해 보세요」 같은 안내 카드를 보입니다' : '안내 카드를 보이지 않습니다'}</label>
+              </div>
+            </div>
+            {guide.use && (
+              <div className="srow wide">
+                <div className="sk">안내 카드 문구<small>이 봇이 하는 일에 맞게 고칩니다. 비운 줄은 보이지 않습니다</small></div>
+                <div className="sv">
+                  <label className="f">제목<input className="ctl w-m" maxLength={GUIDE_MAX.title} value={guide.title} placeholder={GUIDE_DEFAULTS.title} onChange={(e) => setGuide((g) => { g.title = e.target.value; })} aria-label="안내 카드 제목" /></label>
+                  {GUIDE_LINES.map(([k, head, help]) => (
+                    <label key={k} className="f">「{head}」 줄{help && <small className="help"> — {help}</small>}
+                      <input className="ctl w-m" maxLength={GUIDE_MAX.line} value={guide[k]} placeholder="비우면 이 줄을 숨깁니다" onChange={(e) => setGuide((g) => { g[k] = e.target.value; })} aria-label={`안내 카드 「${head}」 줄`} />
+                    </label>
+                  ))}
+                  {guideEmpty && <p className="help">세 줄을 모두 비우면 안내 카드가 보이지 않습니다.</p>}
+                  {!intro.guide && <p className="help">아직 고치지 않아 기본 문구로 보입니다. 기본 문구는 셋째 줄 앞에 시나리오 메뉴 이름을 붙입니다.</p>}
+                  {intro.guide && <button type="button" className="btn sm" style={{ justifySelf: 'start' }} onClick={() => editSettings((d) => { delete d.intro.guide; })}>기본 문구로 되돌리기</button>}
+                </div>
+              </div>
             )}
           </section>
         </div>
