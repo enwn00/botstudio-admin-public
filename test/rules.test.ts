@@ -165,3 +165,26 @@ test('문제 탭: 웹 콘텐츠 — 주소 · 선택자 규칙은 설계 서비�
   assert.ok(errs({ from: 'html', html: ' ' }).some((t) => t.includes('비어')));
   assert.ok(all({ from: 'url', url: 'https://example.test/b/{no_such_var}' }).some((p) => p.text.includes('no_such_var')), '주소에 쓴 변수도 「쓰는 곳」으로 잡힌다');
 });
+
+test('다른 봇 검사 — 봇 목록의 「오류 N건」은 지금 고른 봇이 아니라 그 봇의 등록 도구로 센다', async () => {
+  const { S } = await import('@/lib/store');
+  const { partById, portsOf } = await import('@/lib/catalog');
+  const { varsProduced } = await import('@/lib/rules');
+  const tool = (id: string) => ({ id, name: `${id} 도구`, desc: '', method: 'GET' as const, url: 'https://api.example.test/x', inputs: [], outputs: [{ key: `${id}_out`, label: '받은 값', type: 'text' as const, path: 'v' }] });
+  const b = GB();
+  const start = b.n('start', '시작', { intent: '예약 변경' }, 0, 0);
+  const node = b.n('tool', '조회', { part: 'other_lookup', inputs: {} }, 300, 0);
+  b.e(start, '다음', node);
+  const flow = flowOf(b.g);
+  const here = { ...botOf([flow]), id: 'b1', tools: [tool('mine')] } as Bot, other = { ...botOf([flow]), id: 'b2', tools: [tool('other_lookup')] } as Bot;
+  const saved = { bots: S.bots, botId: S.botId };
+  S.bots = [here, other]; S.botId = 'b1';
+  try {
+    const n = flow.graph.nodes.find((x) => x.type === 'tool')!;
+    assert.equal(partById('other_lookup'), undefined, '인자 없이 부르면 지금 고른 봇 기준');
+    assert.ok(!problems(flow, other).some((p) => p.text.includes('도구')), '그 봇의 등록 도구면 오류가 아니다');
+    assert.ok(problems(flow, here).some((p) => p.text.includes('도구')), '지금 봇에는 없는 도구');
+    assert.deepEqual(portsOf(n, other.flows, other.tools), ['성공', '대상 없음', '시스템 오류']);
+    assert.deepEqual(varsProduced(n, other).map((v) => v.key), ['other_lookup_out']);
+  } finally { S.bots = saved.bots; S.botId = saved.botId; }
+});
