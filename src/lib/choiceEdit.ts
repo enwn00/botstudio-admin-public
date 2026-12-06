@@ -1,13 +1,14 @@
 // 버튼 선택 보기의 「자유 발화」 설정 — 동의어 · 엔터티 값 · 설명 · 대답 표시(명세 자유발화_분기 2-1 · 9-2).
 // 검사 문장(겹침 · 지운 엔터티 …)은 공유 사본 rules.ts 가 낸다. 여기는 화면이 막을 것(글자 수 · 개수 · 같은 칸 중복)과 요약만 맡는다.
+import { CHOICE_LIMITS } from './rules';
 import type { Entity } from './types';
 
 export interface ChoiceOption { label: string; syn?: string[]; entity?: { id: string; value: string }; desc?: string; answer?: 'yes' | 'no' }
 
-export const CHOICE_LIMITS = { syn: 10, synLen: 30, desc: 100 } as const;
+export { CHOICE_LIMITS };
 
-/** 겹침 비교용 — 띄어쓰기 · 대소문자 무시(서버와 같은 기준) */
-export const normWord = (s: string) => s.replace(/\s+/g, '').toLowerCase();
+/** 겹침 비교용 — 띄어쓰기 · 문장부호 · 대소문자 무시(rules.ts choiceCfgErrors 의 flat 과 같은 식) */
+export const normWord = (s: string) => s.replace(/[\s.,!~…·"'「」()?？]+/g, '').toLowerCase();
 
 /** 목록 엔터티만 이을 수 있다(기본 엔터티 · 정규식 엔터티는 뺌) */
 export const linkableEntities = (entities: Entity[]) => entities.filter((e) => e.type === 'list' && e.values.length > 0);
@@ -30,8 +31,8 @@ export function optionSummary(o: ChoiceOption, entities: Entity[]): string {
 export function synAddError(o: ChoiceOption, word: string): string | null {
   const w = word.trim();
   if (!w) return '';
-  if (w.length > CHOICE_LIMITS.synLen) return `동의어는 ${CHOICE_LIMITS.synLen}자까지입니다`;
-  if ((o.syn || []).length >= CHOICE_LIMITS.syn) return `동의어는 보기마다 ${CHOICE_LIMITS.syn}개까지입니다`;
+  if (w.length > CHOICE_LIMITS.synText) return `동의어 「${w}」: 1~${CHOICE_LIMITS.synText}자로 적어 주세요`;
+  if ((o.syn || []).length >= CHOICE_LIMITS.syn) return `동의어는 ${CHOICE_LIMITS.syn}개까지입니다`;
   if (normWord(w) === normWord(o.label) || (o.syn || []).some((s) => normWord(s) === normWord(w))) return '이미 있는 말입니다';
   return null;
 }

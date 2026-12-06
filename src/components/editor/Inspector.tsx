@@ -132,8 +132,7 @@ export default function Inspector() {
       body = (
         <>
           <label className="f">질문<textarea className="ctl" rows={2} {...text(c.text, (v) => { c.text = v; })} /></label>
-          <ChoiceOptions f={f} n={n} entities={bot.entities || []} />
-          <label className="f">고른 보기 저장 이름<input className="ctl sm mono" {...text(c.saveTo, (v) => { c.saveTo = v.trim(); })} /></label>
+          <ChoiceOptions f={f} n={n} bot={bot} />
         </>
       );
       break;

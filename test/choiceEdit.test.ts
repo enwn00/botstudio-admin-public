@@ -39,3 +39,11 @@ test('목록 엔터티만 이을 수 있고, 빈 칸은 저장 모양에서 뺀�
     tidyOption(o);
     assert.deepEqual(o, { label: 'a' });
   });
+
+test('겹침 비교는 rules.ts choiceCfgErrors 와 같은 식(문장부호 무시)', async () => {
+  const { choiceCfgErrors } = await import('@/lib/rules');
+  const options: ChoiceOption[] = [{ label: '빨강' }, { label: '파랑', syn: ['빨강!'] }];
+  assert.deepEqual([...synClashes(options, 1)], ['빨강!']);
+  assert.ok(choiceCfgErrors({ options }, '「색」').some((t) => t.includes('같은 말')));
+  assert.equal(synAddError({ label: '빨강', syn: [] }, '빨 강?'), '이미 있는 말입니다');
+});
