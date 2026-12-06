@@ -9,6 +9,8 @@ import { visibleOf, type Visible } from '@/lib/cond';
 import { ADDRESS_QUERY_MAX, ADDRESS_TEXT, BUSY, addressQuery, apiDates, dateBounds, descendantsOf, remoteShow, remoteSig, remoteValues, staleRemoteValues, type AddressView, type RemoteShow, type RemoteView } from './remote';
 import { SheetFrame } from '../rich/SheetFrame';
 import { nearestShown, shownSteps, stepIndex, stepOnMessage, type StepView } from './steps';
+import { IDV_TEXT, LIST_TEXT, asRemoteField, idvDone, idvText, idvTx, idvWindowUrl, isIdvSignal, listChosen, listMessage, listRemotes, type FormIdvView, type FormListView } from './listIdv';
+import { ListView } from '../rich/ListView';
 import './form.css';
 
 export interface FormChoice { value: string; label: string; parent?: string; wide?: boolean }
@@ -20,6 +22,10 @@ export interface FormFieldView {
   remote?: true; remoteInputs?: string[]; emptyText?: string;
   /** 주소 찾기 도구가 있는 주소 항목 — 찾기는 searchAddress(form_address), 결과는 m.address[key] */
   search?: true;
+  /** 목록 항목 — 누르면 동작 · API 로 불러오는가 · 불러올 때 쓰는 이 폼 항목. 그린 줄은 m.lists[key] */
+  list?: { tap: 'select' | 'submit' | 'next'; remote?: true; remoteInputs?: string[] };
+  /** 본인인증 항목 — 버튼 문구 · 쓸 수 없음. 상태는 m.idv[key] */
+  idv?: { button: string; unavailable?: true };
 }
 export interface FormVerifyView { sent: boolean; ok: boolean; tries?: number; testCode?: string; until?: number; left?: number; wait?: number }
 /** 실행 서비스의 폼 메시지(ViewMessage form) */
@@ -44,8 +50,16 @@ export interface FormMessage {
   step?: number;
   /** 단계 검증이 고쳐 넣은 항목 key */
   adjusted?: string[];
+  /** 목록 항목의 그린 줄 — 항목 key 마다(끝난 폼에는 오지 않는다) */
+  lists?: Record<string, FormListView>;
+  /** 본인인증 상태 — 항목 key 마다(끝난 폼에는 오지 않는다) */
+  idv?: Record<string, FormIdvView>;
 }
-export type FormInput = { type: 'form'; values: Record<string, string> } | { type: 'form_step'; step: number; values: Record<string, string> } | { type: 'form_exit' } | { type: 'send_code'; field: string; phone: string } | { type: 'check_code'; field: string; code: string };
+export type FormInput = { type: 'form'; values: Record<string, string> } | { type: 'form_step'; step: number; values: Record<string, string> } | { type: 'form_exit' } | { type: 'send_code'; field: string; phone: string } | { type: 'check_code'; field: string; code: string }
+  /** 목록 항목의 줄을 고른다 — 고른 줄은 서버가 정하고, values 는 폼 전체 값(누르면 동작이 제출 · 다음 단계면 그 값으로 처리) */
+  | { type: 'form_pick'; field: string; index: number; values: Record<string, string> }
+  /** 본인인증 창을 연다 · 창이 끝났다고 알렸거나(closed 없음) 신호 없이 닫혔다(closed) */
+  | { type: 'idv_start'; field: string } | { type: 'idv_status'; field: string; closed?: boolean };
 
 const HINTS: Record<string, string> = { bizno: '숫자 10자리', date: '내일, 12월 3일', time: '오후 2시, 14:30' };
 const PICK = ['radio', 'select'];
@@ -163,21 +177,23 @@ export function FormView({ m, active, busy = false, values, codes, onValue, onCo
     );
   };
   const canLoad = active && !m.done && !!loadOptions;
+  // 목록 항목의 API 결과는 선택지 API 결과 모양으로 바꿔 같은 판정을 쓴다
+  const rm = useMemo(() => (m.lists ? { ...m, remote: { ...m.remote, ...listRemotes(m) } } : m), [m]);
   useEffect(() => {
     if (!canLoad) return;
-    visible.filter((f) => f.remote).forEach((f) => {
-      const kind = remoteShow(f, m, values, failed[f.key]).kind;
+    visible.map(asRemoteField).filter((f) => f.remote).forEach((f) => {
+      const kind = remoteShow(f, rm, values, failed[f.key]).kind;
       if (kind !== 'loading') { delete landed.current[f.key]; return; }
       const sig = remoteSig(f, values);
       if (landed.current[f.key] === sig) { delete landed.current[f.key]; setFailed((x) => ({ ...x, [f.key]: sig })); return; }
       load(f);
     });
     // 새 목록에 없는 값은 지운다(하위의 하위까지)
-    const stale = staleRemoteValues(visible, m, values);
+    const stale = staleRemoteValues(visible.filter((f) => f.type !== 'list'), m, values);
     new Set(stale.flatMap((k) => [k, ...descendantsOf(m.fields, k)])).forEach((k) => { if (values[k]) onValue(k, ''); });
     // load · onValue 는 그릴 때마다 새로 만들어지는 함수라 넣지 않는다 — 다시 부를지는 값 · 받은 결과 · 실패로만 정한다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canLoad, m, values, visible, failed, again]);
+  }, [canLoad, m, rm, values, visible, failed, again]);
 
   if (m.done || !active) {
     const closed = m.closedBy ? CLOSED[m.closedBy] : undefined;
@@ -198,6 +214,10 @@ export function FormView({ m, active, busy = false, values, codes, onValue, onCo
   const last = !steps || pos >= shown.length - 1;
   const here = steps ? visible.filter((f) => at[f.key] === step) : visible;
   const unverified = here.some((f) => f.type === 'phone_verify' && !m.verify[f.key]?.ok);
+  // 본인인증 창이 열려 있는 동안은 [확인] · [다음]을 잠근다
+  const idvOpen = here.some((f) => f.type === 'idv' && m.idv?.[f.key]?.state === 'open');
+  // 「누르면 이동」 목록이 있는 카드는 [확인]을 숨긴다 — 줄을 누르면 낸다
+  const tapSubmit = !sheet && visible.some((f) => f.type === 'list' && f.list?.tap === 'submit');
   const valuesOut = () => {
     const out: Record<string, string> = {};
     visible.forEach((f) => keysOf(f).forEach((k) => { if (values[k] !== undefined) out[k] = values[k]; }));
@@ -215,7 +235,14 @@ export function FormView({ m, active, busy = false, values, codes, onValue, onCo
     void send({ type: 'form_step', step, values: valuesOut() });
   };
   const prev = () => { setNote(''); setCur(shown[pos - 1] ?? step); setTimeout(() => box.current?.querySelector<HTMLElement>('h2')?.focus(), 0); };
-  const filled = here.every((f) => !f.required || keysOf(f).slice(0, 1).every((k) => (values[k] ?? '').trim()));
+  const filled = here.every((f) => !f.required || (f.type === 'list' ? listChosen(m, f.key) : f.type === 'idv' ? idvDone(m, f.key) : keysOf(f).slice(0, 1).every((k) => (values[k] ?? '').trim())));
+  /** 목록 줄을 누른다 — 고르기만 · 누르면 제출 · 누르면 다음 단계는 서버가 항목 설정으로 가른다 */
+  const pickRow = (f: FormFieldView, index: number) => {
+    if (!send) { setNote('미리보기에서는 보내지 않아요 — 테스트 탭에서 실제로 골라 볼 수 있어요.'); return; }
+    setNote('');
+    if (f.list?.tap === 'next') setSentNext(true);
+    void send({ type: 'form_pick', field: f.key, index, values: valuesOut() });
+  };
 
   const exit = () => (send ? void send({ type: 'form_exit' }) : setNote('미리보기에서는 보내지 않아요.'));
   const fields = (
@@ -230,8 +257,10 @@ export function FormView({ m, active, busy = false, values, codes, onValue, onCo
               <span className="fv-lab">{f.label}{f.required && <i>필수</i>}{f.type === 'phone_verify' && vs.sent && !vs.ok && left > 0 && <small className="fv-timer" aria-live="off">남은 시간 {Math.floor(left / 60)}:{pad(left % 60)}</small>}</span>
             )}
             <FieldInput f={f} values={values} change={change} busy={busy} vs={vs} code={codes[f.key] || ''} onCode={(c) => onCode(f.key, c)} parentLabel={m.fields.find((x) => x.key === f.parent)?.label}
-              remote={f.remote ? (loadOptions ? remoteShow(f, m, values, failed[f.key]) : null) : undefined} retry={() => load(f, true)}
+              remote={f.remote ? (loadOptions ? remoteShow(f, m, values, failed[f.key]) : null) : undefined} retry={() => load(asRemoteField(f), true)}
               address={m.address?.[f.key]} searchAddress={searchAddress}
+              list={f.type === 'list' ? { view: m.lists?.[f.key], index: m.index, show: f.list?.remote && loadOptions ? remoteShow(asRemoteField(f), rm, values, failed[f.key]) : undefined, preview: !send, pick: (j) => pickRow(f, j) } : undefined}
+              idv={f.type === 'idv' ? { view: m.idv?.[f.key], id: `${m.index}:${f.key}` } : undefined}
               wait={Math.max(0, (vs.wait ?? 0) - ticks)} tried={tried[f.key]} checked={checked[f.key]}
               send={send ? (input) => { if (input.type === 'check_code') { setTried({ ...tried, [f.key]: input.code }); setChecked({ ...checked, [f.key]: input.code }); } return send(input); } : undefined} />
             {error && <p className="fv-err" role="alert"><Alert />{error}</p>}
@@ -240,11 +269,12 @@ export function FormView({ m, active, busy = false, values, codes, onValue, onCo
         );
       })}
       {unverified && <p className="fv-note">휴대폰 인증을 마치면 [{m.submitLabel || '확인'}]을 누를 수 있어요.</p>}
+      {idvOpen && <p className="fv-note" role="status">{IDV_TEXT.open}</p>}
       {note && <p className="fv-note" role="status">{note}</p>}
       {m.formError && !busy && <p className="fv-err" role="alert"><Alert />{m.formError.text}</p>}
     </>
   );
-  const ok = <button type="button" className="fv-btn pri" disabled={busy || unverified} onClick={submit}>{busy && m.checking ? '확인하는 중…' : m.submitLabel || '확인'}</button>;
+  const ok = tapSubmit ? null : <button type="button" className="fv-btn pri" disabled={busy || unverified || idvOpen} onClick={submit}>{busy && m.checking ? '확인하는 중…' : m.submitLabel || '확인'}</button>;
 
   if (!sheet) {
     return (
@@ -261,7 +291,7 @@ export function FormView({ m, active, busy = false, values, codes, onValue, onCo
   }
 
   // 전체 화면 시트 — 채팅에는 입구 카드. 닫기(×)는 잠시 닫기(값은 앱이 들고 있어 다시 열면 그대로), [취소]는 「그만둘까요?」 뒤 나가기
-  const started = visible.some((f) => keysOf(f).some((k) => values[k]));
+  const started = visible.some((f) => keysOf(f).some((k) => values[k]) || listChosen(m, f.key) || idvDone(m, f.key));
   const needs = Object.keys(m.errors).length > 0 || !!m.formError;
   const close = () => { setSheetOpen(false); setConfirming(false); setTimeout(() => entry.current?.focus(), 0); };
   const foot = confirming ? (
@@ -278,8 +308,8 @@ export function FormView({ m, active, busy = false, values, codes, onValue, onCo
         ? <button type="button" className="fv-btn" disabled={busy} onClick={prev}>이전</button>
         : <button type="button" className="fv-btn" disabled={busy} onClick={() => setConfirming(true)}>취소</button>}
       {steps && !last
-        ? <button type="button" className={'fv-btn pri' + (filled ? '' : ' dim')} disabled={busy || unverified} onClick={next}>{busy ? '확인하는 중…' : '다음'}</button>
-        : steps ? <button type="button" className="fv-btn pri" disabled={busy || unverified} onClick={submit}>{busy && m.checking ? '확인하는 중…' : m.submitLabel || '저장'}</button> : ok}
+        ? <button type="button" className={'fv-btn pri' + (filled ? '' : ' dim')} disabled={busy || unverified || idvOpen} onClick={next}>{busy ? '확인하는 중…' : '다음'}</button>
+        : steps ? <button type="button" className="fv-btn pri" disabled={busy || unverified || idvOpen} onClick={submit}>{busy && m.checking ? '확인하는 중…' : m.submitLabel || '저장'}</button> : ok}
     </div>
   );
   const body = (
@@ -311,14 +341,32 @@ export function FormView({ m, active, busy = false, values, codes, onValue, onCo
   );
 }
 
-function FieldInput({ f, values, change, busy, vs, code, onCode, parentLabel, wait, tried, checked, send, remote, retry, address, searchAddress }: {
+function FieldInput({ f, values, change, busy, vs, code, onCode, parentLabel, wait, tried, checked, send, remote, retry, address, searchAddress, list, idv }: {
   f: FormFieldView; values: Record<string, string>; change: (key: string, v: string) => void; busy: boolean; vs: FormVerifyView; code: string; onCode: (c: string) => void;
   parentLabel?: string; wait: number; tried?: string; checked?: string; send?: (input: FormInput) => unknown;
   /** API 항목의 모습 — null 이면 부를 수 없는 곳(설정 창 미리보기) */
   remote?: RemoteShow | null; retry?: () => void;
   address?: AddressView; searchAddress?: (field: string, query: string) => Promise<boolean>;
+  list?: { view?: FormListView; index: number; show?: RemoteShow; preview: boolean; pick: (index: number) => void };
+  idv?: { view?: FormIdvView; id: string };
 }): ReactNode {
   const v = values[f.key] || '';
+  if (f.type === 'list' && list) {
+    if (list.show && list.show.kind !== 'ok') return <RemoteState s={list.show} retry={retry} />;
+    const l = list.view;
+    if (!l) return <p className="fv-wait">{LIST_TEXT.preview}</p>;
+    if (l.state !== 'ok') {
+      if (l.state === 'error') return <div className="fv-remote-err"><p className="fv-err" role="alert"><Alert />{l.text || LIST_TEXT.error}</p>{f.list?.remote && l.retry !== false && retry && <button type="button" className="fv-btn" onClick={retry}>다시 시도</button>}</div>;
+      return <p className="fv-wait" role="status">{l.text || LIST_TEXT.empty}</p>;
+    }
+    return (
+      <div className="fv-list-field" aria-label={f.label}>
+        <ListView m={listMessage(list.index, f, l)} waiting busy={busy} onPick={list.pick} />
+        {l.chosen != null && f.list?.tap === 'select' && <p className="fv-ok" role="status"><Check />「{l.names[l.chosen] || `${l.chosen + 1}번째 항목`}」을 골랐어요</p>}
+      </div>
+    );
+  }
+  if (f.type === 'idv' && idv) return <IdvInput f={f} view={idv.view} id={idv.id} busy={busy} send={send} />;
   const hint = f.hint || HINTS[f.type];
   if (PICK.includes(f.type)) {
     if (remote === null) return <p className="fv-wait">API 로 불러온 보기는 테스트 탭에서 보입니다.</p>;
@@ -547,6 +595,92 @@ function ApiDateInput({ f, value, dates, onChange }: { f: FormFieldView; value: 
   );
 }
 
+/** 본인인증 창 — 같은 폼을 다시 그려도(시트 닫기 · 탭 이동) 열어 둔 창을 잃지 않게 폼 · 항목마다 둔다 */
+const idvWindows = new Map<string, { win: Window; url: string; signaled: boolean }>();
+
+/**
+ * 흉내 휴대폰 본인인증 — 누른 순간 빈 창을 먼저 열고(팝업 막힘 방지) idv_start 의 url 로 옮긴다.
+ * 창이 같은 origin 에서 「끝났다」 신호를 보내면 idv_status, 신호 없이 닫히면 idv_status { closed }. 결과(가린 이름 · 번호)는 서버가 준다
+ */
+function IdvInput({ f, view, id, busy, send }: { f: FormFieldView; view?: FormIdvView; id: string; busy: boolean; send?: (input: FormInput) => unknown }): ReactNode {
+  const [local, setLocal] = useState('');
+  const state = view?.state ?? 'ready';
+  const tx = idvTx(view?.url);
+  // 서버가 창 주소를 주면 먼저 연 빈 창을 그리로 옮긴다
+  useEffect(() => {
+    const w = idvWindows.get(id), url = idvWindowUrl(view?.url);
+    if (state !== 'open' || !w || !url || w.url === url || w.win.closed) return;
+    w.url = url;
+    w.win.location.replace(url);
+  }, [id, state, view?.url]);
+  // 서버가 거래를 열지 않았거나(거절 · 오류) 끝났으면 먼저 연 창을 치운다
+  useEffect(() => {
+    const w = idvWindows.get(id);
+    if (!w || busy || state === 'open') return;
+    if (!w.win.closed) w.win.close();
+    idvWindows.delete(id);
+  }, [id, busy, state]);
+  // 창의 신호 · 닫힘을 본다 — 열려 있는 동안만
+  useEffect(() => {
+    if (state !== 'open' || !send) return;
+    const w = idvWindows.get(id);
+    if (!w) return;
+    const onMessage = (e: MessageEvent) => {
+      if (w.signaled || !isIdvSignal(e, window.location.origin, w.win, tx)) return;
+      w.signaled = true;
+      void send({ type: 'idv_status', field: f.key });
+    };
+    window.addEventListener('message', onMessage);
+    const t = setInterval(() => {
+      if (!w.win.closed || w.signaled) return;
+      w.signaled = true;
+      clearInterval(t);
+      void send({ type: 'idv_status', field: f.key, closed: true });
+    }, 600);
+    return () => { window.removeEventListener('message', onMessage); clearInterval(t); };
+  }, [id, state, tx, send, f.key]);
+  const start = () => {
+    setLocal('');
+    if (!send) { setLocal(IDV_TEXT.preview); return; }
+    const win = window.open('', 'botstudio-idv', 'popup,width=440,height=680');
+    if (!win) { setLocal(IDV_TEXT.blocked); return; }
+    idvWindows.get(id)?.win.close();
+    idvWindows.set(id, { win, url: '', signaled: false });
+    void send({ type: 'idv_start', field: f.key });
+  };
+  /** 열린 거래인데 창을 잃었다(새로 고침) — 같은 거래 창을 다시 연다 */
+  const reopen = () => {
+    const url = idvWindowUrl(view?.url);
+    const win = url ? window.open(url, 'botstudio-idv', 'popup,width=440,height=680') : null;
+    if (!win || !url) { setLocal(IDV_TEXT.blocked); return; }
+    idvWindows.set(id, { win, url, signaled: false });
+    setLocal('');
+  };
+  const lost = state === 'open' && !idvWindows.get(id);
+  const text = local || (lost ? IDV_TEXT.lost : idvText(view));
+  const retryable = state === 'cancel' || state === 'fail' || state === 'expired';
+  return (
+    <div className="fv-idv">
+      <p className="fv-idv-band" role="note"><b>{IDV_TEXT.band}</b> 실제 본인인증이 아니에요. 가상 사람을 골라 확인해요.</p>
+      {state === 'done' ? (
+        <p className="fv-ok" role="status"><Check />본인인증을 마쳤어요{view?.shown && <span className="fv-idv-who">{view.shown.name} · {view.shown.phone}</span>}</p>
+      ) : f.idv?.unavailable ? (
+        <>
+          <button type="button" className="fv-btn" disabled>{f.idv.button || '본인인증하기'}</button>
+          <p className="fv-wait" role="status">{IDV_TEXT.unavailable}</p>
+        </>
+      ) : (
+        <>
+          <div className="fv-inline">
+            {lost ? <button type="button" className="fv-btn" onClick={reopen}>창 다시 열기</button>
+              : <button type="button" className={'fv-btn' + (state === 'ready' ? ' pri' : '')} disabled={busy || state === 'open'} onClick={start}>{retryable ? '다시 시도' : f.idv?.button || '본인인증하기'}</button>}
+          </div>
+          {text && <p className={retryable || local === IDV_TEXT.blocked ? 'fv-err' : 'fv-wait'} role={retryable ? 'alert' : 'status'}>{retryable ? <Alert /> : null}{text}</p>}
+        </>
+      )}
+    </div>
+  );
+}
 /**
  * 주소 찾기 — 기본주소 줄 + [주소 찾기], 고른 우편번호 칩, 상세주소. [주소 찾기]를 누르면 폼 안에 검색칸이 펼쳐지고,
  * 결과(20개까지)에서 고르면 기본주소 · 우편번호가 채워지고 상세주소 칸으로 포커스. 기본주소는 고객이 고칠 수 있다

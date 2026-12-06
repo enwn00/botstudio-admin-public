@@ -64,9 +64,11 @@ export function ListView({ m, waiting = false, busy = false, onPick, fontScale =
     // 고를 수 있을 때만 버튼이다(키보드 Enter · Space 로도 고른다). 읽히는 이름은 카드의 글 전부 — 이름 · 가격처럼 카드에 보이는 것
     if (canPick) {
       return (
-        <div className="lst-card" role="button" tabIndex={0} aria-disabled={busy} aria-label={textOf(nodes) || name}
+        <div className="lst-card" role="button" tabIndex={0} aria-disabled={busy} aria-label={textOf(nodes) || name} aria-pressed={m.chosen === null ? undefined : m.chosen === j}
           onClick={() => pick(j)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(j); } }}>
           {body}
+          {/* 입력 폼 안 목록은 고른 뒤에도 다시 고를 수 있다 — 고른 줄을 표시한다 */}
+          {m.chosen === j && <span className="lst-check" aria-hidden="true">✓</span>}
         </div>
       );
     }
