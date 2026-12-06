@@ -201,7 +201,7 @@ export function gotoNode(id: string | undefined) { if (!id) return; ED.sel = { k
 /* ── 저장 · 공개 ── */
 function unregistered(f: Flow) {
   const bot = curBot();
-  return Object.values(allVars(f)).filter((v) => !v.sys && !isRegistered(bot, v.key)).map((v) => ({ name: v.key, desc: v.label, group: '새로 등록' }));
+  return Object.values(allVars(f)).filter((v) => !v.sys && !v.outer && !isRegistered(bot, v.key)).map((v) => ({ name: v.key, desc: v.label, group: '새로 등록' }));
 }
 async function registerContexts(f: Flow): Promise<number> {
   const add = unregistered(f); if (!add.length) return 0;
