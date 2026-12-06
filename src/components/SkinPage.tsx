@@ -5,7 +5,7 @@
 import { editSettings, revertSettings, saveSettings, settingsDirty, settingsView } from '@/lib/actions';
 import { chatUrl } from '@/lib/links';
 import { classified, type ClassifyResult } from '@/lib/preview';
-import { COLOR_FIELDS, FONT_SIZES, GUIDE_DEFAULTS, GUIDE_LINES, GUIDE_MAX, MAX_MENUS, MENU_ICONS, PRESETS, contrastWarnings, guideLines, pickTryItems, isHex, type BotSettings, type ColorKey, type IntroGuide, type Skin } from '@/lib/settings';
+import { COLOR_FIELDS, FONT_SIZES, GUIDE_DEFAULTS, GUIDE_LINES, GUIDE_MAX, MAX_MENUS, MENU_ICONS, PRESETS, contrastWarnings, guideLines, isDocStyle, pickTryItems, isHex, type BotSettings, type ColorKey, type IntroGuide, type Skin } from '@/lib/settings';
 import { S, curBot } from '@/lib/store';
 import type { Bot } from '@/lib/types';
 import { BotFace, Icon } from './icons';
@@ -246,6 +246,8 @@ function Preview({ settings, botName }: { settings: BotSettings; botName: string
     '--pv-radius': skin.radius + 'px', '--pv-fs': fs + 'px',
   } as React.CSSProperties;
   const brand = safe('brand', '#0A78C2');
+  // 실제 챗봇과 같은 규칙 — 봇 배경이 기본값이면 말풍선 없는 문서형
+  const doc = isDocStyle(skin);
   // 안내 카드 — 챗봇 페이지처럼 인트로를 꺼도 보인다. 메뉴는 인트로를 켰을 때만 붙는다
   const tries = pickTryItems(intro.use ? intro.menus : []);
   const guide = guideLines(intro.guide, tries.flow?.label);
@@ -267,7 +269,7 @@ function Preview({ settings, botName }: { settings: BotSettings; botName: string
               {intro.menus.length > 0 && <div className="pv-menus">{intro.menus.map((m, i) => <span key={i}><Icon name={m.icon || 'help'} />{m.label || '버튼 이름'}</span>)}</div>}
             </>
           ) : (
-            <div className="pv-bot"><BotFace size={34} color={brand} /><div>안녕하세요, {botName}예요. 무엇을 도와드릴까요?</div></div>
+            <div className={'pv-bot' + (doc ? ' doc' : '')}><div className="pv-bid"><BotFace size={22} color={brand} /><b>{botName}</b></div><div>안녕하세요, {botName}예요. 무엇을 도와드릴까요?</div></div>
           )}
           {guide && (
             <div className="pv-guide">
@@ -281,7 +283,7 @@ function Preview({ settings, botName }: { settings: BotSettings; botName: string
             </div>
           )}
           <div className="pv-me">{skin.showTime ? <small>14:02</small> : <span />}<div>{talk.q}</div></div>
-          <div className="pv-bot"><BotFace size={34} color={brand} /><div>{talk.a}</div></div>
+          <div className={'pv-bot' + (doc ? ' doc' : '')}><div className="pv-bid"><BotFace size={22} color={brand} /><b>{botName}</b></div><div>{talk.a}</div></div>
         </div>
         <div className="pv-dock">
           <div className="pv-quick"><span><Icon name="headset" size={16} />상담사 채팅</span><span><Icon name="home" size={16} />처음으로</span></div>

@@ -77,6 +77,11 @@ function BotsPage() {
 
 /** 릴리스가 대화 실행 서비스에 반영됐는지 한 줄로. 못 보낸 것이 있으면 이유와 [다시 보내기]를 보여 준다. */
 /* ── 대시보드 ── */
+/** 홈 숫자 카드의 상태 배지 — 실제 값으로만 정한다 */
+function Badge({ on, yes, no, bad }: { on: boolean; yes: string; no: string; bad?: boolean }) {
+  return <em className={'stat ' + (on ? (bad ? 'err' : 'warn') : 'ok')}>{on ? yes : no}</em>;
+}
+
 function HomePage() {
   const bot = curBot();
   const issues = bot.flows.map((f) => ({ f, e: errCount(f, bot), w: warnCount(f, bot) })).filter((x) => x.e || x.w);
@@ -91,9 +96,9 @@ function HomePage() {
       </PageHead>
       <div className="kpis">
         <button type="button" className="metric" onClick={() => go('flows')}><small>시나리오 · 모듈</small><b>{bot.flows.length}</b><span>공개되어 쓰이는 것 {live}개</span></button>
-        <button type="button" className="metric" onClick={() => go('release')}><small>공개를 기다리는 변경</small><b>{waiting}</b><span>초안이 운영 버전과 다른 시나리오</span></button>
-        <button type="button" className="metric" onClick={() => go('flows')}><small>고쳐야 하는 오류</small><b className={errs ? 'bad' : undefined}>{errs}</b><span>확인해 볼 곳 {warns}건</span></button>
-        <button type="button" className="metric" onClick={() => go('intents')}><small>인텐트</small><b>{bot.intents.length}</b><span>예시 문장 {examples}개{pending > 0 && ` · 학습 전 ${pending}개`}</span></button>
+        <button type="button" className="metric" onClick={() => go('release')}><small>공개를 기다리는 변경 <Badge on={waiting > 0} yes="공개 필요" no="최신" /></small><b>{waiting}</b><span>초안이 운영 버전과 다른 시나리오</span></button>
+        <button type="button" className="metric" onClick={() => go('flows')}><small>고쳐야 하는 오류 <Badge on={errs > 0} yes="확인 필요" no="정상" bad /></small><b className={errs ? 'bad' : undefined}>{errs}</b><span>확인해 볼 곳 {warns}건</span></button>
+        <button type="button" className="metric" onClick={() => go('intents')}><small>인텐트 <Badge on={pending > 0} yes="학습 필요" no="학습됨" /></small><b>{bot.intents.length}</b><span>예시 문장 {examples}개{pending > 0 && ` · 학습 전 ${pending}개`}</span></button>
       </div>
       <RecentTalks />
       <div className="grid2">
