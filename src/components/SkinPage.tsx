@@ -19,7 +19,7 @@ const TODAY = (() => { const d = new Date(), p = (n: number) => String(n).padSta
 
 export default function SkinPage() {
   const bot = curBot(), st = settingsView();
-  if (!st) return <div className="pg"><PageHead title="스킨 · 인트로" group="봇 설정" /><div className="empty">이 봇의 설정을 불러오지 못했습니다. 새로 고쳐 주세요.</div></div>;
+  if (!st) return <div className="pg"><PageHead title="스킨 · 인트로" group="챗봇 화면" /><div className="empty">이 봇의 설정을 불러오지 못했습니다. 새로 고쳐 주세요.</div></div>;
 
   const { skin, intro } = st, dirty = settingsDirty();
   const badColors = COLOR_FIELDS.filter(([k]) => !isHex(skin[k])).map(([, name]) => name);
@@ -39,7 +39,7 @@ export default function SkinPage() {
 
   return (
     <div className="pg">
-      <PageHead title="스킨 · 인트로" group="봇 설정" desc="고객이 보는 챗봇 페이지의 색과 첫 화면입니다. 저장하면 새 릴리스로 고객 화면에 나갑니다(시나리오처럼 공개 단계가 따로 없습니다). 반영됐는지는 아래에 보입니다.">
+      <PageHead title="스킨 · 인트로" group="챗봇 화면" desc="고객이 보는 챗봇 페이지의 색과 첫 화면입니다. 저장하면 새 릴리스로 고객 화면에 나갑니다(시나리오처럼 공개 단계가 따로 없습니다). 반영됐는지는 아래에 보입니다.">
         {dirty && <span className="chip warn">저장 안 됨</span>}
         <button className="btn ghost" onClick={revertSettings} disabled={!dirty || S.saving}>되돌리기</button>
         <a className="btn" href={chatUrl(bot.id)} target="_blank" rel="noreferrer"><Icon name="external" size={16} />챗봇 페이지 열기</a>

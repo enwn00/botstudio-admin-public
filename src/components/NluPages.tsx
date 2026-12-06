@@ -43,7 +43,7 @@ export function IntentsPage() {
 
   return (
     <div className="pg">
-      <PageHead title="인텐트" group="대화 설계" desc="고객이 하려는 일입니다. 고객 말이 예시 문장과 얼마나 닮았는지로 인텐트를 고르고, 연결된 시나리오를 시작합니다. 새로 넣은 예시는 [학습]을 눌러야 반영됩니다.">
+      <PageHead title="인텐트" group="언어 이해" desc="고객이 하려는 일입니다. 고객 말이 예시 문장과 얼마나 닮았는지로 인텐트를 고르고, 연결된 시나리오를 시작합니다. 새로 넣은 예시는 [학습]을 눌러야 반영됩니다.">
         {bot.nlu.trainedAt && <span className="help">마지막 학습 {bot.nlu.trainedAt}</span>}
         <button className="btn" onClick={() => setAdding(true)}><Icon name="plus" size={16} />인텐트 추가</button>
         <button className={'btn' + (pending ? ' pri' : '')} onClick={() => void trainBot()} disabled={S.saving}>{S.saving ? '학습 중…' : pending ? `학습 (${pending})` : '학습'}</button>
@@ -247,7 +247,7 @@ export function EntitiesPage() {
 
   return (
     <div className="pg">
-      <PageHead title="엔터티" group="대화 설계" desc="고객 말에서 뽑아내는 값입니다. 목록(대표값 + 동의어)이나 정규식으로 만들고, 인텐트의 슬롯에 연결하면 그 값이 변수로 들어갑니다. 예시 문장에서는 엔터티 자리를 빼고 비교하므로, 지점 이름이 달라도 같은 인텐트로 알아듣습니다.">
+      <PageHead title="엔터티" group="언어 이해" desc="고객 말에서 뽑아내는 값입니다. 목록(대표값 + 동의어)이나 정규식으로 만들고, 인텐트의 슬롯에 연결하면 그 값이 변수로 들어갑니다. 예시 문장에서는 엔터티 자리를 빼고 비교하므로, 지점 이름이 달라도 같은 인텐트로 알아듣습니다.">
         <button className="btn pri" onClick={() => { S.entityOpen = NEW; emit(); }}><Icon name="plus" size={16} />엔터티 추가</button>
       </PageHead>
       <div className="grid2">

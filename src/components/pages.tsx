@@ -48,7 +48,7 @@ const unpublished = (f: Flow) => !f.live || gkey(f.graph) !== gkey(f.live.graph)
 function BotsPage() {
   return (
     <div className="pg">
-      <PageHead title="봇 목록" inBot={false} desc="봇을 고르면 그 봇의 대시보드로 들어갑니다. 시나리오 · 인텐트 · 변수 · 스킨은 봇마다 따로 있습니다.">
+      <PageHead title="봇 목록" inBot={false} desc="봇을 고르면 그 봇의 홈으로 들어갑니다. 시나리오 · 인텐트 · 변수 · 스킨은 봇마다 따로 있습니다.">
         {S.resettable && <button className="btn ghost" onClick={() => void openReset()} title="개발용 — 예시 봇을 처음 데이터로 되돌립니다(다른 봇은 남습니다)">처음 데이터로 되돌리기</button>}
         <button className="btn pri" onClick={openNewBot}><Icon name="plus" size={16} />새 봇 만들기</button>
       </PageHead>
@@ -138,7 +138,7 @@ function FlowsPage() {
   if (S.flowFilter === '문제 있음') flows = flows.filter((f) => errCount(f, bot) || warnCount(f, bot));
   return (
     <div className="pg">
-      <PageHead title="시나리오" group="대화 설계" desc={<><b>시나리오</b>는 인텐트로 시작하는 대화 흐름입니다. <b>모듈</b>은 여러 시나리오가 불러 쓰는 흐름(본인 확인 등)이고, <b>기본 흐름</b>(시작 인사 · 못 알아들었을 때 · 상담사 연결)은 봇이 정해진 때 부릅니다. 모듈 없이 시나리오만으로도 흐름을 만들 수 있습니다.</>}>
+      <PageHead title="시나리오" group="만들기" desc={<><b>시나리오</b>는 인텐트로 시작하는 대화 흐름입니다. <b>모듈</b>은 여러 시나리오가 불러 쓰는 흐름(본인 확인 등)이고, <b>기본 흐름</b>(시작 인사 · 못 알아들었을 때 · 상담사 연결)은 봇이 정해진 때 부릅니다. 모듈 없이 시나리오만으로도 흐름을 만들 수 있습니다.</>}>
         <button className="btn pri" onClick={openNewFlow}><Icon name="plus" size={16} />새 시나리오</button>
       </PageHead>
       <div className="pg-tools">
@@ -182,7 +182,7 @@ function VariablesPage() {
   const unreg = Object.keys(use).filter((k) => !isRegistered(bot, k) && use[k].made.length);
   return (
     <div className="pg">
-      <PageHead title="변수" group="대화 설계" desc="대화하는 동안 기억하는 값입니다. 노드가 만든 출력은 자동으로 변수가 되고, 여기에 등록하면 설명과 묶음을 붙여 다른 시나리오에서도 고를 수 있습니다." />
+      <PageHead title="변수" group="언어 이해" desc="대화하는 동안 기억하는 값입니다. 노드가 만든 출력은 자동으로 변수가 되고, 여기에 등록하면 설명과 묶음을 붙여 다른 시나리오에서도 고를 수 있습니다." />
       {unreg.length > 0 && (
         <div className="card" style={{ background: 'var(--warn-bg)', borderColor: 'transparent' }}>
           <h3>등록 안 된 이름 <span className="chip warn">{unreg.length}</span></h3>
@@ -241,7 +241,7 @@ function ToolsPage() {
   };
   return (
     <div className="pg">
-      <PageHead title="API 도구" group="대화 설계" desc={<>바깥 시스템의 API를 <b>업무 이름</b>으로 한 번 감싼 것입니다. 주소 · 입력 · 응답에서 꺼낼 값을 여기서 등록하면, 시나리오의 「도구 호출」 노드에서 고르고 잇기만 합니다.</>}>
+      <PageHead title="API 도구" group="만들기" desc={<>바깥 시스템의 API를 <b>업무 이름</b>으로 한 번 감싼 것입니다. 주소 · 입력 · 응답에서 꺼낼 값을 여기서 등록하면, 시나리오의 「도구 호출」 노드에서 고르고 잇기만 합니다.</>}>
         <div className="seg">{([['planner', '기획자로 보기'], ['dev', '개발자로 보기']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={view === k} onClick={() => { S.partsView = k; emit(); }}>{l}</button>)}</div>
       </PageHead>
       <div className="rowline" style={{ justifyContent: 'space-between' }}>
@@ -377,7 +377,7 @@ function KnowledgePage() {
   const mode = p ? probeMode(p) : null;
   return (
     <div className="pg">
-      <PageHead title="지식(문서)" group="대화 설계" desc={<>시나리오가 받지 못한 질문과 시나리오 중간의 질문은 여기의 <b>공개된 문서</b>에서 근거를 찾아 답합니다(「{KIND_NAME['폴백']}」 흐름의 문서 검색 노드). 낱말과 뜻으로 함께 찾고, 언어 모델이 찾은 조각만으로 답하며 근거를 붙입니다. 근거가 약하거나 답에 인용이 없으면 답하지 않습니다.</>}>
+      <PageHead title="지식(문서)" group="만들기" desc={<>시나리오가 받지 못한 질문과 시나리오 중간의 질문은 여기의 <b>공개된 문서</b>에서 근거를 찾아 답합니다(「{KIND_NAME['폴백']}」 흐름의 문서 검색 노드). 낱말과 뜻으로 함께 찾고, 언어 모델이 찾은 조각만으로 답하며 근거를 붙입니다. 근거가 약하거나 답에 인용이 없으면 답하지 않습니다.</>}>
         <input ref={fileRef} type="file" accept=".md,.txt,text/markdown,text/plain" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void uploadDoc(f); }} />
         <button className="btn" disabled={KNOW.busy} onClick={() => fileRef.current?.click()} title=".md · .txt 파일(UTF-8, 200KB 까지)">파일 올리기</button>
         <button className="btn pri" disabled={KNOW.busy} onClick={() => { if (leaveDraftOk()) openDoc('+'); }}><Icon name="plus" size={16} />새 문서</button>
@@ -465,7 +465,7 @@ function ReleasePage() {
   const rate = res && res.length ? Math.round((res.filter((x) => x.ok).length / res.length) * 100) : null;
   return (
     <div className="pg">
-      <PageHead title="테스트 · 배포" group="운영" desc={<>시나리오는 <b>초안</b>을 고치고, 검사와 평가를 통과하면 <b>공개</b>해 운영 버전이 됩니다. 초안을 고쳐도 운영 중인 버전은 그대로입니다.</>} />
+      <PageHead title="테스트 · 배포" group="분석" desc={<>시나리오는 <b>초안</b>을 고치고, 검사와 평가를 통과하면 <b>공개</b>해 운영 버전이 됩니다. 초안을 고쳐도 운영 중인 버전은 그대로입니다.</>} />
       <ReleaseLine />
       <div className="table-wrap"><table className="out">
         <thead><tr><th>시나리오</th><th>운영</th><th>초안</th><th className="num">오류</th><th /></tr></thead>
@@ -618,7 +618,7 @@ function LogsPage() {
   const detail = CONV.detail;
   return (
     <div className="pg">
-      <PageHead title="대화 기록" group="운영" desc="고객과 실제로 나눈 대화입니다. 어느 시나리오를 지나갔고 어떻게 끝났는지 보여 줍니다.">
+      <PageHead title="대화 기록" group="분석" desc="고객과 실제로 나눈 대화입니다. 어느 시나리오를 지나갔고 어떻게 끝났는지 보여 줍니다.">
         <button className="btn" disabled={loading} onClick={() => void loadConversations()}>{loading ? '불러오는 중…' : '새로 고침'}</button>
       </PageHead>
       <p className="help">대화 실행 서비스가 가진 대화 가운데 고객이 한 번이라도 입력한 것을 최근 순으로 50개까지 보여 줍니다. 휴대폰 번호 · 사업자등록번호는 가려서 저장되고, 고객이 직접 친 문장은 그대로 보입니다. 오래된 대화는 설정한 시간이 지나면 지워집니다.</p>

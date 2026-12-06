@@ -9,7 +9,7 @@ import { curBot } from '@/lib/store';
  */
 export function PageHead({ title, group, inBot = true, desc, children }: {
   title: React.ReactNode;
-  /** 왼쪽 메뉴의 묶음 이름(봇 설정 · 대화 설계 · 운영) */
+  /** 왼쪽 메뉴의 묶음 이름(만들기 · 언어 이해 · 분석 · 챗봇 화면) */
   group?: string;
   /** 봇 안의 화면인지 — 봇 목록처럼 봇 밖의 화면은 false */
   inBot?: boolean;
