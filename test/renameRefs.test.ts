@@ -60,3 +60,10 @@ test('옛 이름을 다른 노드가 아직 만들면 쓰는 곳은 그대로 �
   ask.cfg.saveTo = 'type'; trackRename(f, bot);
   assert.equal(currentRename(f, bot), null);
 });
+
+test('목록 틀의 {_id} 는 고른 값(항목 값)이라, 같은 이름의 변수를 바꿔도 그대로 둔다', () => {
+  const b = GB();
+  const list = b.n('list', '고르기', { from: 'manual', fields: [{ key: 'name', label: '이름', type: 'text' }], rows: [{ name: 'A' }], html: '<b data-id="{_id}">{name} {_no} {who}</b>', css: '', pick: 'next' }, 0, 0);
+  renameUses(b.g.nodes.find((n) => n.id === list)!, { _id: 'picked_id', who: 'customer' });
+  assert.equal(b.g.nodes.find((n) => n.id === list)!.cfg.html, '<b data-id="{_id}">{name} {_no} {customer}</b>');
+});
