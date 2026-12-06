@@ -45,6 +45,8 @@
 .fv-select-btn { display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; cursor: pointer; }
 .fv-select-btn.empty span { color: #757f89; }
 .fv-list { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); padding: 6px; border: 1px solid var(--fv-line); border-radius: 10px; background: #fff; box-shadow: 0 8px 24px rgb(16 24 40 / 14%); }
+/* 펼칠 때 scrollIntoView 로 목록 끝까지 보이게 — 바닥과 조금 띄운다 */
+.fv-list { scroll-margin-bottom: 12px; }
 .fv-list .fv-search { height: 40px; margin-bottom: 6px; }
 .fv-list ul { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; }
 .fv-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 42px; padding: 0 10px; border-radius: 8px; cursor: pointer; }
