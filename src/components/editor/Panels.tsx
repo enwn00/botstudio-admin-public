@@ -108,9 +108,9 @@ export function VarsPanel() {
           {Object.values(vars).map((v) => (
             <tr key={v.key}>
               <td><code>{v.key}</code><br /><small>{v.label}</small></td>
-              <td><small>{v.sys ? '시스템' : v.from.map(title).join(', ')}</small></td>
+              <td><small>{v.sys ? '시스템' : v.outer ? `부르는 곳에서 옴 · ${v.outer.flows.map((x) => `「${x}」`).join(', ')}${v.outer.missing.length ? ` (「${v.outer.missing.join('」 · 「')}」에는 없음)` : ''}` : v.from.map(title).join(', ')}</small></td>
               <td><small>{(used[v.key] || []).join(', ') || '-'}</small></td>
-              <td>{v.sys ? null : isRegistered(bot, v.key) ? <span className="chip ok">등록</span> : <button className="btn xs" onClick={() => registerContext(v.key)}>등록</button>}</td>
+              <td>{v.sys || v.outer ? null : isRegistered(bot, v.key) ? <span className="chip ok">등록</span> : <button className="btn xs" onClick={() => registerContext(v.key)}>등록</button>}</td>
             </tr>
           ))}
         </tbody>

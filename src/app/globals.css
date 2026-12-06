@@ -244,6 +244,15 @@ button.metric:hover { border-color: var(--brand); }
 .pv-menus { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .pv-menus span { display: flex; align-items: center; gap: 9px; min-height: 48px; padding: 8px 12px; border: 1px solid #C9D0D7; border-radius: 10px; background: var(--pv-sheet-bg); font-size: 15px; }
 .pv-menus span svg { color: var(--pv-brand); flex: none; }
+/* 안내 카드 — 챗봇 페이지 .tryguide 와 같은 모양 */
+.pv-guide { display: grid; gap: 8px; padding: 12px 14px; border: 1px dashed color-mix(in srgb, var(--pv-brand) 45%, #E4E8EC); border-radius: var(--pv-radius); background: color-mix(in srgb, var(--pv-brand) 4%, var(--pv-sheet-bg)); }
+.pv-guide .tg-title { font-size: 14px; font-weight: 700; color: var(--pv-brand); }
+.pv-guide ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.pv-guide li { font-size: 14px; }
+.pv-guide li b, .pv-guide li span { display: block; }
+.pv-guide li::marker { color: var(--pv-brand); font-weight: 700; }
+.pv-guide li span { margin-top: 2px; color: #68727D; font-size: 13.5px; line-height: 1.5; }
+.pv-guide li i { display: block; width: fit-content; max-width: 100%; margin-top: 3px; padding: 4px 12px; border: 1px solid var(--pv-brand); border-radius: 999px; background: var(--pv-sheet-bg); color: var(--pv-brand); font-style: normal; font-size: 13.5px; }
 .pv-me { display: grid; grid-template-columns: 1fr auto; align-items: end; justify-items: end; column-gap: 8px; }
 .pv-me small { color: #98A2AC; font-size: 13px; padding-bottom: 5px; }
 .pv-me div { max-width: 280px; padding: 7px 15px; border-radius: 18px 6px 18px 18px; background: var(--pv-me-bg); color: var(--pv-me-fg); font-weight: 600; }

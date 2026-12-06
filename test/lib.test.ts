@@ -162,3 +162,21 @@ test('로그인이 풀리면(401) 정해 둔 처리를 부르고, 서버가 준 
     setUnauthorizedHandler(() => {});
   }
 });
+
+test('안내 카드 문구(관리자 미리보기) — 챗봇 페이지와 같은 규칙', async () => {
+  const { GUIDE_DEFAULTS, guideLines, pickTryItems } = await import('@/lib/settings');
+  const menus = [{ icon: 'help', label: '상담', say: '상담사 연결' }, { icon: 'info', label: '주차', say: '주차 되나요?' }, { icon: 'calendar', label: '예약', say: '예약하고 싶어요' }];
+  const tries = pickTryItems(menus);
+  assert.deepEqual([tries.flow?.label, tries.question?.label], ['예약', '주차']);
+  assert.equal(guideLines(undefined, tries.flow?.label)?.resume, `「예약」 ${GUIDE_DEFAULTS.resume}`);
+  assert.deepEqual(guideLines({ use: true, title: '', flow: '조회해 드려요.', ask: '', resume: '' }), { title: '', flow: '조회해 드려요.', ask: '', resume: '' });
+  assert.equal(guideLines({ ...GUIDE_DEFAULTS, use: false }), null);
+  assert.equal(guideLines({ ...GUIDE_DEFAULTS, flow: '', ask: '', resume: ' ' }), null);
+});
+
+test('안내 카드 문구 — 서버가 채워 보낸 guide 도 셋째 줄이 기본 문구면 시나리오 메뉴 이름을 붙임', async () => {
+  const { GUIDE_DEFAULTS, guideLines } = await import('@/lib/settings');
+  assert.equal(guideLines({ ...GUIDE_DEFAULTS }, '예약')?.resume, `「예약」 ${GUIDE_DEFAULTS.resume}`);
+  assert.equal(guideLines({ ...GUIDE_DEFAULTS, resume: '입력 중 질문도 돼요.' }, '예약')?.resume, '입력 중 질문도 돼요.');
+  assert.equal(guideLines({ ...GUIDE_DEFAULTS })?.resume, GUIDE_DEFAULTS.resume);
+});
