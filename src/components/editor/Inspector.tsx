@@ -6,6 +6,7 @@ import { TYPES, allParts, moduleExits, partById, portTone, portsOf } from '@/lib
 import { openListEdit, summaryOf } from '@/lib/listEdit';
 import { openWebEdit, webSummaryOf } from '@/lib/webEdit';
 import { formSummaryOf, openFormEdit } from '@/lib/formEdit';
+import { ChoiceOptions } from './ChoiceOptions';
 import { knowledgeDocs } from '@/lib/knowledge';
 import { ancestors, edgeFrom, setEdge, startOf } from '@/lib/graph';
 import { iga } from '@/lib/josa';
@@ -131,16 +132,7 @@ export default function Inspector() {
       body = (
         <>
           <label className="f">질문<textarea className="ctl" rows={2} {...text(c.text, (v) => { c.text = v; })} /></label>
-          <div className="f" style={{ display: 'grid', gap: 6 }}>
-            <span className="help" style={{ fontWeight: 600 }}>보기 (보기마다 출구가 생깁니다)</span>
-            {c.options.map((o: { label: string }, i: number) => (
-              <div key={i} style={{ display: 'flex', gap: 4 }}>
-                <input className="ctl sm" aria-label={`보기 ${i + 1}`} {...text(o.label, (v) => { renamePort(f, n, o.label, v); o.label = v; })} />
-                <div className="mini-btns"><button type="button" aria-label="보기 지우기" onClick={() => mutate((fl) => { fl.graph.edges = fl.graph.edges.filter((e) => !(e.from === n.id && e.port === o.label)); c.options.splice(i, 1); })}>×</button></div>
-              </div>
-            ))}
-            <button className="btn xs" style={{ justifySelf: 'start' }} onClick={() => mutate(() => { let k = c.options.length + 1; while (c.options.some((o: { label: string }) => o.label === '보기 ' + k)) k++; c.options.push({ label: '보기 ' + k }); })}>보기 추가</button>
-          </div>
+          <ChoiceOptions f={f} n={n} entities={bot.entities || []} />
           <label className="f">고른 보기 저장 이름<input className="ctl sm mono" {...text(c.saveTo, (v) => { c.saveTo = v.trim(); })} /></label>
         </>
       );
