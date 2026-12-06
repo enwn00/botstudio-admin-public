@@ -9,6 +9,11 @@ import type { BotSettings } from './settings';
 import type { Bot, Flow, FlowKind, GNode, Graph, PublishHistory } from './types';
 
 /** [시험 호출] 결과 — choices 는 앞 10개, count 는 꺼낸 보기 전체 수, why 는 오류 까닭(관리자용), cut 은 응답이 상한을 넘어 잘렸는지 */
+/** 주소 찾기 시험 호출(/preview/address) — 응답 보기 칸은 OptionsProbe 와 같다 */
+export interface AddressProbe {
+  state: 'ok' | 'empty' | 'error' | 'wait'; count: number; rows?: { road: string; zip: string; sub: string }[]; text?: string; why?: string;
+  status?: number; body?: unknown; bodyCut?: true;
+}
 export interface OptionsProbe {
   state: 'ok' | 'empty' | 'error' | 'wait'; count: number; choices: { value: string; label: string; keep?: Record<string, string> }[]; text?: string; why?: string; cut?: boolean;
   /** 받은 응답 본문(서버가 가린 값, 8KB 까지) — 호출 자체가 실패하면 없음 */
@@ -96,6 +101,7 @@ export const api = {
   /** 등록 도구 시험 호출 — 저장된 봇 설정의 도구를 시험 값으로 부른다 */
   previewTool: (botId: string, body: { tool: string; inputs: Record<string, string> }) => request<{ result: string; vars: Record<string, unknown>; why?: string }>('POST', `/bots/${botId}/preview/tool`, body),
   /** 입력 폼 API 항목의 [시험 호출] — 항목 설정 · 그 폼의 항목들 · 도구 입력마다 시험 값. 저장 · 횟수 셈 없음(실행 서비스 /preview/options) */
+  previewAddress: (botId: string, body: { field: Record<string, unknown>; query: string }) => request<AddressProbe>('POST', `/bots/${botId}/preview/address`, body),
   previewOptions: (botId: string, body: { field: Record<string, unknown>; fields: Record<string, unknown>[]; inputs: Record<string, string> }) => request<OptionsProbe>('POST', `/bots/${botId}/preview/options`, body),
   /** 말로 만들기 — 언어 모델이 만들고 서버의 공개 검사로 본 초안 그래프(저장하지 않음) */
   aiDraft: (botId: string, body: { prompt: string; tools: unknown[] }) => request<{ name: string; intent: string; graph: Graph; log: [string, string][]; model: string }>('POST', `/bots/${botId}/ai/draft`, body),

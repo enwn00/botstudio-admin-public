@@ -74,3 +74,13 @@ test('저장되는 변수: 함께 저장할 이름이 나온다', () => {
   const spec = formSpec({ fields: [{ key: 'branch', label: '지점', type: 'select', source: { tool: 'branches', list: 'data.items', value: 'code', keep: [{ path: 'tel', key: 'branch_tel' }] } }] });
   assert.deepEqual(keepVars(spec).map((v) => v.key), ['branch_tel']);
 });
+
+test('주소 찾기 경로: 도로명 · 우편번호 · 지번 칸은 목록 위치 안이면 상대 경로', () => {
+  const src: Record<string, unknown> = { tool: 'sample_address', input: '검색어', list: 'results' };
+  putPath(src, 'road', 'results.0.road');
+  putPath(src, 'zip', 'results.3.zip');
+  putPath(src, 'sub', 'results.0.jibun');
+  putPath(src, 'list', 'results');
+  assert.deepEqual([src.road, src.zip, src.sub, src.list], ['road', 'zip', 'jibun', 'results']);
+  assert.equal(pathFor('road', '0.road', ''), 'road', '목록 위치가 비면 응답 전체가 배열');
+});

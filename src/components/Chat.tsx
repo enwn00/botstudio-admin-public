@@ -60,6 +60,7 @@ function FormCard({ t, m }: { t: TestSession; m: Extract<ViewMessage, { type: 'f
   const codes = Object.fromEntries(m.fields.map((f) => [f.key, t.codes[`${m.index}:${f.key}`] || '']));
   const send = (input: FormInput) => {
     if (input.type === 'form') chat.submit(t, input.values);
+    else if (input.type === 'form_step') chat.step(t, input.step, input.values);
     else if (input.type === 'form_exit') chat.exit(t);
     else if (input.type === 'send_code') chat.sendCode(t, input.field, input.phone);
     else { chat.checkCode(t, input.field, input.code); t.codes[`${m.index}:${input.field}`] = ''; }
@@ -67,7 +68,7 @@ function FormCard({ t, m }: { t: TestSession; m: Extract<ViewMessage, { type: 'f
   return (
     <div className="lwrap">
       {/* 치는 값은 고쳐 쓰는 객체라 그릴 때마다 사본으로 넘긴다 — 같은 객체면 폼 안에서 값이 바뀐 줄 모른다(보이는 조건 · 보기 조회) */}
-      <FormView m={m} active={active} busy={t.busy} values={{ ...values }} codes={codes} send={send} loadOptions={(field, v) => chat.options(t, field, v)} autoKey={t.id ? `${t.id}:${m.index}` : undefined}
+      <FormView m={m} active={active} busy={t.busy} values={{ ...values }} codes={codes} send={send} loadOptions={(field, v) => chat.options(t, field, v)} searchAddress={(field, q) => chat.address(t, field, q)} autoKey={t.id ? `${t.id}:${m.index}` : undefined}
         onValue={(key, v) => { values[key] = v; emit(); }} onCode={(key, c) => { t.codes[`${m.index}:${key}`] = c; emit(); }} />
     </div>
   );

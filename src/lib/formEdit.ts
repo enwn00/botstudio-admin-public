@@ -16,6 +16,8 @@ export const FM = {
   /** 펼친 항목(열 때는 모두 접힘) */
   openIdx: -1,
   tab: 'basic' as FieldTab,
+  /** 펼친 단계(단계형 시트) — 미리보기가 이 단계를 보인다 */
+  openStep: -1,
   /** 선택지 칸에 쓴 글 — 틀린 줄도 지우지 않고 그대로 둔다(저장되는 것은 읽힌 줄만) */
   choiceText: {} as Record<number, string>,
   /** 보기 출처를 바꿀 때 숨겨 둔 쪽 설정(항목 차례마다) — 되돌리면 다시 쓴다. 노드에는 넣지 않는다 */
@@ -27,7 +29,7 @@ export interface Stash { choices?: unknown; options?: unknown; source?: unknown 
 const nodeOf = (): GNode | undefined => curFlow()?.graph.nodes.find((n) => n.id === FM.nodeId);
 
 export function openFormEdit(n: GNode) {
-  Object.assign(FM, { open: true, nodeId: n.id, title: n.title, draft: clone(n.cfg) as Cfg, openIdx: -1, tab: 'basic', choiceText: {}, stash: {} });
+  Object.assign(FM, { open: true, nodeId: n.id, title: n.title, draft: clone(n.cfg) as Cfg, openIdx: -1, openStep: -1, tab: 'basic', choiceText: {}, stash: {} });
   formPreview.reset();
   emit();
   scheduleFormPreview(0);
@@ -149,4 +151,16 @@ export function pickSourceTool(source: Raw, tool: ApiTool | undefined, id: strin
   if (!source.list) source.list = out.path;
   if (!source.value) source.value = out.idPath ?? '';
   if (!source.label && out.columns?.[0]) source.label = out.columns[0].key;
+}
+
+/**
+ * 단계를 한 칸 옮긴다(↑ by=-1, ↓ by=1) — 항목 목록(keys) · 단계 검증이 단계와 함께 옮겨진다. 펼쳐 둔 단계 번호를 옮긴 뒤 번호로 돌려준다.
+ * 상위 항목 · 보이는 조건이 뒤 단계를 가리키게 되어도 막지 않는다(저장 검사 formCfgErrors 가 문장으로 알린다)
+ */
+export function shiftStep(c: Cfg, j: number, by: number, open: number): number {
+  const steps = Array.isArray(c.steps) ? c.steps : [];
+  const k = j + by;
+  if (j < 0 || j >= steps.length || k < 0 || k >= steps.length) return open;
+  [steps[j], steps[k]] = [steps[k], steps[j]];
+  return open === j ? k : open === k ? j : open;
 }

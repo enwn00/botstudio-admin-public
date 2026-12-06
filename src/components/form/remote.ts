@@ -110,3 +110,46 @@ export function createQueue() {
     },
   };
 }
+
+/* ── API 날짜(명세 D) — 받은 날짜(YYYY-MM-DD)만 고를 수 있는 달력 ── */
+
+/** 고를 수 있는 날짜 — 받은 보기 값 중 YYYY-MM-DD 모양만, 겹침 없이 차례대로 */
+export function apiDates(choices: FormChoice[]): string[] {
+  return [...new Set(choices.map((c) => c.value).filter((v) => /^\d{4}-\d{2}-\d{2}$/.test(v)))].sort();
+}
+
+/**
+ * 달력을 처음 열 달과 오갈 수 있는 달(YYYY-MM).
+ * 처음 달: 고른 값이 목록에 있으면 그 달, 아니면 오늘 이후 첫 날짜의 달, 그것도 없으면 첫 날짜의 달
+ */
+export function dateBounds(dates: string[], today: string, value = ''): { start: string; min: string; max: string } | null {
+  if (!dates.length) return null;
+  const month = (d: string) => d.slice(0, 7);
+  const pick = dates.includes(value) ? value : dates.find((d) => d >= today) ?? dates[0];
+  return { start: month(pick), min: month(dates[0]), max: month(dates[dates.length - 1]) };
+}
+
+/* ── 주소 찾기(명세 E) — 실행 서비스가 폼 메시지에 실어 주는 결과(address[항목]) ── */
+
+export interface AddressView {
+  state: 'wait' | 'ok' | 'empty' | 'error';
+  rows?: { road: string; zip: string; sub: string }[];
+  text?: string;
+  /** false 면 [다시 시도]를 보이지 않는다(폼 하나의 조회 한도를 넘음) */
+  retry?: false;
+}
+
+export const ADDRESS_TEXT = {
+  short: '두 글자 이상 적어 주세요.',
+  empty: '찾은 주소가 없어요. 도로명이나 건물 이름으로 다시 찾아 주세요.',
+  error: '주소를 찾지 못했어요. 다시 시도해 주세요.',
+};
+/** 검색어 길이(서버 FORM_LIMITS.addressQuery 와 같다) */
+export const ADDRESS_QUERY_MAX = 60;
+
+/** 찾기 전에 화면에서 막을 검색어 — 앞뒤 공백을 덜고 2자 미만이면 문구, 아니면 보낼 검색어 */
+export function addressQuery(raw: string): { ok: true; query: string } | { ok: false; text: string } {
+  const query = raw.trim().slice(0, ADDRESS_QUERY_MAX);
+  return query.length < 2 ? { ok: false, text: ADDRESS_TEXT.short } : { ok: true, query };
+}
+

@@ -38,11 +38,11 @@ export function treeRows(body: unknown, closed: ReadonlySet<string> = new Set(),
   return { rows, more };
 }
 
-/** 경로 칸 — 목록 위치 · 저장값 · 표시명 · 성공 조건 경로 · 함께 저장할 값 n번째 줄의 경로 */
-export type PathSlot = 'list' | 'value' | 'label' | 'ok' | `keep:${number}`;
+/** 경로 칸 — 목록 위치 · 저장값 · 표시명 · 성공 조건 경로 · 함께 저장할 값 n번째 줄의 경로 · 주소 찾기의 도로명 · 우편번호 · 지번 */
+export type PathSlot = 'list' | 'value' | 'label' | 'ok' | `keep:${number}` | 'road' | 'zip' | 'sub';
 
 /** 줄 기준(목록 한 줄 안) 경로를 받는 칸인가 */
-export const rowRelative = (slot: PathSlot) => slot === 'value' || slot === 'label' || slot.startsWith('keep:');
+export const rowRelative = (slot: PathSlot) => slot === 'value' || slot === 'label' || slot === 'road' || slot === 'zip' || slot === 'sub' || slot.startsWith('keep:');
 
 /**
  * 누른 줄의 경로를 칸에 넣을 모양으로 바꾼다.
@@ -61,7 +61,7 @@ export function pathFor(slot: PathSlot, path: string, list: string): string {
 export function putPath(src: Record<string, unknown>, slot: PathSlot, path: string) {
   const list = typeof src.list === 'string' ? src.list : '';
   const value = pathFor(slot, path, list);
-  if (slot === 'list' || slot === 'value' || slot === 'label') { src[slot] = value; return; }
+  if (slot === 'list' || slot === 'value' || slot === 'label' || slot === 'road' || slot === 'zip' || slot === 'sub') { src[slot] = value; return; }
   if (slot === 'ok') {
     const ok = src.ok && typeof src.ok === 'object' && !Array.isArray(src.ok) ? (src.ok as Record<string, unknown>) : {};
     src.ok = { path: value, value: typeof ok.value === 'string' ? ok.value : '' };
@@ -80,5 +80,8 @@ export function slotLabel(slot: PathSlot): string {
   if (slot === 'value') return '저장값 경로';
   if (slot === 'label') return '표시명 경로';
   if (slot === 'ok') return '성공 조건 경로';
+  if (slot === 'road') return '기본주소 경로';
+  if (slot === 'zip') return '우편번호 경로';
+  if (slot === 'sub') return '보조 표시(지번) 경로';
   return `함께 저장할 값 ${Number(slot.slice(5)) + 1}번째 경로`;
 }
