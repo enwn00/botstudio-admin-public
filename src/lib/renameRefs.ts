@@ -96,7 +96,7 @@ export function renameUses(n: GNode, map: RenameMap) {
     case 'list': {
       // 항목 틀의 {자리} 중 항목 값(칸 이름 · 순번)은 변수가 아니다 — varsUsed 와 같은 기준으로 뺀다
       const spec = listSpec(c, listColumnsOf);
-      const own = new Set(['no', '_no', ...spec.fields.map((f) => f.key), ...spec.maps.map((m) => `${m.field}_label`)]);
+      const own = new Set(['no', '_no', '_id', ...spec.fields.map((f) => f.key), ...spec.maps.map((m) => `${m.field}_label`)]);
       if (spec.from === 'var' && c.source && map[c.source]) c.source = map[c.source];
       (['title', 'emptyText', 'failText'] as const).forEach((k) => { c[k] = swapTokens(c[k], map); });
       if (!spec.legacy) c.html = swapTokens(c.html, map, own);

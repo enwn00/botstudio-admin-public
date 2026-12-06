@@ -3,8 +3,8 @@
 import { ENDABLE, LIST_COLUMNS, apiToolOf, listColumnsOf, partById, portTone, portsOf } from './catalog';
 import { listCfgErrors, listSpec, listVars, templateTokens } from './list';
 import { webCfgErrors } from './web';
-import { ancestors, edgeFrom, reachable, startOf } from './graph';
-import { eulreul, euro, iga } from './josa';
+import { ancestors, edgeFrom, reachable, startIntent, startOf } from './graph';
+import { eulreul, euro, finalOf, iga } from './josa';
 import { entityName } from './nlu';
 import { curBot } from './store';
 import type { Bot, Flow, GNode, Problem, VarInfo } from './types';
@@ -44,7 +44,7 @@ export function varsProduced(n: GNode, bot?: Bot): Produced[] {
     }
     case 'choice': return c.saveTo ? [{ key: c.saveTo, label: '고른 보기', type: 'choice', options: (c.options || []).map((o: { label: string }) => o.label) }] : [];
     case 'tool': { const p = partById(c.part, bot?.tools); return p ? p.outputs.map((o) => ({ key: o.key, label: o.label, type: o.type })) : []; }
-    case 'list': return listVars(listSpec(c, listColumnsOf));
+    case 'list': return listVars(listSpec(c, (src) => listColumnsOf(src, bot?.tools)));
     case 'set': return c.key ? [{ key: c.key, label: '설정한 값', type: 'text' }] : [];
     case 'doc': return [{ key: 'rag_answer', label: '문서 답변', type: 'text' }];
     default: return [];
@@ -53,7 +53,7 @@ export function varsProduced(n: GNode, bot?: Bot): Produced[] {
 
 export const tokensOf = (t: unknown) => [...String(t || '').matchAll(/\{([a-z_][a-z0-9_]*)\}/g)].map((m) => m[1]);
 
-export function varsUsed(n: GNode): { key: string; where: string }[] {
+export function varsUsed(n: GNode, bot?: Bot): { key: string; where: string }[] {
   const c = n.cfg || {};
   switch (n.type) {
     case 'tool': return Object.entries(c.inputs || {}).filter(([, v]) => v).map(([k, v]) => ({ key: v as string, where: `입력 「${k}」` }));
@@ -71,8 +71,8 @@ export function varsUsed(n: GNode): { key: string; where: string }[] {
     }
     case 'list': {
       // 원본 변수, 문구의 {변수}, 틀에서 항목 값이 아닌 {자리}(전역 변수로 찾는다)
-      const spec = listSpec(c, listColumnsOf);
-      const own = new Set(['no', '_no', ...spec.fields.map((f) => f.key), ...spec.maps.map((m) => `${m.field}_label`)]);
+      const spec = listSpec(c, (src) => listColumnsOf(src, bot?.tools));
+      const own = new Set(['no', '_no', '_id', ...spec.fields.map((f) => f.key), ...spec.maps.map((m) => `${m.field}_label`)]);
       return [
         ...(spec.from === 'var' && spec.source ? [{ key: spec.source, where: '목록 원본' }] : []),
         ...[spec.title, spec.emptyText, spec.failText].flatMap((t) => tokensOf(t)).map((k) => ({ key: k, where: '문구' })),
@@ -132,8 +132,19 @@ export function botVarUsage(bot: Bot): Record<string, { label: string; made: str
   const once = (list: string[], where: string) => { if (!list.includes(where)) list.push(where); };
   bot.flows.forEach((f) => f.graph.nodes.forEach((n) => {
     varsProduced(n, bot).forEach((v) => once((out[v.key] = out[v.key] || { label: v.label, made: [], used: [] }).made, `${f.name} › ${n.title}`));
-    varsUsed(n).forEach((v) => once((out[v.key] = out[v.key] || { label: v.key, made: [], used: [] }).used, `${f.name} › ${n.title}`));
+    varsUsed(n, bot).forEach((v) => once((out[v.key] = out[v.key] || { label: v.key, made: [], used: [] }).used, `${f.name} › ${n.title}`));
   }));
+  return out;
+}
+
+/** 이 흐름 밖에서 만드는 변수 — 변수 이름 → 만드는 흐름 이름들 · 처음 만나는 종류(목록 원본 판정에 씀) */
+function otherFlowVars(flow: Flow, bot: Bot): Map<string, { flows: string[]; type: VarInfo['type'] }> {
+  const out = new Map<string, { flows: string[]; type: VarInfo['type'] }>();
+  bot.flows.filter((f) => f.id !== flow.id).forEach((f) => f.graph.nodes.forEach((n) => varsProduced(n, bot).forEach((v) => {
+    const got = out.get(v.key) ?? { flows: [], type: v.type };
+    if (!got.flows.includes(f.name)) got.flows.push(f.name);
+    out.set(v.key, got);
+  })));
   return out;
 }
 
@@ -183,6 +194,59 @@ export function visibleSentence(label: string, op: string, value: string): strin
 /* ── 검사 ── */
 const KEY_RE = /^[a-z][a-z0-9_]{0,40}$/;
 
+/** 버튼 선택 보기의 말로 고르기 칸 상한 — 동의어 개수 · 동의어 글자 수 · 설명 글자 수 · 건너뛸 때 문구 글자 수(서버 ChoiceRules 와 같은 수) */
+export const CHOICE_LIMITS = { syn: 10, synText: 30, desc: 100, skipText: 200 } as const;
+
+/**
+ * 버튼 선택 보기의 말로 고르기 칸(동의어 · 엔터티 값 · 설명 · 대답 표시) 검사. 서버(GraphValidator::choiceErrors)와 같은 문장 — 저장을 막는다.
+ * 견줄 때는 띄어쓰기 · 문장부호 · 대소문자를 보지 않는다(실행 서비스가 말과 견주는 꼴과 같게)
+ */
+export function choiceCfgErrors(c: { options?: unknown; skipIfSet?: unknown; skipText?: unknown }, T: string, entities: Bot['entities'] = []): string[] {
+  const out: string[] = [];
+  if (c.skipIfSet !== undefined && typeof c.skipIfSet !== 'boolean') out.push(`${T}: 「이미 값이 있으면 묻지 않기」 설정은 켜기 · 끄기만 됩니다`);
+  if (c.skipText !== undefined && (typeof c.skipText !== 'string' || c.skipText.length > CHOICE_LIMITS.skipText)) out.push(`${T}: 건너뛸 때 문구는 ${CHOICE_LIMITS.skipText}자까지입니다`);
+  const opts = (Array.isArray(c.options) ? c.options : []).filter((o): o is Record<string, unknown> => !!o && typeof o === 'object');
+  const flat = (t: unknown) => String(t ?? '').replace(/[\s.,!~…·"'「」()?？]+/g, '').toLowerCase();
+  const owner = new Map<string, number>(), clash = new Map<string, Set<number>>();
+  const seenEnt = new Map<string, number>(), answers: Record<string, number> = {};
+  opts.forEach((o, i) => {
+    const label = String(o.label ?? '');
+    const at = `${T} 보기 「${label}」`;
+    const syn = o.syn === undefined ? [] : Array.isArray(o.syn) ? o.syn : null;
+    if (!syn) out.push(`${at}의 동의어는 목록이어야 합니다`);
+    else {
+      if (syn.length > CHOICE_LIMITS.syn) out.push(`${at}의 동의어는 ${CHOICE_LIMITS.syn}개까지입니다`);
+      syn.forEach((w) => { const t = String(w ?? '').trim(); if (typeof w !== 'string' || !t || t.length > CHOICE_LIMITS.synText) out.push(`${at}의 동의어 「${t}」: 1~${CHOICE_LIMITS.synText}자로 적어 주세요`); });
+    }
+    // 이름 · 동의어가 두 보기에 들어 있으면 그 말로는 고를 수 없다
+    new Set([label, ...(syn ?? [])].map(flat).filter(Boolean)).forEach((w) => {
+      const j = owner.get(w);
+      if (j === undefined) owner.set(w, i);
+      else if (j !== i) clash.set(w, new Set([...(clash.get(w) ?? [j]), i]));
+    });
+    if (o.entity !== undefined && o.entity !== null) {
+      const ent = o.entity as { id?: unknown; value?: unknown };
+      const id = String(ent.id ?? ''), value = String(ent.value ?? '');
+      const def = entities.find((x) => x.id === id && x.type === 'list');
+      const tag = `@${def?.name ?? id}=${value}`;
+      if (!def || !def.values.some((v) => v.value === value)) out.push(`${at}: 봇에 없는 엔터티 값(${tag})을 이었습니다`);
+      else if (seenEnt.has(`${id}\u0000${value}`)) out.push(`${T}: 두 보기에 같은 엔터티 값(${tag})을 이었습니다`);
+      else seenEnt.set(`${id}\u0000${value}`, i);
+    }
+    if (o.desc !== undefined && String(o.desc).length > CHOICE_LIMITS.desc) out.push(`${at}의 설명은 ${CHOICE_LIMITS.desc}자까지입니다`);
+    if (o.answer !== undefined && o.answer !== null && o.answer !== '') {
+      if (o.answer !== 'yes' && o.answer !== 'no') out.push(`${at}의 대답 표시는 「네」 · 「아니요」 중 하나만 고를 수 있습니다`);
+      else if ((answers[o.answer] = (answers[o.answer] ?? 0) + 1) === 2) out.push(`${T}: 「${o.answer === 'yes' ? '네' : '아니요'}」로 받는 보기는 하나만 둘 수 있습니다`);
+    }
+  });
+  clash.forEach((who, w) => {
+    const names = [...who].map((i) => `「${String(opts[i].label ?? '')}」`).join(' · ');
+    const word = [opts[[...who][0]].label, ...((opts[[...who][0]].syn as unknown[]) ?? [])].map(String).find((x) => flat(x) === w) ?? w;
+    out.push(`${T}: ${names} 보기에 같은 말(「${word}」)이 들어 있습니다`);
+  });
+  return out;
+}
+
 export function problems(flow: Flow, bot: Bot): Problem[] {
   const g = flow.graph, out: Problem[] = [];
   const starts = g.nodes.filter((n) => n.type === 'start');
@@ -193,6 +257,9 @@ export function problems(flow: Flow, bot: Bot): Problem[] {
   const flowById = (id: string) => bot.flows.find((f) => f.id === id);
   // 부르는 곳이 없는 모듈은 바깥 변수를 알 수 없다 — 없는 변수 문장 끝에 까닭을 붙인다
   const noCaller = flow.kind === '모듈' && !bot.flows.some((f) => moduleCalls(f).includes(flow.id)) ? ' (이 모듈을 부르는 시나리오가 없습니다)' : '';
+  // 대화 변수는 흐름끼리 함께 쓴다 — 이 흐름에 없어도 다른 흐름이 만들면 막지 않고, 그 흐름을 거쳐야 값이 있다고 알린다(경고)
+  const elsewhere = otherFlowVars(flow, bot);
+  const elseNote = (where: string, key: string) => `${where}: 변수 「${key}」는 다른 흐름 「${elsewhere.get(key)!.flows.join('」 · 「')}」에서 만듭니다 — 그 흐름을 거치지 않으면 비어 있습니다`;
   g.nodes.forEach((n) => {
     const c = n.cfg || {}, T = `「${n.title}」`;
     if (starts.length && !reach.has(n.id)) out.push({ level: 'warn', node: n.id, text: `${T}에 들어오는 길이 없습니다` });
@@ -209,7 +276,8 @@ export function problems(flow: Flow, bot: Bot): Problem[] {
           const key = (c.inputs || {})[i.label];
           if (!key) { if (i.req) out.push({ level: 'err', node: n.id, text: `${T}의 필수 입력 「${i.label}」${iga(i.label)} 연결되지 않았습니다` }); return; }
           const v = vars[key];
-          if (!v) out.push({ level: 'err', node: n.id, text: `${T}의 입력 「${i.label}」: 변수 「${key}」가 이 흐름에 없습니다${noCaller}` });
+          if (!v && elsewhere.has(key)) out.push({ level: 'warn', node: n.id, text: elseNote(`${T}의 입력 「${i.label}」`, key) });
+          else if (!v) out.push({ level: 'err', node: n.id, text: `${T}의 입력 「${i.label}」: 변수 「${key}」가 이 흐름에 없습니다${noCaller}` });
           else if (v.outer) { const gap = outerGap(v, `${T}의 입력 「${i.label}」`); if (gap) out.push({ level: 'warn', node: n.id, text: gap }); }
           else if (!v.sys && !v.from.some((id) => anc.has(id))) out.push({ level: 'warn', node: n.id, text: `${T}의 입력 「${i.label}」: 「${key}」는 이 노드보다 앞에서 만들어지지 않습니다` });
         });
@@ -219,6 +287,7 @@ export function problems(flow: Flow, bot: Bot): Problem[] {
         if (!(c.branches || []).length) out.push({ level: 'warn', node: n.id, text: `${T}에 분기가 없습니다. 모두 「그 외」로 갑니다` });
         (c.branches || []).forEach((b: Branch) => b.rows.forEach((r, i) => {
           if (!r.target) out.push({ level: 'err', node: n.id, text: `${T} 「${b.name}」 ${i + 1}번째 조건의 대상을 고르세요` });
+          else if (!vars[r.target] && elsewhere.has(r.target)) out.push({ level: 'warn', node: n.id, text: elseNote(`${T} 「${b.name}」`, r.target) });
           else if (!vars[r.target]) out.push({ level: 'err', node: n.id, text: `${T} 「${b.name}」: 변수 「${r.target}」가 없습니다${noCaller}` });
           else { const gap = outerGap(vars[r.target], `${T} 「${b.name}」`); if (gap) out.push({ level: 'warn', node: n.id, text: gap }); }
           if (!noValue(r.op) && String(r.value).trim() === '') out.push({ level: 'err', node: n.id, text: `${T} 「${b.name}」 ${i + 1}번째 조건의 값이 비어 있습니다` });
@@ -261,11 +330,28 @@ export function problems(flow: Flow, bot: Bot): Problem[] {
         const legacy = typeof c.html !== 'string';
         if (legacy && !(c.columns || []).length) out.push({ level: 'err', node: n.id, text: `${T}에 보여 줄 칸이 없습니다` });
         if (!legacy && !String(c.html).trim()) out.push({ level: 'err', node: n.id, text: `${T}: 항목 HTML 이 비어 있습니다. 설정 창에서 [기본 틀 넣기]를 눌러 주세요` });
-        if (c.from !== 'manual' && (!vars[c.source] || vars[c.source].type !== 'list')) out.push({ level: 'err', node: n.id, text: `${T}의 원본 「${c.source || ''}」는 목록 변수가 아닙니다` });
+        if (c.from !== 'manual' && !vars[c.source] && elsewhere.get(c.source)?.type === 'list') out.push({ level: 'warn', node: n.id, text: elseNote(`${T}의 원본`, c.source) });
+        else if (c.from !== 'manual' && (!vars[c.source] || vars[c.source].type !== 'list')) out.push({ level: 'err', node: n.id, text: `${T}의 원본 「${c.source || ''}」는 목록 변수가 아닙니다` });
         listCfgErrors(c, T).forEach((text) => out.push({ level: 'err', node: n.id, text }));
         break;
       }
-      case 'choice': if (!(c.options || []).length) out.push({ level: 'err', node: n.id, text: `${T}에 보기가 없습니다` }); break;
+      case 'choice':
+        if (!(c.options || []).length) out.push({ level: 'err', node: n.id, text: `${T}에 보기가 없습니다` });
+        choiceCfgErrors(c, T, bot.entities).forEach((text) => out.push({ level: 'err', node: n.id, text }));
+        if (c.elseFirst === true && !edgeFrom(g, n.id, '그 외')) out.push({ level: 'warn', node: n.id, port: '그 외', text: `${T}: 「그 외」 출구가 비어 있어 「못 고른 말은 그 외로」 설정이 쓰이지 않습니다` });
+        // 값이 있으면 건너뛰기 — 이 변수를 미리 채우는 곳(시작 인텐트 슬롯 · 다른 노드 · 모듈 바깥)이 없으면 늘 묻는다
+        if (c.skipIfSet === true) {
+          const key = String(c.saveTo ?? ''), v = key ? vars[key] : undefined;
+          if (!key) out.push({ level: 'warn', node: n.id, text: `${T}: 저장 이름이 없어 「이미 값이 있으면 묻지 않기」가 쓰이지 않습니다` });
+          else if (!key.startsWith('sys_') && !(v && (v.outer || v.from.some((id) => id !== n.id)))) out.push({ level: 'warn', node: n.id, text: `${T}: 이 값을 미리 채우는 곳이 없어 늘 묻게 됩니다` });
+        }
+        // 보기에 이은 엔터티의 슬롯이 시작 인텐트에 있는데 이름이 저장 이름과 다르면 슬롯 값이 이 노드에 닿지 않는다
+        {
+          const it = bot.intents.find((x) => x.name === startIntent(flow)), key = String(c.saveTo ?? '');
+          const linked = new Set((Array.isArray(c.options) ? c.options : []).map((o: { entity?: { id?: string } }) => o?.entity?.id).filter(Boolean));
+          (it?.slots ?? []).filter((sl) => linked.has(sl.entity) && sl.name !== key).forEach((sl) => out.push({ level: 'warn', node: n.id, text: `${T}: 슬롯 「${sl.name}」${finalOf(sl.name) ? '과' : '와'} 저장 이름 「${key}」가 달라 미리 채워지지 않습니다` }));
+        }
+        break;
       case 'web': webCfgErrors(c, T).forEach((text) => out.push({ level: 'err', node: n.id, text })); break;
       case 'jump': {
         const target = c.flow ? flowById(c.flow) : undefined;
@@ -296,9 +382,11 @@ export function problems(flow: Flow, bot: Bot): Problem[] {
         }
         break;
     }
-    varsUsed(n).forEach((u) => {
-      if (['tool', 'condition'].includes(n.type)) return;
-      if (!vars[u.key]) out.push({ level: 'warn', node: n.id, text: `${T} ${u.where}: 변수 「${u.key}」가 이 흐름에 없습니다${noCaller}` });
+    varsUsed(n, bot).forEach((u) => {
+      // 도구 입력 · 조건 · 목록 원본은 위 노드별 검사가 이미 본다
+      if (['tool', 'condition'].includes(n.type) || (n.type === 'list' && u.where === '목록 원본')) return;
+      if (!vars[u.key] && elsewhere.has(u.key)) out.push({ level: 'warn', node: n.id, text: elseNote(`${T} ${u.where}`, u.key) });
+      else if (!vars[u.key]) out.push({ level: 'warn', node: n.id, text: `${T} ${u.where}: 변수 「${u.key}」가 이 흐름에 없습니다${noCaller}` });
       else { const gap = outerGap(vars[u.key], `${T} ${u.where}`); if (gap) out.push({ level: 'warn', node: n.id, text: gap }); }
     });
   });
