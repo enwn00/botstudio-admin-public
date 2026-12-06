@@ -141,5 +141,5 @@ export function PreviewPane({ state, empty, note }: { state: PreviewState; empty
 function PreviewForm({ m }: { m: FormMessage }) {
   const [values, setValues] = useState<Record<string, string>>(() => ({ ...m.values }));
   const [codes, setCodes] = useState<Record<string, string>>({});
-  return <FormView m={m} active values={values} codes={codes} onValue={(k, v) => setValues((x) => ({ ...x, [k]: v }))} onCode={(k, c) => setCodes((x) => ({ ...x, [k]: c }))} />;
+  return <FormView m={m} active inline values={values} codes={codes} onValue={(k, v) => setValues((x) => ({ ...x, [k]: v }))} onCode={(k, c) => setCodes((x) => ({ ...x, [k]: c }))} />;
 }

@@ -5,8 +5,8 @@
 // 전체 화면 시트(입구 카드 → [자세히 보기] → 시트: 닫기 버튼 · 배경 · Esc 로 닫고, 포커스를 시트 안에 가두고, 닫으면 입구 카드의 [자세히 보기]로 돌려준다)만 둔다.
 // 노드 CSS 가 있으면(css · scope) 실행 서비스가 [data-web="scope"] 로 범위를 묶어 보낸다 — 카드 · 입구 · 시트 상자에 data-web 을 달고 <style> 로 넣는다.
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { RichView, mediaSrc, safeHref, type Rich } from './Rich';
+import { SheetFrame } from './SheetFrame';
 import './rich.css';
 
 /** 실행 서비스의 웹 콘텐츠 메시지(botstudio-runtime/src/conversation.ts 의 ViewMessage web) */
@@ -132,42 +132,18 @@ function SheetBody({ m, titleId }: { m: WebMessage; titleId?: string }): ReactNo
   );
 }
 
-/** 전체 화면 시트 — 문서 맨 끝(body)에 띄운다. 열려 있는 동안 뒤 화면은 굴러가지 않는다 */
+/** 전체 화면 시트 — 틀(포털 · Esc · 포커스 가둠)은 SheetFrame */
 function Sheet({ m, onClose }: { m: WebMessage; onClose: () => void }): ReactNode {
-  const box = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  const close = useRef(onClose);
-  useEffect(() => { close.current = onClose; }, [onClose]);
-  useEffect(() => {
-    const el = box.current;
-    el?.querySelector<HTMLElement>('h2')?.focus();
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close.current(); return; }
-      if (e.key !== 'Tab' || !el) return;
-      const items = [...el.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex="0"]')].filter((x) => x.offsetParent !== null);
-      if (!items.length) { e.preventDefault(); return; }
-      const first = items[0], last = items[items.length - 1];
-      if (!el.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
-      else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    };
-    document.addEventListener('keydown', onKey, true);
-    return () => { document.removeEventListener('keydown', onKey, true); document.body.style.overflow = overflow; };
-  }, []);
   const href = safeHref(m.url);
-  return createPortal(
-    <div className="web-sheet-back" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="web-sheet" data-web={m.scope} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={box}>
-        <button type="button" className="web-x" aria-label="닫기" onClick={onClose}>×</button>
-        <div className="web-sheet-scroll"><SheetBody m={m} titleId={titleId} /></div>
-        <div className="web-sheet-foot">
-          {href && <a className="web-btn" href={href} target="_blank" rel="noopener noreferrer">원문 보기<span className="lst-sr">(새 창)</span></a>}
-          <button type="button" className="web-btn pri" onClick={onClose}>닫기</button>
-        </div>
-      </div>
-    </div>,
-    document.body,
+  return (
+    <SheetFrame labelledBy={titleId} scope={m.scope} onClose={onClose} foot={(
+      <>
+        {href && <a className="web-btn" href={href} target="_blank" rel="noopener noreferrer">원문 보기<span className="lst-sr">(새 창)</span></a>}
+        <button type="button" className="web-btn pri" onClick={onClose}>닫기</button>
+      </>
+    )}>
+      <SheetBody m={m} titleId={titleId} />
+    </SheetFrame>
   );
 }
