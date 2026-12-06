@@ -188,3 +188,24 @@ test('다른 봇 검사 — 봇 목록의 「오류 N건」은 지금 고른 봇
     assert.deepEqual(varsProduced(n, other).map((v) => v.key), ['other_lookup_out']);
   } finally { S.bots = saved.bots; S.botId = saved.botId; }
 });
+
+test('모듈 바깥 변수 — 부르는 자리 앞에서 만든 변수는 오류가 아니고, 일부 부르는 곳만 만들면 경고', () => {
+  const mb = GB();
+  const ms = mb.n('start', '시작', {}, 0, 0);
+  const mc = mb.n('condition', '회원 확인', { branches: [{ name: '회원', rows: [{ target: 'member_no', op: 'not_empty', value: '' }] }] }, 300, 0);
+  const me = mb.n('end', '종료', { result: '완료' }, 600, 0);
+  mb.e(ms, '다음', mc); mb.e(mc, '회원', me); mb.e(mc, '그 외', me);
+  const mod = flowOf(mb.g, { id: 'm', name: '회원 모듈', kind: '모듈' });
+  const caller = (id: string, makes: boolean) => {
+    const b = GB();
+    const s = b.n('start', '시작', { intent: '예약 변경' }, 0, 0);
+    const call = b.n('module', '모듈', { module: 'm' }, 600, 0);
+    if (makes) { const set = b.n('set', '저장', { key: 'member_no', value: '1' }, 300, 0); b.e(s, '다음', set); b.e(set, '다음', call); } else b.e(s, '다음', call);
+    return flowOf(b.g, { id, name: id });
+  };
+  const errs = (bot: Bot) => problems(mod, bot).filter((p) => p.text.includes('member_no'));
+  assert.deepEqual(errs(botOf([mod, caller('A', true)])), []);
+  const some = errs(botOf([mod, caller('A', true), caller('B', false)]));
+  assert.ok(some.length > 0 && some.every((p) => p.level === 'warn' && p.text.includes('「B」에서 부르면 없습니다')));
+  assert.ok(errs(botOf([mod])).some((p) => p.level === 'err' && p.text.includes('이 모듈을 부르는 시나리오가 없습니다')));
+});
