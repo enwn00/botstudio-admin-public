@@ -173,3 +173,10 @@ test('안내 카드 문구(관리자 미리보기) — 챗봇 페이지와 같�
   assert.equal(guideLines({ ...GUIDE_DEFAULTS, use: false }), null);
   assert.equal(guideLines({ ...GUIDE_DEFAULTS, flow: '', ask: '', resume: ' ' }), null);
 });
+
+test('안내 카드 문구 — 서버가 채워 보낸 guide 도 셋째 줄이 기본 문구면 시나리오 메뉴 이름을 붙임', async () => {
+  const { GUIDE_DEFAULTS, guideLines } = await import('@/lib/settings');
+  assert.equal(guideLines({ ...GUIDE_DEFAULTS }, '예약')?.resume, `「예약」 ${GUIDE_DEFAULTS.resume}`);
+  assert.equal(guideLines({ ...GUIDE_DEFAULTS, resume: '입력 중 질문도 돼요.' }, '예약')?.resume, '입력 중 질문도 돼요.');
+  assert.equal(guideLines({ ...GUIDE_DEFAULTS })?.resume, GUIDE_DEFAULTS.resume);
+});

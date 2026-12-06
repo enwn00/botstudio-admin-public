@@ -31,6 +31,8 @@ export default function SkinPage() {
   const setSkin = <K extends keyof Skin>(key: K, value: Skin[K]) => editSettings((d) => { d.skin[key] = value; });
   /** 안내 카드 — 저장된 guide 가 없으면 기본 문구로 보이고, 처음 고칠 때 기본 문구를 채워 넣는다 */
   const guide: IntroGuide = { ...GUIDE_DEFAULTS, ...intro.guide };
+  // 서버는 guide 를 늘 채워 보낸다 — 기본 문구와 같은지는 값으로 견준다
+  const guideIsDefault = (Object.keys(GUIDE_DEFAULTS) as (keyof IntroGuide)[]).every((k) => guide[k] === GUIDE_DEFAULTS[k]);
   const guideEmpty = !GUIDE_LINES.some(([k]) => guide[k].trim());
   const setGuide = (fn: (g: IntroGuide) => void) => editSettings((d) => { const g = { ...GUIDE_DEFAULTS, ...d.intro.guide }; fn(g); d.intro.guide = g; });
   const moveMenu = (i: number, by: number) => editSettings((d) => { const m = d.intro.menus, j = i + by; if (j < 0 || j >= m.length) return; [m[i], m[j]] = [m[j], m[i]]; });
@@ -170,8 +172,8 @@ export default function SkinPage() {
                     </label>
                   ))}
                   {guideEmpty && <p className="help">세 줄을 모두 비우면 안내 카드가 보이지 않습니다.</p>}
-                  {!intro.guide && <p className="help">아직 고치지 않아 기본 문구로 보입니다. 기본 문구는 셋째 줄 앞에 시나리오 메뉴 이름을 붙입니다.</p>}
-                  {intro.guide && <button type="button" className="btn sm" style={{ justifySelf: 'start' }} onClick={() => editSettings((d) => { delete d.intro.guide; })}>기본 문구로 되돌리기</button>}
+                  {guide.resume.trim() === GUIDE_DEFAULTS.resume && <p className="help">셋째 줄이 기본 문구면 앞에 시나리오 메뉴 이름을 붙여 보입니다.</p>}
+                  {!guideIsDefault && <button type="button" className="btn sm" style={{ justifySelf: 'start' }} onClick={() => editSettings((d) => { d.intro.guide = { ...GUIDE_DEFAULTS }; })}>기본 문구로 되돌리기</button>}
                 </div>
               </div>
             )}
