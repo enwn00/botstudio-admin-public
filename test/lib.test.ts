@@ -38,6 +38,11 @@ test('스킨 검사: 글자와 배경의 대비가 기준보다 낮은 곳만 �
   assert.match(warnings[1], /^고객 말풍선: /);
 });
 
+test('스킨 검사: 봇 배경이 기본값(문서형)이면 봇 글자를 대화 배경과 견준다', () => {
+  assert.deepEqual(contrastWarnings(skin({ botBg: '#F1F3F5' })), []);
+  assert.match(contrastWarnings(skin({ botBg: '#f1f3f5', sheetBg: '#222222' }))[0], /^봇 답 글자: .* 4\.5:1 이상/);
+});
+
 test('스킨 검사: 굵고 큰 강조 글자는 3:1 을 기준으로 본다', () => {
   // 대비가 3:1 과 4.5:1 사이인 대표색 — 본문 기준으로는 모자라지만 강조 글자 기준은 넘는다
   const brand = '#5B8DEF';
