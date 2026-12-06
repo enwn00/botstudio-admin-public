@@ -64,7 +64,9 @@ export function remoteShow(f: FormFieldView, m: Pick<FormMessage, 'remote' | 'fi
     return { kind: 'wait', text: miss === f.parent ? `먼저 「${label}」을 골라 주세요.` : `먼저 「${label}」을 입력해 주세요.` };
   }
   const r = m.remote?.[f.key];
-  if (!isFresh(f, r, values)) {
+  // 입력값이 없는 API 의 「기다림」은 아직 부르지 않은 것 — for {} 가 지금 값과 늘 같아 보여도 불러야 한다
+  const unloaded = r?.state === 'wait' && !(f.remoteInputs ?? []).length;
+  if (!isFresh(f, r, values) || unloaded) {
     const sig = remoteSig(f, values);
     if (failed === sig) return { kind: 'error', text: REMOTE_TEXT.error, retry: true };
     // 요청 한도(429)로 못 보낸 것은 「잠시 뒤」 문구 — 서버 오류와 가른다
