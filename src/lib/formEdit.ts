@@ -152,3 +152,15 @@ export function pickSourceTool(source: Raw, tool: ApiTool | undefined, id: strin
   if (!source.value) source.value = out.idPath ?? '';
   if (!source.label && out.columns?.[0]) source.label = out.columns[0].key;
 }
+
+/**
+ * 단계를 한 칸 옮긴다(↑ by=-1, ↓ by=1) — 항목 목록(keys) · 단계 검증이 단계와 함께 옮겨진다. 펼쳐 둔 단계 번호를 옮긴 뒤 번호로 돌려준다.
+ * 상위 항목 · 보이는 조건이 뒤 단계를 가리키게 되어도 막지 않는다(저장 검사 formCfgErrors 가 문장으로 알린다)
+ */
+export function shiftStep(c: Cfg, j: number, by: number, open: number): number {
+  const steps = Array.isArray(c.steps) ? c.steps : [];
+  const k = j + by;
+  if (j < 0 || j >= steps.length || k < 0 || k >= steps.length) return open;
+  [steps[j], steps[k]] = [steps[k], steps[j]];
+  return open === j ? k : open === k ? j : open;
+}

@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { FIELD_TYPES, SAMPLE_TOOLS, apiToolOf } from '@/lib/catalog';
 import { CHECK_DEFAULTS, DATE_FORMATS, EMPTY_TEXT, FORM_LIMITS, MASKS_BY_TYPE, PICK_TYPES, VERIFY_DEFAULTS, derivedVars, formCfgErrors, formSpec, keepVars, type FormField, type FormSpec } from '@/lib/form';
 import { api, type AddressProbe, type OptionsProbe } from '@/lib/api';
-import { FM, applyChoices, cancelFormEdit, choicesText, commitFormEdit, formPreview, formSummaryOf, pickSourceTool, readChoiceLines, setFormDraft, toApiSource, toManualChoices, type FieldTab } from '@/lib/formEdit';
+import { FM, applyChoices, shiftStep, cancelFormEdit, choicesText, commitFormEdit, formPreview, formSummaryOf, pickSourceTool, readChoiceLines, setFormDraft, toApiSource, toManualChoices, type FieldTab } from '@/lib/formEdit';
 import { MASK_LABELS, type MaskType } from '@/lib/mask';
 import { allVars } from '@/lib/rules';
 import { TREE_LIMITS, putPath, slotLabel, treeRows, type PathSlot } from '@/lib/sourcePath';
@@ -25,8 +25,6 @@ function withDisplay(state: typeof formPreview.state, c: Raw): typeof formPrevie
   return { ...state, messages: state.messages.map((m) => (m.type === 'form' ? { ...m, display, open, ...step } : m)) };
 }
 
-/** 단계 상한(계약 1장) — form.ts FORM_LIMITS 에 steps · stepTitle · stepDesc 가 들어오면 그 값을 쓴다 */
-const STEP_LIMITS = { steps: 5, title: 40, desc: 200 };
 const rawSteps = (c: Raw): Raw[] => (Array.isArray(c.steps) ? c.steps.filter((x) => x && typeof x === 'object' && !Array.isArray(x)) : []) as Raw[];
 const stepKeys = (x: Raw): string[] => (Array.isArray(x.keys) ? x.keys.filter((k): k is string => typeof k === 'string') : []);
 /** 단계마다 항목 이름을 폼 항목 차례로 맞추고, 없는 항목 · 앞 단계에 이미 든 항목은 뺀다(항목 이동 · 삭제 · 이름 바꾸기 뒤) */
@@ -525,7 +523,7 @@ function CheckFields({ k, raw, write, inputKeys, msgFields }: { k: FormSpec['che
 
 /**
  * 단계(시트 전용, 명세 G) — 단계마다 제목 · 안내 · 이 단계 검증. 어느 항목이 어느 단계인지는 항목 [기본] 탭의 「단계」에서 고른다.
- * 단계를 펼치면 미리보기도 그 단계를 보인다. 단계를 지우면 그 항목은 고르지 않은 상태(마지막 단계에 보임)가 된다
+ * 단계를 펼치면 미리보기도 그 단계를 보인다. ↑↓로 단계 차례를 바꾸면 그 단계 항목도 함께 옮겨진다. 단계를 지우면 그 항목은 고르지 않은 상태(마지막 단계에 보임)가 된다
  */
 function StepsBlock({ c, spec, at }: { c: Raw; spec: FormSpec; at: Record<string, number> }) {
   const steps = rawSteps(c);
@@ -537,6 +535,7 @@ function StepsBlock({ c, spec, at }: { c: Raw; spec: FormSpec; at: Record<string
     FM.openStep = d.steps.length - 1; FM.openIdx = -1;
   });
   const drop = (j: number) => setFormDraft((d) => { d.steps.splice(j, 1); if (!d.steps.length) delete d.steps; FM.openStep = -1; });
+  const moveStep = (j: number, by: number) => setFormDraft((d) => { FM.openStep = shiftStep(d, j, by, FM.openStep); });
   const loose = spec.fields.filter((x) => !steps.some((st) => stepKeys(st).includes(x.key)));
   return (
     <div className="fm-list">
@@ -555,13 +554,15 @@ function StepsBlock({ c, spec, at }: { c: Raw; spec: FormSpec; at: Record<string
                 <span className="chip">항목 {here.length}개</span>{check && <span className="chip">단계 검증</span>}
               </button>
               <div className="mini-btns">
+                <button type="button" aria-label={`${j + 1}단계 위로`} disabled={j === 0} onClick={() => moveStep(j, -1)}>↑</button>
+                <button type="button" aria-label={`${j + 1}단계 아래로`} disabled={j === steps.length - 1} onClick={() => moveStep(j, 1)}>↓</button>
                 <button type="button" aria-label={`${j + 1}단계 지우기`} onClick={() => drop(j)}>×</button>
               </div>
             </div>
             {open && (
               <div className="fm-body">
-                <label className="f">단계 제목<input className="ctl sm" maxLength={STEP_LIMITS.title} placeholder="예: 기본 정보" value={title} onChange={(e) => setStep(j, (x) => { x.title = e.target.value; })} /></label>
-                <label className="f">안내(선택)<input className="ctl sm" maxLength={STEP_LIMITS.desc} value={String(st.desc ?? '')} onChange={(e) => setStep(j, (x) => { x.desc = e.target.value; })} /></label>
+                <label className="f">단계 제목<input className="ctl sm" maxLength={FORM_LIMITS.stepTitle} placeholder="예: 기본 정보" value={title} onChange={(e) => setStep(j, (x) => { x.title = e.target.value; })} /></label>
+                <label className="f">안내(선택)<input className="ctl sm" maxLength={FORM_LIMITS.stepDesc} value={String(st.desc ?? '')} onChange={(e) => setStep(j, (x) => { x.desc = e.target.value; })} /></label>
                 <p className="help">이 단계 항목: {here.length ? here.map((x) => `「${x.label}」`).join(' · ') : '없음'} — 항목의 [기본] 탭 「단계」에서 바꿉니다.{keys.length < here.length ? ' 단계를 고르지 않은 항목은 마지막 단계에 보입니다.' : ''}</p>
                 <div className="f">이 단계 검증(선택) <span className="help">— [다음]을 누르면 이 단계 값을 API 도구로 확인합니다. 통과 값을 이 폼의 글자 · 숫자 항목 이름으로 받으면 그 값을 고쳐 넣습니다</span></div>
                 <CheckFields k={check ? formSpec({ ...c, check }).check : null} raw={check ?? {}} write={(fn) => setStep(j, fn)}
@@ -572,7 +573,7 @@ function StepsBlock({ c, spec, at }: { c: Raw; spec: FormSpec; at: Record<string
         );
       })}
       {loose.length > 0 && steps.length > 0 && <p className="help">단계를 고르지 않은 항목 {loose.length}개({loose.map((x) => `「${x.label}」`).join(' · ')})는 마지막 단계에 보입니다. 공개 전에 단계를 골라 주세요.</p>}
-      {steps.length < STEP_LIMITS.steps && <button type="button" className="btn xs" style={{ justifySelf: 'start' }} onClick={add}>{steps.length ? '+ 단계 추가' : '+ 단계로 나누기'}</button>}
+      {steps.length < FORM_LIMITS.steps && <button type="button" className="btn xs" style={{ justifySelf: 'start' }} onClick={add}>{steps.length ? '+ 단계 추가' : '+ 단계로 나누기'}</button>}
     </div>
   );
 }

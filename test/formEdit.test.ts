@@ -1,8 +1,8 @@
 // 입력 폼 설정 창의 선택지 줄 — 「표시명|저장값」 · 「상위값|표시명|저장값」, 틀린 줄은 줄 번호와 까닭, 옛 모양(options) 지키기.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyChoices, choicesText, readChoiceLines } from '@/lib/formEdit';
-import { formSpec } from '@/lib/form';
+import { applyChoices, choicesText, readChoiceLines, shiftStep } from '@/lib/formEdit';
+import { formCfgErrors, formSpec } from '@/lib/form';
 
 test('보기 줄 — 「|」 없이 적으면 옛 모양(options) 그대로, 표시명|저장값을 적으면 choices(표시명 변수가 생김)', () => {
   const plain = readChoiceLines('개인\n법인\n', null);
@@ -55,4 +55,42 @@ test('상위가 API 로 보기를 불러오면 하위의 직접 입력 보기는
   const read = readChoiceLines('SEOUL|강남점|GN\n|성수점', 'any');
   assert.deepEqual(read.choices, [{ parent: 'SEOUL', label: '강남점', value: 'GN' }]);
   assert.deepEqual(read.errors.map((e) => e.line), [2]);
+});
+
+type StepCfg = { display: string; fields: Record<string, unknown>[]; steps: { title: string; keys: string[]; check?: { tool: string } }[] };
+
+test('단계 옮기기 — 항목 · 단계 검증이 함께 옮겨지고, 상위 항목 · 보이는 조건이 뒤 단계가 되면 저장 오류', () => {
+  const c: StepCfg = {
+    display: 'sheet',
+    fields: [
+      { key: 'cat', label: '분류', type: 'radio', options: ['A', 'B'] },
+      { key: 'memo', label: '메모', type: 'text', visible: { target: 'cat', op: 'eq', value: 'A' } },
+      { key: 'name', label: '이름', type: 'text' },
+    ],
+    steps: [{ title: '분류', keys: ['cat'] }, { title: '내용', keys: ['memo'], check: { tool: 'chk' } }, { title: '이름', keys: ['name'] }],
+  };
+  assert.deepEqual(formCfgErrors(c, 'T').filter((e) => e.includes('단계')), []);
+  assert.equal(shiftStep(c, 1, -1, 1), 0, '펼친 단계는 옮긴 자리로');
+  assert.deepEqual(c.steps.map((x) => x.title), ['내용', '분류', '이름']);
+  assert.deepEqual(c.steps[0].keys, ['memo']);
+  assert.equal(c.steps[0].check?.tool, 'chk');
+  assert.ok(formCfgErrors(c, 'T').some((e) => e.includes('「메모」의 보이는 조건은 같거나 앞 단계')));
+  assert.equal(shiftStep(c, 0, -1, 2), 2, '맨 위에서 더 올리면 그대로');
+  assert.equal(shiftStep(c, 2, 1, 2), 2, '맨 아래에서 더 내리면 그대로');
+  assert.equal(shiftStep(c, 1, 1, 2), 1, '자리를 바꾼 상대 단계가 펼쳐져 있으면 그 번호도 바뀐다');
+  assert.deepEqual(c.steps.map((x) => x.title), ['내용', '이름', '분류']);
+});
+
+test('단계 옮기기 — 상위 항목이 뒤 단계가 되면 저장 오류', () => {
+  const c: StepCfg = {
+    display: 'sheet',
+    fields: [
+      { key: 'cat', label: '분류', type: 'radio', choices: [{ value: 'A', label: 'A' }] },
+      { key: 'sub', label: '세부', type: 'select', parent: 'cat', choices: [{ parent: 'A', value: 'a1', label: 'a1' }] },
+    ],
+    steps: [{ title: '1', keys: ['cat'] }, { title: '2', keys: ['sub'] }],
+  };
+  assert.deepEqual(formCfgErrors(c, 'T').filter((e) => e.includes('상위 항목')), []);
+  shiftStep(c, 0, 1, -1);
+  assert.ok(formCfgErrors(c, 'T').some((e) => e.includes('「세부」의 상위 항목은 같거나 앞 단계')));
 });
