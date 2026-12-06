@@ -9,9 +9,11 @@ import { KNOW, closeDoc, deleteDoc, draftChanged, hasUnsavedDraft, knowledgeDocs
 import { KIND_NAME, KIND_WHEN, isBasicFlow, isModule, kindLabel, kindTone } from '@/lib/labels';
 import { chatUrl } from '@/lib/links';
 import type { ViewMessage } from '@/lib/preview';
+import { CX, askDeleteContext, cancelDeleteContext, contextUsage, deleteContext, loadContextUsage } from '@/lib/contextsEdit';
 import { SYS_VARS, botVarUsage, errCount, isRegistered, moduleUsers, warnCount } from '@/lib/rules';
 import { ED, S, curBot, emit } from '@/lib/store';
 import type { ApiTool, Flow } from '@/lib/types';
+import { eulreul } from '@/lib/josa';
 import { Icon } from './icons';
 import { ListView } from './rich/ListView';
 import { WebView } from './rich/WebView';
@@ -170,7 +172,8 @@ function FlowsPage() {
 
 /* ── 변수 ── */
 function VariablesPage() {
-  const bot = curBot(), use = botVarUsage(bot);
+  const bot = curBot(), use = botVarUsage(bot), usage = contextUsage();
+  const unused = bot.contexts.filter((c) => usage?.[c.name] && !usage[c.name].used).length;
   const unreg = Object.keys(use).filter((k) => !isRegistered(bot, k) && use[k].made.length);
   return (
     <div className="pg">
@@ -182,12 +185,34 @@ function VariablesPage() {
           <div className="rowline">{unreg.map((k) => <button key={k} className="btn xs" onClick={() => registerContext(k)}>{k} 등록</button>)}<button className="btn xs pri" onClick={registerAllContexts}>모두 등록</button></div>
         </div>
       )}
-      <p className="count">총 <b>{SYS_VARS.length + bot.contexts.length}</b>개 <span className="help">· 시스템 {SYS_VARS.length}개 포함</span></p>
+      <p className="count">총 <b>{SYS_VARS.length + bot.contexts.length}</b>개 <span className="help">· 시스템 {SYS_VARS.length}개 포함{usage ? ` · 쓰지 않는 변수 ${unused}개` : ''}</span>
+        <button className="btn xs" style={{ marginLeft: 8 }} disabled={CX.loading === bot.id} onClick={() => void loadContextUsage()}>{CX.loading === bot.id ? '쓰는 곳 확인 중…' : '쓰는 곳 다시 확인'}</button></p>
+      {CX.error[bot.id] && <p className="tag-err" role="alert">쓰는 곳을 확인하지 못했습니다: {CX.error[bot.id]} — 확인하기 전에는 지울 수 없습니다.</p>}
+      <p className="help">쓰는 곳은 서버가 모든 시나리오 · 설정에서 찾습니다. 글 속에 같은 낱말만 있어도 「쓰는 곳 있음」으로 보아 지우지 않습니다.</p>
       <div className="table-wrap"><table className="out">
-        <thead><tr><th>이름</th><th style={{ minWidth: '8em' }}>설명</th><th>묶음</th><th>만드는 곳</th><th>쓰는 곳</th></tr></thead>
+        <thead><tr><th>이름</th><th style={{ minWidth: '8em' }}>설명</th><th>묶음</th><th>만드는 곳</th><th>쓰는 곳</th><th>정리</th></tr></thead>
         <tbody>
-          {SYS_VARS.map((v) => <tr key={v.key}><td><code>{v.key}</code></td><td>{v.label}</td><td><span className="chip info">시스템</span></td><td><small>봇이 채움</small></td><td><small>{(use[v.key]?.used || []).join(', ') || '-'}</small></td></tr>)}
-          {bot.contexts.map((c) => { const u = use[c.name] || { made: [], used: [] }; return <tr key={c.name}><td><code>{c.name}</code></td><td>{c.desc}</td><td><span className="chip">{c.group}</span></td><td><small>{u.made.join(', ') || '-'}</small></td><td><small>{u.used.join(', ') || '-'}</small></td></tr>; })}
+          {SYS_VARS.map((v) => <tr key={v.key}><td><code>{v.key}</code></td><td>{v.label}</td><td><span className="chip info">시스템</span></td><td><small>봇이 채움</small></td><td><small>{(use[v.key]?.used || []).join(', ') || '-'}</small></td><td /></tr>)}
+          {bot.contexts.map((c) => {
+            const u = use[c.name] || { made: [], used: [] }, sv = usage?.[c.name];
+            // 쓰는 곳은 서버 판정을 먼저 보인다(다른 봇 설정 · 글 속 낱말까지 본다). 받기 전에는 편집기에서 센 것
+            const where = sv ? sv.where : u.used;
+            return (
+              <tr key={c.name}>
+                <td><code>{c.name}</code></td><td>{c.desc}</td><td><span className="chip">{c.group}</span></td>
+                <td><small>{u.made.join(', ') || '-'}</small></td>
+                <td><small>{where.join(', ') || (sv?.used ? '쓰는 곳 있음' : '-')}</small></td>
+                <td>
+                  {!sv ? <small className="help">{CX.loading === bot.id ? '확인 중' : '-'}</small>
+                    : sv.used ? <span className="chip">쓰는 중</span>
+                    : CX.busy === c.name ? <small className="help">지우는 중…</small>
+                    : CX.confirm === c.name ? <span className="rowline"><span className="help">「{c.name}」{eulreul(c.name)} 지울까요?</span><button className="btn xs danger" onClick={() => void deleteContext(c.name)}>지우기</button><button className="btn xs" onClick={cancelDeleteContext}>취소</button></span>
+                    : <button className="btn xs ghost" onClick={() => askDeleteContext(c.name)} aria-label={`${c.name} 변수 지우기`}>지우기</button>}
+                  {CX.failed[c.name] && <p className="tag-err" role="alert" style={{ fontWeight: 500 }}>{CX.failed[c.name]}</p>}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table></div>
     </div>

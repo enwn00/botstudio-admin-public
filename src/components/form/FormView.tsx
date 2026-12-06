@@ -411,6 +411,7 @@ function Select({ label, value, choices, onPick }: { label: string; value: strin
   const [at, setAt] = useState(0);
   const wrap = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const listId = useId();
   const shown = choices.filter((c) => !query || c.label.includes(query));
   const current = choices.find((c) => c.value === value);
@@ -418,7 +419,9 @@ function Select({ label, value, choices, onPick }: { label: string; value: strin
     if (!open) return;
     const close = (e: MouseEvent) => { if (!e.composedPath().includes(wrap.current!)) setOpen(false); };
     document.addEventListener('mousedown', close);
-    if (choices.length >= 8 && !window.matchMedia('(pointer: coarse)').matches) search.current?.focus();
+    if (choices.length >= 8 && !window.matchMedia('(pointer: coarse)').matches) search.current?.focus({ preventScroll: true });
+    // 시트 · 카드의 스크롤 안에서 펼친 목록이 바닥(시트의 버튼 줄)에 가리지 않게 목록이 다 보이는 곳까지 스크롤한다
+    box.current?.scrollIntoView?.({ block: 'nearest' });
     return () => document.removeEventListener('mousedown', close);
   }, [open, choices.length]);
   const pick = (c: FormChoice | undefined) => { if (c) onPick(c.value); setOpen(false); setQuery(''); };
@@ -433,7 +436,7 @@ function Select({ label, value, choices, onPick }: { label: string; value: strin
         <span>{current?.label ?? '골라 주세요'}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
       </button>
       {open && (
-        <div className="fv-list">
+        <div className="fv-list" ref={box}>
           {choices.length >= 8 && <input ref={search} className="fv-search" value={query} onChange={(e) => { setQuery(e.target.value); setAt(0); }} placeholder="찾기" aria-label={`${label} 찾기`} />}
           <ul role="listbox" id={listId} aria-label={label}>
             {shown.map((c, i) => (

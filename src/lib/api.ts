@@ -6,7 +6,7 @@ import type { ConversationDetail, ConversationStats, ConversationSummary } from 
 import type { KnowledgeChunk, KnowledgeDoc, ProbeResult } from './knowledge';
 import type { ClassifyResult, PreviewInput, PreviewView, ViewMessage } from './preview';
 import type { BotSettings } from './settings';
-import type { Bot, Flow, FlowKind, GNode, Graph, PublishHistory } from './types';
+import type { Bot, ContextDef, Flow, FlowKind, GNode, Graph, PublishHistory } from './types';
 
 /** [시험 호출] 결과 — choices 는 앞 10개, count 는 꺼낸 보기 전체 수, why 는 오류 까닭(관리자용), cut 은 응답이 상한을 넘어 잘렸는지 */
 /** 주소 찾기 시험 호출(/preview/address) — 응답 보기 칸은 OptionsProbe 와 같다 */
@@ -73,6 +73,9 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return json.data as T;
 }
 
+/** 등록 변수 하나의 쓰임 — where 는 쓰는 곳(예: 「흐름 회의실 예약」) */
+export interface ContextUsage { name: string; used: boolean; where: string[] }
+
 export const api = {
   /** 지금 누구로 들어와 있는지와, 로그인이 필요한 곳인지(읽기 전용 데모는 필요 없다) */
   me: () => request<{ user: AdminUser | null; loginRequired: boolean }>('GET', '/auth/me'),
@@ -88,6 +91,10 @@ export const api = {
   trainBot: (botId: string) => request<ApiBot>('POST', `/bots/${botId}/train`),
   createFlow: (botId: string, flow: { id: string; name: string; kind: FlowKind; active: boolean; graph: Graph }) => request<ApiFlow>('POST', `/bots/${botId}/flows`, flow),
   saveFlow: (botId: string, flowId: string, patch: { name?: string; active?: boolean; graph?: Graph }) => request<ApiFlow>('PUT', `/bots/${botId}/flows/${flowId}`, patch),
+  /** 등록 변수마다 쓰는 곳이 있는지 — 서버는 늘 「지우지 않는 쪽」으로 판정한다(글 속 같은 낱말도 쓰는 곳으로 본다) */
+  contextUsage: (botId: string) => request<ContextUsage[]>('GET', `/bots/${botId}/contexts/usage`),
+  /** 쓰지 않는 변수 지우기 — 쓰는 곳이 있으면 409(message 에 까닭), 목록에 없으면 404 */
+  deleteContext: (botId: string, name: string) => request<{ contexts: ContextDef[] }>('DELETE', `/bots/${botId}/contexts/${encodeURIComponent(name)}`),
   deleteFlow: (botId: string, flowId: string) => request<{ deleted: string }>('DELETE', `/bots/${botId}/flows/${flowId}`),
   publishFlow: (botId: string, flowId: string, body: { graph: Graph; memo: string }) => request<{ flow: ApiFlow; publish: PublishHistory }>('POST', `/bots/${botId}/flows/${flowId}/publish`, body),
   /** 되돌리면 다시 넣을 예시 봇(now 는 지금 이름 · 지웠으면 null)과 그대로 남는 봇 */
