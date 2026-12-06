@@ -19,7 +19,16 @@ export const LM = {
   /** 옛 설정을 같은 모양 · 동작의 새 설정으로 옮겨 열었다 */
   migrated: false,
   sample: { mode: 'auto' as SampleMode, json: '', tool: '', inputs: {} as Record<string, string>, rows: null as unknown[] | null, msg: '' },
+  /**
+   * 입력 폼 설정 창의 목록 항목에서 열었다 — 칸 · 틀 · CSS · 코드 값 · 줄만 고치고 [편집 완료]면 그 항목의 list 에 넣는다(노드는 바꾸지 않음).
+   * from 은 그 항목의 출처(api 면 칸마다 줄 안 경로를 적는다)
+   */
+  form: null as null | { index: number; from: 'manual' | 'var' | 'api'; done: (list: Cfg) => void },
 };
+/** 폼 목록 항목 미리보기에서 API 줄 대신 쓰는 변수 이름(저장하지 않음) */
+const FORM_SAMPLE_VAR = 'form_list_sample';
+/** 목록 설정 창이 고치는 목록 항목 칸 — 나머지(출처 · 저장값 · 누르면 …)는 입력 폼 설정 창이 고친다 */
+const FORM_LIST_KEYS = ['fields', 'rows', 'maps', 'layout', 'cols', 'max', 'html', 'css'] as const;
 
 const nodeOf = (): GNode | undefined => curFlow()?.graph.nodes.find((n) => n.id === LM.nodeId);
 
@@ -41,8 +50,32 @@ export function openListEdit(n: GNode) {
   } else if (!String(draft.html).trim() && draft.from !== 'manual' && draft.source) {
     fillFromSource(draft);
   }
-  Object.assign(LM, { open: true, nodeId: n.id, title: n.title, draft, migrated });
+  Object.assign(LM, { open: true, nodeId: n.id, title: n.title, draft, migrated, form: null });
   LM.sample = { mode: 'auto', json: '', tool: toolOfSource(draft.source), inputs: {}, rows: null, msg: '' };
+  listPreview.reset();
+  emit();
+  schedulePreview(0);
+}
+
+/**
+ * 입력 폼 목록 항목의 목록 설정을 연다 — 목록 노드 설정 모양으로 바꿔 열고, [편집 완료]면 고친 칸만 항목의 list 로 돌려준다.
+ * 목록 변수면 그 변수(source)의 칸을, 직접 입력 · API 면 적은 칸을 쓴다. 비었으면 기본 칸 · 틀로 시작한다
+ */
+export function openFormListEdit(nodeId: string, title: string, index: number, list: Cfg, done: (list: Cfg) => void) {
+  const from = list.from === 'var' || list.from === 'api' ? list.from : 'manual';
+  const draft: Cfg = {
+    from: from === 'manual' ? 'manual' : 'var', source: from === 'var' ? String(list.var ?? '') : FORM_SAMPLE_VAR,
+    ...Object.fromEntries(FORM_LIST_KEYS.filter((k) => list[k] !== undefined).map((k) => [k, clone(list[k])])),
+    html: typeof list.html === 'string' ? list.html : '', pick: 'next',
+  };
+  if (!Array.isArray(draft.fields) || !draft.fields.length) {
+    if (from === 'var' && draft.source) fillFromSource(draft);
+    else draft.fields = from === 'api' ? [{ key: 'id', label: '번호', type: 'text', from: 'id' }, { key: 'name', label: '이름', type: 'text', from: 'name' }] : [{ key: 'name', label: '이름', type: 'text' }, { key: 'desc', label: '설명', type: 'text' }];
+  }
+  if (from === 'manual' && !(Array.isArray(draft.rows) && draft.rows.length)) draft.rows = autoRows(draft.fields).map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'no')));
+  if (!String(draft.html).trim()) applyDefault(draft);
+  Object.assign(LM, { open: true, nodeId, title, draft, migrated: false, form: { index, from, done } });
+  LM.sample = { mode: 'auto', json: '', tool: '', inputs: {}, rows: null, msg: '' };
   listPreview.reset();
   emit();
   schedulePreview(0);
@@ -50,12 +83,21 @@ export function openListEdit(n: GNode) {
 
 /** [편집 완료] — 노드 설정을 바꾼다(되돌리기 한 단계). [저장]을 눌러야 서버에 남는다 */
 export function commitListEdit() {
+  if (LM.form) {
+    const d = LM.draft, out: Cfg = {};
+    FORM_LIST_KEYS.forEach((k) => { if (d[k] !== undefined) out[k] = clone(d[k]); });
+    if (LM.form.from !== 'manual') delete out.rows;
+    LM.form.done(out);
+    LM.open = false; LM.form = null;
+    emit();
+    return;
+  }
   const n = nodeOf();
   if (n) mutate(() => { n.cfg = clone(LM.draft); });
   LM.open = false;
   emit();
 }
-export function cancelListEdit() { LM.open = false; emit(); }
+export function cancelListEdit() { LM.open = false; LM.form = null; emit(); }
 
 /** 설정을 고친다 — 고칠 때마다 미리보기를 다시 그린다 */
 export function setDraft(fn: (c: Cfg) => void) {
