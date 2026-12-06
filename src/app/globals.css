@@ -79,7 +79,7 @@ small { font-size: 13px; }
 .botsw small { display: block; color: var(--muted); font-size: 12px; line-height: 1.3; }
 .botsw b { display: block; font-size: 14.5px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .botsw .go { color: var(--faint); display: grid; }
-.lgrp { margin: 16px 10px 4px; color: var(--muted); font-size: 12.5px; font-weight: 700; letter-spacing: .02em; }
+.lgrp { margin: 16px 10px 4px; color: color-mix(in srgb, var(--muted) 85%, var(--ink)); font-size: 12.5px; font-weight: 700; letter-spacing: .02em; }
 .litm { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 10px; border: 0; border-radius: var(--r); background: none; color: var(--ink-2); font-size: 14.5px; font-weight: 500; text-align: left; white-space: nowrap; text-decoration: none; }
 .litm svg { flex: none; color: var(--muted); }
 .litm:hover { background: var(--surface-3); color: var(--ink); }
@@ -187,7 +187,7 @@ table.out .num { text-align: right; font-variant-numeric: tabular-nums; }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
 .metric { display: grid; gap: 2px; padding: 16px 20px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); text-align: left; }
 .metric small { color: var(--ink-2); font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
-.metric .stat { margin-left: auto; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-style: normal; font-weight: 600; }
+.metric .stat { margin-left: auto; white-space: nowrap; flex: none; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-style: normal; font-weight: 600; }
 .metric .stat.ok { background: var(--ok-bg); color: var(--ok); } .metric .stat.warn { background: var(--warn-bg); color: var(--warn); } .metric .stat.err { background: var(--error-bg); color: var(--error); }
 .metric b { font-size: 28px; font-weight: 700; line-height: 1.3; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .metric b.bad { color: var(--error); }
@@ -259,7 +259,9 @@ button.metric:hover { border-color: var(--brand); }
 .pv-me small { color: #98A2AC; font-size: 13px; padding-bottom: 5px; }
 .pv-me div { max-width: 280px; padding: 7px 15px; border-radius: 18px 6px 18px 18px; background: var(--pv-me-bg); color: var(--pv-me-fg); font-weight: 600; }
 .pv-bot { display: grid; gap: 6px; justify-items: start; }
-.pv-bot div { width: 100%; padding: 14px 18px; border-radius: var(--pv-radius); background: var(--pv-bot-bg); color: var(--pv-bot-fg); }
+.pv-bid { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--pv-bot-fg); }
+.pv-bot.doc > div:not(.pv-bid) { padding: 0 2px; background: none; line-height: 1.7; }
+.pv-bot > div:not(.pv-bid) { width: 100%; padding: 14px 18px; border-radius: var(--pv-radius); background: var(--pv-bot-bg); color: var(--pv-bot-fg); }
 .pv-dock { padding: 8px 14px 12px; display: grid; gap: 8px; border-top: 1px solid #E4E8EC; background: var(--pv-sheet-bg); }
 .pv-quick { display: flex; justify-content: flex-end; gap: 8px; }
 .pv-quick span { height: 34px; padding: 0 12px; border: 1px solid #C9D0D7; border-radius: 8px; font-size: 14px; display: inline-flex; align-items: center; gap: 5px; }

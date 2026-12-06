@@ -109,9 +109,14 @@ export function contrast(a: string, b: string): number {
 }
 
 /** 고객 화면에서 글자가 잘 안 보일 조합. 본문 글자는 4.5:1, 굵고 큰 강조 글자는 3:1 을 기준으로 본다. */
+/** 봇 말풍선 배경의 기본값 — 이 값 그대로면 챗봇은 봇 답을 말풍선 없이(문서형) 그린다(botstudio-chat ChatApp 과 같은 규칙) */
+export const BOT_BG_DEFAULT = '#F1F3F5';
+export const isDocStyle = (skin: Pick<Skin, 'botBg'>) => (skin.botBg || '').toUpperCase() === BOT_BG_DEFAULT;
+
 export function contrastWarnings(skin: Skin): string[] {
   const pairs: [string, ColorKey, ColorKey, number][] = [
-    ['봇 말풍선', 'botFg', 'botBg', 4.5],
+    // 문서형이면 봇 글자는 말풍선이 아니라 대화 배경 위에 놓인다
+    isDocStyle(skin) ? ['봇 답 글자', 'botFg', 'sheetBg', 4.5] : ['봇 말풍선', 'botFg', 'botBg', 4.5],
     ['고객 말풍선', 'meFg', 'meBg', 4.5],
     ['위쪽 띠', 'headerFg', 'headerBg', 4.5],
     ['대표색 강조 글자', 'brand', 'sheetBg', 3],
