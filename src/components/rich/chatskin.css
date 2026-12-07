@@ -25,7 +25,7 @@
 .cs .logo { height: 26px; width: auto; max-width: 84px; object-fit: contain; border-radius: 5px; display: block; flex: none; }
 .cs .head .id { flex: 1; min-width: 0; display: grid; line-height: 1.3; }
 .cs .head .id b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cs .round { width: 44px; height: 44px; border-radius: 22px; border: 1px solid var(--hair); background: var(--card); box-shadow: var(--shadow); display: grid; place-items: center; flex: none; }
+.cs .round { width: 44px; height: 44px; border-radius: 22px; border: 1px solid var(--hair); background: var(--card); color: var(--t1); box-shadow: var(--shadow); display: grid; place-items: center; flex: none; }
 .cs .round:hover:not(:disabled) { border-color: var(--t1); }
 
 /* 봇 얼굴(구슬) — 강조색 그러데이션, 눈은 --acc-ink */
