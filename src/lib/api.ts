@@ -6,6 +6,7 @@ import type { ConversationDetail, ConversationStats, ConversationSummary } from 
 import type { KnowledgeChunk, KnowledgeDoc, ProbeResult } from './knowledge';
 import type { ClassifyResult, PreviewInput, PreviewView, ViewMessage } from './preview';
 import type { BotSettings } from './settings';
+import type { RegStart, RegStep, RegTest } from './regression';
 import type { Bot, ContextDef, Flow, FlowKind, GNode, Graph, PublishHistory } from './types';
 
 /** [시험 호출] 결과 — choices 는 앞 10개, count 는 꺼낸 보기 전체 수, why 는 오류 까닭(관리자용), cut 은 응답이 상한을 넘어 잘렸는지 */
@@ -97,6 +98,11 @@ export const api = {
   deleteContext: (botId: string, name: string) => request<{ contexts: ContextDef[] }>('DELETE', `/bots/${botId}/contexts/${encodeURIComponent(name)}`),
   deleteFlow: (botId: string, flowId: string) => request<{ deleted: string }>('DELETE', `/bots/${botId}/flows/${flowId}`),
   publishFlow: (botId: string, flowId: string, body: { graph: Graph; memo: string }) => request<{ flow: ApiFlow; publish: PublishHistory }>('POST', `/bots/${botId}/flows/${flowId}/publish`, body),
+  /** 대화 단위 회귀 시험 — 봇 테스트에서 저장한 대화(견주는 일은 화면이 미리보기로 한다) */
+  regressions: (botId: string) => request<RegTest[]>('GET', `/bots/${botId}/regressions`),
+  saveRegression: (botId: string, body: { name: string; start: RegStart; steps: RegStep[] }) => request<RegTest>('POST', `/bots/${botId}/regressions`, body),
+  updateRegression: (botId: string, id: number, body: { name?: string; start?: RegStart; steps?: RegStep[] }) => request<RegTest>('PUT', `/bots/${botId}/regressions/${id}`, body),
+  deleteRegression: (botId: string, id: number) => request<{ deleted: number }>('DELETE', `/bots/${botId}/regressions/${id}`),
   /** 되돌리면 다시 넣을 예시 봇(now 는 지금 이름 · 지웠으면 null)과 그대로 남는 봇 */
   resetPlan: () => request<{ examples: { id: string; name: string; now: string | null }[]; kept: { id: string; name: string }[] }>('GET', '/demo/reset'),
   resetDemo: () => request<{ reset: string[]; kept: number }>('POST', '/demo/reset'),
