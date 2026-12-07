@@ -227,7 +227,7 @@ button.metric:hover { border-color: var(--brand); }
 .colorf input[type="color"] { flex: none; width: 36px; height: 36px; padding: 2px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--surface); cursor: pointer; }
 .colorf .ctl { width: 108px; font-family: var(--mono); font-size: 13.5px; }
 .mrows { display: grid; gap: 8px; width: 100%; }
-.mrow { display: grid; grid-template-columns: 128px minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.mrow { display: grid; grid-template-columns: 128px minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 8px; align-items: center; }
 .mrow.head { color: var(--muted); font-size: 13px; font-weight: 600; }
 .mrow .mini { display: flex; gap: 4px; }
 /* 스킨 미리보기 — 고객 화면과 같은 chatskin.css(.cs)로 그린다. 여기는 틀 크기와 바탕 번짐만 */
@@ -253,7 +253,19 @@ details.adv .sv { display: grid; gap: 12px; }
 .pvwrap { position: sticky; top: 20px; display: grid; gap: 10px; }
 .pvwrap > .cap { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--ink-2); font-size: 13.5px; font-weight: 600; }
 /* 미리보기는 챗봇 페이지(botstudio-chat)의 모양을 줄여 그린 것 — 관리자 화면이 어두워도 고객 화면 색 그대로 보여 준다 */
-/* 안내 카드 — 챗봇 페이지 .tryguide 와 같은 모양 */
+/* 날짜 칩 · 안내 카드 — 챗봇 페이지(globals.css 의 .datechip · .tryguide)와 같은 모양 */
+.pv3 .datechip { justify-self: center; padding: 3px 14px; border-radius: 999px; background: var(--well, #F1EFE8); color: var(--t2, #5E5E5A); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.pv3 .tryguide { display: grid; gap: 8px; padding: 12px 14px; border: 1px dashed color-mix(in srgb, var(--acc-text, #0A6BAD) 45%, var(--hair, #E6E4DC)); border-radius: 16px; background: color-mix(in srgb, var(--acc-text, #0A6BAD) 4%, var(--card, #FFFFFF)); }
+.pv3 .tryguide .tg-title { font-size: 14px; font-weight: 700; color: var(--acc-text, #0A6BAD); }
+.pv3 .tryguide ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.pv3 .tryguide li { font-size: 14px; }
+.pv3 .tryguide li b, .pv3 .tryguide li span { display: block; }
+.pv3 .tryguide li .trychip { display: block; }
+.pv3 .tryguide li::marker { color: var(--acc-text, #0A6BAD); font-weight: 700; }
+.pv3 .tryguide li span { margin-top: 2px; color: var(--t2, #5E5E5A); font-size: 13.5px; line-height: 1.5; }
+.pv3 .trychip { margin-top: 3px; max-width: 100%; min-height: 34px; padding: 4px 12px; border: 1px solid var(--acc-text, #0A6BAD); border-radius: 999px; background: var(--card, #FFFFFF); color: var(--acc-text, #0A6BAD); font-size: 13.5px; text-align: left; }
+.pv3 .trychip:not(:disabled):hover { background: var(--acc-text, #0A6BAD); color: #fff; }
+
 
 /* ── 모달 · 알림 ── */
 .modal-back { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; background: rgb(20 22 30 / 50%); }

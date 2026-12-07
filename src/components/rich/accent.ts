@@ -91,3 +91,31 @@ export function accentNotes(brand: string): AccentNote[] {
   if (t.pageRatio < 1.5) out.push({ level: 'info', text: '아주 옅은 색이라 봇 얼굴과 배경 번짐이 흐리게 보일 수 있어요.' });
   return out;
 }
+
+/* ── 관리자가 고른 스킨 색 8칸 · 둥글기(v3 전과 같은 동작) ──
+   서버 기본값(BotSettings::defaults)에서 바꾼 칸만 덮어쓴다. 바꾸지 않은 칸은 강조색에서 만든 v3 자동 값이 그대로 쓰인다. */
+export interface SkinColors { brand: string; headerBg: string; headerFg: string; sheetBg: string; botBg: string; botFg: string; meBg: string; meFg: string; radius: number }
+/** 서버 기본 스킨의 색 · 둥글기 */
+export const SKIN_DEFAULTS: SkinColors = { brand: '#0A78C2', headerBg: '#BCD7E4', headerFg: '#2F4A5A', sheetBg: '#FFFFFF', botBg: '#F1F3F5', botFg: '#16191D', meBg: '#0A78C2', meFg: '#FFFFFF', radius: 12 };
+/** 봇 말풍선 배경을 기본값에서 바꾼 스킨만 봇 답을 말풍선으로 — 기본은 말풍선 없는 문서형(v3 전과 같은 규칙) */
+export const isBubbled = (botBg: string) => (botBg || '').toUpperCase() !== SKIN_DEFAULTS.botBg;
+/** 색 칸 → 덮어쓸 CSS 변수(chatskin.css 가 받는다) */
+const SKIN_VARS: [Exclude<keyof SkinColors, 'brand' | 'radius'>, string][] = [
+  ['headerBg', '--sk-header-bg'], ['headerFg', '--sk-header-fg'], ['sheetBg', '--sk-sheet-bg'],
+  ['botBg', '--sk-bot-bg'], ['botFg', '--sk-bot-fg'], ['meBg', '--me-bg'], ['meFg', '--me-fg'],
+];
+/** 바꾼 칸인지 — 형식이 틀린 값은 바꾸지 않은 것으로 본다 */
+export function changedColors(skin: Partial<SkinColors>): (keyof SkinColors)[] {
+  return (Object.keys(SKIN_DEFAULTS) as (keyof SkinColors)[]).filter((k) => {
+    const v = skin[k];
+    if (k === 'radius') return typeof v === 'number' && v !== SKIN_DEFAULTS.radius;
+    return typeof v === 'string' && !!parseHex(v) && v.toUpperCase() !== (SKIN_DEFAULTS[k] as string);
+  });
+}
+/** 채팅창 style 에 넣을 변수 — 강조색 자동 값 위에 관리자가 바꾼 칸을 얹고, 둥글기(말풍선형 봇 답)는 늘 넣는다 */
+export function skinVars(skin: Partial<SkinColors> & { brand: string }): Record<string, string> {
+  const out = accentVars(skin.brand), changed = new Set(changedColors(skin));
+  for (const [k, v] of SKIN_VARS) if (changed.has(k)) out[v] = (skin[k] as string).toUpperCase();
+  out['--sk-radius'] = (typeof skin.radius === 'number' ? skin.radius : SKIN_DEFAULTS.radius) + 'px';
+  return out;
+}
