@@ -12,6 +12,9 @@ import type { BotSettings } from './settings';
 import { ED, RELEASES, S, SESS, SETTINGS, curBot, curFlow, emit, flowById, selNode, toast, type RightTab, type Route } from './store';
 import type { ApiTool, Entity, Flow, FlowKind, GNode, Graph, Intent, NodeType } from './types';
 import { clone, newId } from './util';
+import { BT, closeBotTest } from './botTest';
+import { KNOW, closeDoc, hasUnsavedDraft, saveDoc } from './knowledge';
+import { lastBot, rememberBot } from './url';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -21,6 +24,9 @@ export async function loadBots() {
     const bots = await api.bots();
     S.bots = bots.map(toClientBot);
     SETTINGS.saved = Object.fromEntries(bots.map((b) => [b.id, b.settings]));
+    // 처음 불러올 때는 마지막으로 연 봇을 「지금 봇」으로(새로 고침해도 그대로)
+    const last = lastBot();
+    if (S.route === 'bots' && last && S.bots.some((b) => b.id === last)) S.botId = last;
     if (!S.bots.some((b) => b.id === S.botId)) S.botId = S.bots[0]?.id || '';
     S.loadError = '';
   } catch (e) {
@@ -68,8 +74,10 @@ export async function resetDemo(): Promise<string | null> {
 
 /* ── 이동 ── */
 export function go(route: Route, flowId?: string) {
-  const f = curFlow();
-  if (S.route === 'editor' && route !== 'editor' && f && f.dirty) { S.modal = { kind: 'leave', route }; emit(); return; }
+  const leaving = route !== S.route || (route === 'editor' && !!flowId && flowId !== S.flowId);
+  if (leaving) guardLeave(() => goNow(route, flowId)); else goNow(route, flowId);
+}
+function goNow(route: Route, flowId?: string) {
   S.route = route;
   if (flowId) S.flowId = flowId;
   if (route === 'editor') {
@@ -79,10 +87,35 @@ export function go(route: Route, flowId?: string) {
   emit();
 }
 
+/** 봇을 바꾼다 — 앞 봇의 화면 상태(검색어 · 열어 둔 문서 초안 · 테스트 대화)는 새 봇으로 가져가지 않는다 */
 export function switchBot(id: string) {
+  if (id !== S.botId) {
+    Object.assign(KNOW, { open: '', chunks: null, draft: { title: '', body: '' }, probe: null });
+    if (BT.open || BT.t) closeBotTest();
+  }
   Object.assign(S, { botId: id, flowSearch: '', flowFilter: '전체', confirmDel: null, intentQ: '', intentOpen: '', entityOpen: '', knowledgeQ: '', settingsError: '' });
+  rememberBot(id);
   void refreshRelease(id);
 }
+
+/* ── 저장하지 않은 변경 — 편집기 · 스킨 · 지식 문서 모두 같은 창(계속 편집 · 버리기 · 저장)으로 묻는다 ── */
+export type UnsavedWhat = 'flow' | 'skin' | 'doc';
+/** 지금 화면을 떠나면 잃는 것 */
+export function unsavedHere(): { what: UnsavedWhat; name: string } | null {
+  const f = curFlow();
+  if (S.route === 'editor' && f?.dirty) return { what: 'flow', name: f.name };
+  if (S.route === 'skin' && settingsDirty()) return { what: 'skin', name: '스킨 · 인트로' };
+  if (S.route === 'knowledge' && hasUnsavedDraft()) return { what: 'doc', name: KNOW.draft.title.trim() || '새 문서' };
+  return null;
+}
+/** 잃을 것이 있으면 창으로 묻고, 없으면 바로 then */
+export function guardLeave(then: () => void, u = unsavedHere()) {
+  if (!u) { then(); return; }
+  S.modal = { kind: 'leave', ...u, then }; emit();
+}
+/** 지식 화면 안에서 다른 문서를 열거나 닫을 때 */
+export const guardDoc = (then: () => void) => guardLeave(then, hasUnsavedDraft() ? { what: 'doc', name: KNOW.draft.title.trim() || '새 문서' } : null);
+const stillUnsaved = (what: UnsavedWhat) => (what === 'flow' ? !!curFlow()?.dirty : what === 'skin' ? settingsDirty() : hasUnsavedDraft());
 
 /* ── 편집: 되돌리기 · 저장 안 됨 ── */
 export function markDirty() { const f = curFlow(); if (f) { markDirtyOf(f); trackRename(f, curBot()); } }
@@ -260,13 +293,21 @@ export async function publishFlow(flowId: string, memo: string) {
 }
 function markDirtyOf(f: Flow) { f.dirty = gkey(f.graph) !== gkey(f.saved) || f.name !== f.savedName; }
 
-export function leave(saveFirst: boolean) {
-  const route = S.modal?.route as Route;
-  const f = curFlow();
-  S.modal = null;
-  if (saveFirst) { void saveFlow().then(() => { S.route = route; emit(); }); return; }
-  if (f) { f.graph = clone(f.saved); f.name = f.savedName; f.dirty = false; }
-  S.route = route; emit();
+export async function leave(saveFirst: boolean) {
+  const m = S.modal; if (!m || m.kind !== 'leave' || m.busy) return;
+  const what = m.what as UnsavedWhat, then = m.then as () => void;
+  if (saveFirst) {
+    m.busy = true; emit();
+    await (what === 'flow' ? saveFlow() : what === 'skin' ? saveSettings() : saveDoc());
+    m.busy = false;
+    // 저장하지 못했으면(서버 거절 · 검사 오류) 창을 닫지 않고 그 자리에 남는다 — 오류는 토스트 · 화면에 나온다
+    if (stillUnsaved(what)) { m.error = '저장하지 못했습니다. 화면의 오류를 확인하세요.'; emit(); return; }
+  } else if (what === 'flow') {
+    const f = curFlow(); if (f) { f.graph = clone(f.saved); f.name = f.savedName; f.dirty = false; }
+  } else if (what === 'skin') revertSettings();
+  else closeDoc();
+  S.modal = null; emit();
+  then();
 }
 
 /* ── 흐름 목록 ── */

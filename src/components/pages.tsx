@@ -1,11 +1,11 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { addExample, archiveFlow, copyFlow, deleteFlow, go, registerAllContexts, openReset, registerContext, runEval, saveTools, switchBot, toggleFlow, untrainedCount } from '@/lib/actions';
+import { addExample, archiveFlow, copyFlow, deleteFlow, go, guardDoc, registerAllContexts, openReset, registerContext, runEval, saveTools, switchBot, toggleFlow, untrainedCount } from '@/lib/actions';
 import { BASIC_PARTS, PARTS, SAMPLE_TOOLS, toolPart } from '@/lib/catalog';
 import { gkey, startIntent, startOf, versionLabel } from '@/lib/graph';
 import { CONV, OUTCOME_LABEL, conversationStats, conversations, loadConversations, openConversation, shortTime } from '@/lib/conversations';
-import { KNOW, closeDoc, deleteDoc, draftChanged, hasUnsavedDraft, knowledgeDocs, openDoc, openedDoc, probe, probeMode, publishDoc, saveDoc, uploadDoc } from '@/lib/knowledge';
+import { KNOW, closeDoc, deleteDoc, draftChanged, knowledgeDocs, openDoc, openedDoc, probe, probeMode, publishDoc, saveDoc, uploadDoc } from '@/lib/knowledge';
 import { KIND_NAME, KIND_WHEN, isBasicFlow, isModule, kindLabel, kindTone } from '@/lib/labels';
 import { chatUrl } from '@/lib/links';
 import type { ViewMessage } from '@/lib/preview';
@@ -384,7 +384,7 @@ function KnowledgePage() {
       <PageHead title="지식(문서)" group="만들기" desc={<>시나리오가 받지 못한 질문과 시나리오 중간의 질문은 여기의 <b>공개된 문서</b>에서 근거를 찾아 답합니다(「{KIND_NAME['폴백']}」 흐름의 문서 검색 노드). 낱말과 뜻으로 함께 찾고, 언어 모델이 찾은 조각만으로 답하며 근거를 붙입니다. 근거가 약하거나 답에 인용이 없으면 답하지 않습니다.</>}>
         <input ref={fileRef} type="file" accept=".md,.txt,text/markdown,text/plain" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void uploadDoc(f); }} />
         <button className="btn" disabled={KNOW.busy} onClick={() => fileRef.current?.click()} title=".md · .txt 파일(UTF-8, 200KB 까지)">파일 올리기</button>
-        <button className="btn pri" disabled={KNOW.busy} onClick={() => { if (leaveDraftOk()) openDoc('+'); }}><Icon name="plus" size={16} />새 문서</button>
+        <button className="btn pri" disabled={KNOW.busy} onClick={() => guardDoc(() => openDoc('+'))}><Icon name="plus" size={16} />새 문서</button>
       </PageHead>
       <div className="grid2">
         <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
@@ -396,7 +396,7 @@ function KnowledgePage() {
                 <thead><tr><th>문서</th><th className="num">조각</th><th>상태</th><th>수정</th></tr></thead>
                 <tbody>{docs.map((d) => (
                   <tr key={d.id} className={d.id === open ? 'on' : ''}>
-                    <td><button className="linkbtn" onClick={() => { if (d.id === KNOW.open || leaveDraftOk()) openDoc(d.id); }}><b>{d.title}</b></button><br /><small className="mono">{d.id}</small></td>
+                    <td><button className="linkbtn" onClick={() => { if (d.id !== KNOW.open) guardDoc(() => openDoc(d.id)); }}><b>{d.title}</b></button><br /><small className="mono">{d.id}</small></td>
                     <td className="num">{d.live ? d.live.chunks : d.chunks}</td>
                     <td>{d.live ? <span className="chip ok">공개 v{d.live.ver}</span> : <span className="chip">공개 전</span>}{d.live && d.dirty && <> <span className="chip warn">고친 초안 있음</span></>}</td>
                     <td><small>{d.updated}</small></td>
@@ -415,7 +415,7 @@ function KnowledgePage() {
               <div className="rowline">
                 <button className="btn" disabled={KNOW.busy || !draftChanged()} onClick={() => void saveDoc()}>저장</button>
                 <button className="btn pri" disabled={KNOW.busy || (!!doc?.live && !doc.dirty && !draftChanged())} onClick={() => void publishDoc()}>{KNOW.busy ? '처리 중…' : '공개'}</button>
-                <button className="btn ghost" onClick={() => { if (leaveDraftOk()) closeDoc(); }}>닫기</button>
+                <button className="btn ghost" onClick={() => guardDoc(closeDoc)}>닫기</button>
                 <span className="sp" />
                 {open !== '+' && <button className="btn danger" disabled={KNOW.busy} onClick={() => { if (deleteDocOk()) void deleteDoc(); }}>지우기</button>}
               </div>
@@ -510,8 +510,6 @@ function ReleasePage() {
   );
 }
 
-/** 고치던 문서를 닫아도 되는가 — 저장하지 않은 내용이 있으면 묻는다 */
-const leaveDraftOk = () => !hasUnsavedDraft() || window.confirm('저장하지 않은 내용이 있습니다. 버리고 닫을까요?');
 /** 문서를 지워도 되는가 — 공개된 문서는 고객 답의 근거에서도 사라지므로 그렇게 알리고 묻는다 */
 const deleteDocOk = () => {
   const doc = openedDoc();

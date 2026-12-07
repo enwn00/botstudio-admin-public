@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect } from 'react';
-import { go, loadBots, settingsDirty, untrainedCount } from '@/lib/actions';
+import { go, guardLeave, loadBots, settingsDirty, untrainedCount } from '@/lib/actions';
+import { hasUnsavedDraft } from '@/lib/knowledge';
 import { noteServedBy } from '@/lib/backend';
 import { AUTH, checkAuth, logout, signedIn } from '@/lib/auth';
 import { chatUrl } from '@/lib/links';
@@ -56,7 +57,7 @@ export default function Studio() {
 
   const ready = !S.loading && !S.loadError, bot = ready ? curBot() : undefined;
   // 저장하지 않은 변경(시나리오 · 스킨)이 있으면 새로 고침 · 탭 닫기 전에 브라우저가 한 번 묻게 한다. 화면 안 이동은 확인 창이 따로 막는다
-  const unsaved = ready && (S.bots.some((b) => b.flows.some((f) => f.dirty)) || settingsDirty());
+  const unsaved = ready && (S.bots.some((b) => b.flows.some((f) => f.dirty)) || settingsDirty() || hasUnsavedDraft());
   useEffect(() => {
     if (!unsaved) return;
     const ask = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
@@ -81,7 +82,7 @@ export default function Studio() {
           {inBot && <button type="button" className="btn sm pri" onClick={() => go('release')} title="테스트 · 배포 화면에서 공개합니다">공개</button>}
           <button type="button" className="iconbtn" onClick={toggleTheme} aria-label="밝게 · 어둡게 바꾸기" title="밝게 · 어둡게 바꾸기"><Icon name="sun" /></button>
           {AUTH.user && <span className="who" title={AUTH.user.email}>{AUTH.user.name}</span>}
-          {AUTH.user && <button type="button" className="btn sm ghost" onClick={() => { if (!unsaved || window.confirm('저장하지 않은 변경이 있습니다. 버리고 로그아웃할까요?')) void logout(); }}>로그아웃</button>}
+          {AUTH.user && <button type="button" className="btn sm ghost" onClick={() => guardLeave(() => void logout())}>로그아웃</button>}
         </div>
       </header>
 

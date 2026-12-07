@@ -38,7 +38,7 @@ export default function Modals() {
   if (m.kind === 'newbot') view = newBot(m);
   else if (m.kind === 'newflow') view = newFlow(m);
   else if (m.kind === 'publish') view = publish(m);
-  else if (m.kind === 'leave') view = leaveView();
+  else if (m.kind === 'leave') view = leaveView(m);
   else if (m.kind === 'export') view = exportView();
   else if (m.kind === 'reset') view = resetView(m);
   if (!view) return null;
@@ -168,12 +168,14 @@ function publish(m: NonNullable<ModalState>) {
   };
 }
 
-function leaveView() {
-  const f = curFlow();
+/** 저장하지 않은 변경 — 편집기 · 스킨 · 지식 문서가 같은 창을 쓴다 */
+const LEAVE_WHAT: Record<string, string> = { flow: '시나리오', skin: '스킨 · 인트로', doc: '지식 문서' };
+function leaveView(m: NonNullable<ModalState>) {
+  const busy = !!m.busy;
   return {
     head: <><h2>저장하지 않은 변경이 있어요</h2><p>저장하지 않고 나가면 고친 내용이 사라집니다</p></>,
-    body: <p>「{f?.name}」에 저장하지 않은 변경이 있습니다.</p>,
-    foot: <><button className="btn ghost" onClick={close}>계속 편집</button><button className="btn danger" onClick={() => leave(false)}>버리고 나가기</button><button className="btn pri" onClick={() => leave(true)}>저장하고 나가기</button></>,
+    body: <><p>{LEAVE_WHAT[m.what] ?? ''} 「{m.name}」에 저장하지 않은 변경이 있습니다.</p>{m.error && <p className="tag-err" role="alert">{m.error}</p>}</>,
+    foot: <><button className="btn ghost" onClick={close} disabled={busy}>계속 편집</button><button className="btn danger" disabled={busy} onClick={() => void leave(false)}>버리고 나가기</button><button className="btn pri" disabled={busy} aria-busy={busy} onClick={() => void leave(true)}>{busy ? '저장 중…' : '저장하고 나가기'}</button></>,
   };
 }
 
