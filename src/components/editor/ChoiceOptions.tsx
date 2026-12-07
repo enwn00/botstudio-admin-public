@@ -56,6 +56,14 @@ export function ChoiceOptions({ f, n, bot }: { f: Flow; n: GNode; bot: Bot }) {
         <p className="help">보기를 고르지 못한 말이 물음꼴이 아니면 문서 답을 찾지 않고 「그 외」 출구로 갑니다. 물음(「수수료 얼마예요?」)은 지금처럼 문서로 답합니다.</p>
         {!elseLinked && !c.elseFirst && <p className="help">「그 외」 출구에 선을 이어야 켤 수 있습니다.</p>}
       </div>
+      <div className="f">
+        <label className="chopt-switch">
+          <span className="switch"><input type="checkbox" aria-label="제안만" checked={c.suggest === true}
+            onChange={(e) => mutate(() => { if (e.target.checked) c.suggest = true; else delete c.suggest; })} /><span /></span>
+          <span>제안만 — 고객이 버튼 대신 새로 물어도 붙잡지 않음</span>
+        </label>
+        <p className="help">흐름 끝의 「다른 것도 도와드릴까요?」 같은 버튼에 켭니다. 보기를 말한 것이 확실할 때만 그 보기로 가고, 아니면 버튼을 두고 새 질문으로 답합니다. 켜면 「그 외」 출구와 위 설정은 쓰이지 않습니다.</p>
+      </div>
       <SaveSkip f={f} n={n} bot={bot} />
       <NodeChecks f={f} n={n} bot={bot} />
     </>
