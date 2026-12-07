@@ -36,6 +36,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // 운영 이미지에는 실행에 쓰는 파일만 모은 묶음(.next/standalone)을 담는다 — node_modules 전체를 싣지 않아 이미지가 작다.
+  // 이 설정 파일(넘길 곳 · 보안 헤더)도 빌드할 때 그 묶음 안에 굳는다
+  output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
   // 어떤 프레임워크로 만들었는지 응답으로 알리지 않는다
