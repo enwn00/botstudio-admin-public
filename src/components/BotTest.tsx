@@ -9,6 +9,7 @@ import { curBot, emit, toast } from '@/lib/store';
 import type { TestSession, ViewMessage } from '@/lib/preview';
 import { MsgView } from './Chat';
 import { BotFace } from './icons';
+import { RegressionSave } from './Regression';
 import './rich/chatskin.css';
 
 /** 위쪽 막대(B1) — 흐름 지도 · 편집기 머리에 둔다 */
@@ -141,6 +142,7 @@ function TurnLog() {
   return (
     <aside className="bt-panel bt-log" aria-label="분석 로그">
       <h4>분석 로그 <small>{BT.turns.length}턴</small></h4>
+      <RegressionSave busy={!!BT.t?.busy} />
       {!BT.turns.length && <p className="help">{BT.t?.id ? '아직 턴이 없습니다.' : '연결 전입니다.'}</p>}
       {BT.turns.map((tu, i) => (
         <section key={i} className="bt-turn">
