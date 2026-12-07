@@ -3,6 +3,8 @@ import type { ApiTool } from './types';
 // 모양과 기본값, 저장할 때의 검사는 서버(botstudio-api 의 App\Support\BotSettings)가 정한다.
 // 여기에는 관리자 화면에서 고칠 때 필요한 것만 둔다: 타입, 색 묶음(프리셋), 대비 계산.
 
+/** 올린 로고 — url 은 관리자 화면에서 그림을 받는 주소(?v=해시) */
+export interface BotLogo { hash: string; type: string; width: number; height: number; bytes: number; url: string }
 export interface Skin {
   preset: string;
   brand: string; headerBg: string; headerFg: string; sheetBg: string;
@@ -13,8 +15,8 @@ export interface Skin {
   title: string;
   showTime: boolean;
   placeholder: string;
-  /** 머리글 로고 주소(png · jpg · webp). 없으면 이름만 */
-  logo?: string;
+  /** 머리글 로고 — 서버가 올리기 · 지우기로만 바꾼다(스킨 저장에 실어 보내도 서버 값이 남는다). 없으면 봇 얼굴 + 이름 */
+  logo?: BotLogo;
 }
 /** desc 는 첫 화면 바로가기의 한 줄 설명 */
 export interface IntroMenu { icon: string; label: string; say: string; desc?: string }
@@ -136,11 +138,12 @@ export const EXAMPLE_MAX = 40;
 /** 예전 기본 입력창 안내 글 — 이 값이면 고객 화면은 「{봇 이름}에게 물어보세요」로 보인다 */
 export const OLD_PLACEHOLDER = '궁금하신 내용을 입력해 주세요';
 
-/** 로고 주소 검사 — 비우면 이름만. http(s) 주소나 이 사이트 경로이고 png · jpg · webp 여야 한다 */
-export function logoError(url?: string): string {
-  const u = (url ?? '').trim();
-  if (!u) return '';
-  if (!/^(https?:\/\/|\/(?!\/))\S+$/.test(u)) return 'http(s) 주소나 / 로 시작하는 경로를 넣어 주세요.';
-  if (!/\.(png|jpe?g|webp)(\?\S*)?$/i.test(u)) return 'png · jpg · webp 파일만 쓸 수 있습니다.';
+/** 로고 파일 한도 — 서버(BotLogoController)와 같은 값. 크기(16~1024px)는 서버가 본다 */
+export const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+export const LOGO_MAX_BYTES = 256 * 1024;
+/** 올리기 전에 화면에서 거르는 것 — 형식(SVG 포함 다른 형식 거절)과 용량 */
+export function logoFileError(file: { type: string; size: number }): string {
+  if (!LOGO_TYPES.includes(file.type)) return 'png · jpg · webp 그림만 올릴 수 있습니다.';
+  if (file.size > LOGO_MAX_BYTES) return `256KB 이하만 올릴 수 있습니다(지금 ${Math.ceil(file.size / 1024)}KB).`;
   return '';
 }

@@ -87,6 +87,9 @@ export const api = {
   logout: () => request<{ user: null }>('POST', '/auth/logout'),
   bots: () => request<ApiBot[]>('GET', '/bots'),
   createBot: (bot: unknown) => request<ApiBot>('POST', '/bots', bot),
+  /** 봇 로고 올리기 · 지우기 — 스킨 저장과 같은 판(settingsBaseRev)으로 충돌을 막는다. 응답은 봇 전체(새 settingsRev) */
+  uploadLogo: (botId: string, file: File, settingsBaseRev?: string) => { const f = new FormData(); f.append('file', file); if (settingsBaseRev) f.append('settingsBaseRev', settingsBaseRev); return request<ApiBot>('POST', `/bots/${botId}/logo`, f); },
+  deleteLogo: (botId: string, settingsBaseRev?: string) => request<ApiBot>('DELETE', `/bots/${botId}/logo`, settingsBaseRev ? { settingsBaseRev } : {}),
   patchBot: (botId: string, patch: Partial<Pick<Bot, 'name' | 'desc' | 'channels' | 'intents' | 'entities' | 'contexts' | 'evals'>> & { settings?: BotSettings; settingsBaseRev?: string; nlu?: { ok: number; ask: number } }) => request<ApiBot>('PATCH', `/bots/${botId}`, patch),
   release: (botId: string) => request<ReleaseStatus>('GET', `/bots/${botId}/release`),
   /** 못 보낸 릴리스를 대화 실행 서비스에 다시 보낸다 */

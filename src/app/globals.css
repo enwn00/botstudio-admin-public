@@ -237,6 +237,10 @@ button.metric:hover { border-color: var(--brand); }
 .pv3 .sheet { background: transparent; }
 .pv3 .scroll { overflow: hidden; }
 .pv3 .stage { padding: 14px 0 10px; }
+/* 로고 칸 — 지금 로고를 머리글과 같은 크기로 */
+.logobox { height: 40px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: #FAFAF7; display: grid; place-items: center; }
+.logobox img { height: 26px; width: auto; max-width: 84px; object-fit: contain; display: block; }
+label.btn.disabled { opacity: .55; pointer-events: none; }
 /* 강조색 자동 값 */
 .autov { display: grid; gap: 6px; padding: 10px 12px; border-radius: 10px; background: var(--surface-3); font-size: 13px; color: var(--ink-2); }
 .autov div { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

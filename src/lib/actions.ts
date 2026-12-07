@@ -484,6 +484,29 @@ export async function saveSettings(force = false) {
   S.saving = false; emit();
 }
 
+/**
+ * 로고 올리기(file) · 지우기(null) — 스킨 저장과 따로 바로 저장된다. 고치던 다른 칸(draft)은 그대로 두고
+ * 서버가 돌려준 로고와 새 판만 받아 넣는다. 판이 틀리면(409) 덮어쓸지 묻는다. 실패 문장(422 등)을 돌려준다
+ */
+export async function changeLogo(file: File | null, force = false): Promise<string> {
+  const id = S.botId;
+  try {
+    const rev = force ? undefined : SETTINGS.rev[id];
+    const res = file ? await api.uploadLogo(id, file, rev) : await api.deleteLogo(id, rev);
+    const logo = res.settings.skin.logo;
+    const draft = SETTINGS.draft[id];
+    if (draft) { if (logo) draft.skin.logo = logo; else delete draft.skin.logo; }
+    SETTINGS.saved[id] = res.settings; SETTINGS.rev[id] = res.settingsRev;
+    await refreshRelease(id);
+    toast(file ? '로고를 올렸습니다. 챗봇 페이지를 새로 열면 보입니다.' : '로고를 지웠습니다. 챗봇 머리글에는 봇 이름만 보입니다.');
+    emit();
+    return '';
+  } catch (e) {
+    if (isConflict(e)) { askOverwrite('로고', curBot().name, () => void changeLogo(file, true)); return ''; }
+    return message(e);
+  }
+}
+
 /* ── 인텐트 · 엔터티 · 추론 기준 ──
    화면에서 먼저 바꾸지 않고, 서버가 받아 준 값으로 바꾼다 — 새 예시가 「학습 전」인지 같은 것은 서버가 정한다. */
 async function saveNlu(patch: Parameters<typeof api.patchBot>[1], done: string): Promise<boolean> {

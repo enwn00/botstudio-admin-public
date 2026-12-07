@@ -2,10 +2,10 @@
 
 // 스킨 · 인트로 — 챗봇 페이지(botstudio-chat)에 보이는 색 · 모양 · 인사 · 빠른 메뉴를 고친다.
 // 값은 서버의 봇 설정(settings)에 저장하고, 챗봇 페이지는 그 값을 읽어 그린다. 오른쪽 미리보기는 저장 전의 값을 바로 보여 준다.
-import { editSettings, revertSettings, saveSettings, settingsDirty, settingsView } from '@/lib/actions';
+import { changeLogo, editSettings, revertSettings, saveSettings, settingsDirty, settingsView } from '@/lib/actions';
 import { chatUrl } from '@/lib/links';
 import { classified, type ClassifyResult } from '@/lib/preview';
-import { COLOR_FIELDS, EXAMPLE_MAX, FONT_SIZES, MAX_MENUS, MENU_DESC_MAX, MENU_ICONS, OLD_PLACEHOLDER, PRESETS, isHex, logoError, type BotSettings, type ColorKey, type Skin } from '@/lib/settings';
+import { COLOR_FIELDS, EXAMPLE_MAX, FONT_SIZES, MAX_MENUS, MENU_DESC_MAX, MENU_ICONS, OLD_PLACEHOLDER, PRESETS, isHex, logoFileError, type BotSettings, type ColorKey, type Skin } from '@/lib/settings';
 import { S, curBot } from '@/lib/store';
 import type { Bot } from '@/lib/types';
 import { useState } from 'react';
@@ -24,11 +24,10 @@ export default function SkinPage() {
   const badColors = COLOR_FIELDS.filter(([k]) => !isHex(skin[k])).map(([, name]) => name);
   const badMenus = intro.menus.some((m) => !m.label.trim() || !m.say.trim());
   const notes = accentNotes(skin.brand), tokens = accentTokens(skin.brand);
-  const logoErr = logoError(skin.logo);
   // 세부 색에 형식 오류가 있으면 접힌 칸을 펴서 보인다(저장이 막힌 까닭)
   const oldBad = COLOR_FIELDS.some(([k]) => k !== 'brand' && !isHex(skin[k]));
   const name = skin.title || bot.name;
-  const canSave = dirty && !S.saving && !badColors.length && !badMenus && !logoErr;
+  const canSave = dirty && !S.saving && !badColors.length && !badMenus;
 
   const setColor = (key: ColorKey, value: string) => editSettings((d) => { d.skin[key] = value; d.skin.preset = 'custom'; });
   const setSkin = <K extends keyof Skin>(key: K, value: Skin[K]) => editSettings((d) => { d.skin[key] = value; });
@@ -74,13 +73,7 @@ export default function SkinPage() {
                 )}
               </div>
             </div>
-            <div className="srow">
-              <div className="sk">로고<small>png · jpg · webp. 머리글에 높이 26px, 가로 최대 84px 로 보입니다</small></div>
-              <div className="sv">
-                <input className="ctl w-m" value={skin.logo ?? ''} maxLength={500} spellCheck={false} placeholder="https://… 또는 /… (비우면 이름만)" onChange={(e) => setSkin('logo', e.target.value.trim())} aria-label="로고 주소" aria-invalid={!!logoErr} />
-                {logoErr ? <span className="tag-err">{logoErr}</span> : <p className="help">파일 올리기는 로고 저장 기능이 붙으면 이 자리에 생깁니다. 지금은 이미지 주소를 넣습니다.</p>}
-              </div>
-            </div>
+            <LogoRow skin={skin} />
             <div className="srow">
               <div className="sk">글자 크기</div>
               <div className="sv">
@@ -230,6 +223,37 @@ function MenuRow({ i, last, menu, moveMenu }: { i: number; last: boolean; menu: 
   );
 }
 
+/** 로고 올리기 · 지우기 — 고르면 바로 서버에 저장된다(스킨의 [저장]과 따로) */
+function LogoRow({ skin }: { skin: Skin }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const run = async (file: File | null) => {
+    if (file) { const bad = logoFileError(file); if (bad) { setError(bad); return; } }
+    setBusy(true); setError('');
+    setError(await changeLogo(file));
+    setBusy(false);
+  };
+  const logo = skin.logo;
+  return (
+    <div className="srow">
+      <div className="sk">로고<small>머리글에 높이 26px, 가로 최대 84px 로 보입니다. 없으면 봇 이름만</small></div>
+      <div className="sv">
+        <div className="rowline">
+          {/* eslint-disable-next-line @next/next/no-img-element -- 서버가 내주는 로고 그림(크기 제각각)을 그대로 보인다 */}
+          {logo && <span className="logobox"><img src={logo.url} alt="지금 로고" /></span>}
+          <label className={'btn sm' + (busy ? ' disabled' : '')}>
+            <Icon name="plus" size={16} />{busy ? '올리는 중…' : logo ? '바꾸기' : '올리기'}
+            <input type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void run(f); }} aria-label="로고 그림 고르기" />
+          </label>
+          {logo && <button type="button" className="btn sm ghost" disabled={busy} onClick={() => void run(null)}><Icon name="trash" size={16} />지우기</button>}
+          {logo && <span className="help">{logo.width}×{logo.height}px · {Math.ceil(logo.bytes / 1024)}KB</span>}
+        </div>
+        {error ? <p className="tag-err" role="alert" style={{ fontWeight: 500 }}>{error}</p> : <p className="help">png · jpg · webp, 256KB 이하, 가로세로 16~1024px. 고르면 바로 저장됩니다.</p>}
+      </div>
+    </div>
+  );
+}
+
 /** 이름 뒤 「과/와」 — 받침이 있으면 과 */
 const wa = (w: string) => { const c = w.charCodeAt(w.length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? '과' : '와'; };
 
@@ -241,7 +265,7 @@ function Preview({ settings, botName }: { settings: BotSettings; botName: string
   const name = skin.title || botName, home = tab === 'home';
   const fs = FONT_SIZES.find(([k]) => k === skin.fontSize)?.[2] ?? 15;
   const vars = { ...accentVars(skin.brand), '--fs': fs + 'px' } as React.CSSProperties;
-  const logo = logoError(skin.logo) ? '' : (skin.logo ?? '').trim();
+  const logo = skin.logo?.url ?? '';
   const placeholder = skin.placeholder && skin.placeholder !== OLD_PLACEHOLDER ? skin.placeholder : `${name}에게 물어보세요`;
   const who = <div className="b-id"><span className="orb" aria-hidden="true" /><b>{name}</b><span className="ai">AI</span></div>;
   return (
