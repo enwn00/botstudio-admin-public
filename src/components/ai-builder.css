@@ -1,0 +1,52 @@
+/* AI 봇 만들기 대화 창(AiBuilderPanel) — 위쪽 막대 아래 오른쪽에 붙는 칸. 열리면 본문(.frame)이 그만큼 비켜서고,
+   봇 테스트 창(.bt-win, z 60)의 기본 자리도 칸 왼쪽으로 옮겨 겹치지 않는다 */
+:root { --ab-w: 380px; }
+.ab-panel { position: fixed; z-index: 55; top: var(--gnb); right: 0; bottom: 0; width: var(--ab-w); max-width: 100vw; display: flex; flex-direction: column; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -6px 0 24px rgb(0 0 0 / .08); }
+.shell.ab-on .frame { margin-right: var(--ab-w); }
+.shell.ab-on .bt-win { right: calc(var(--ab-w) + 16px); bottom: 16px; }
+.ab-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.ab-head .sp, .ab-bar .sp, .ab-send .sp { flex: 1; }
+.ab-head .x { border: 0; background: none; font-size: 20px; line-height: 1; cursor: pointer; color: var(--ink-2); }
+.ab-log { flex: 1; min-height: 0; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+.ab-log p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ab-empty { display: grid; gap: 8px; color: var(--ink-2); }
+.ab-me { align-self: flex-end; max-width: 88%; padding: 8px 10px; border-radius: 12px 12px 2px 12px; background: var(--brand-tint); color: var(--ink); }
+.ab-ai { align-self: flex-start; max-width: 92%; padding: 8px 10px; border-radius: 12px 12px 12px 2px; background: var(--surface-2); }
+.ab-mats { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px !important; }
+.ab-note { align-self: center; color: var(--muted); font-size: 12.5px; }
+.ab-tool { font-size: 13px; color: var(--ink-2); padding-left: 4px; }
+.ab-tool > span { color: var(--ok); font-weight: 700; }
+.ab-tool.bad > span { color: var(--error); }
+.ab-stop { padding: 8px 10px; border-radius: var(--r); background: var(--surface-2); color: var(--ink-2); font-size: 13px; }
+.ab-run { display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 13px; }
+.ab-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--brand); animation: ab-pulse 1.2s ease-in-out infinite; }
+@keyframes ab-pulse { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .ab-dot { animation: none; } }
+.ab-card { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); }
+.ab-card h3 { margin: 0; font-size: 14.5px; }
+.ab-card ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 3px; }
+.ab-card small { color: var(--muted); }
+.ab-plan.live { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand) inset; }
+.ab-counts { font-weight: 600; }
+.ab-plan dl { margin: 0; display: grid; gap: 4px; }
+.ab-plan dl > div { display: grid; grid-template-columns: 72px 1fr; gap: 6px; font-size: 13px; }
+.ab-plan dt { color: var(--ink-2); }
+.ab-plan dd { margin: 0; overflow-wrap: anywhere; }
+.ab-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.ab-wrong { font-size: 13px; color: var(--ink-2); }
+.ab-bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-top: 1px solid var(--line); }
+.ab-foot { display: grid; gap: 8px; padding: 10px 12px 12px; border-top: 1px solid var(--line); }
+.ab-foot p { margin: 0; }
+.ab-foot textarea { width: 100%; resize: vertical; min-height: 64px; }
+.ab-send { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.ab-mat { display: grid; gap: 6px; }
+.ab-mat-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.ab-mat-btns [aria-pressed="true"] { background: var(--brand-tint); }
+.ab-mat-form { display: flex; gap: 6px; }
+.ab-mat-form.col { flex-direction: column; }
+.ab-mat-form .ctl { flex: 1; min-width: 0; }
+.ab-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.ab-chips .x { border: 0; background: none; cursor: pointer; padding: 0 0 0 2px; color: var(--ink-2); }
+.btn.on { background: var(--brand-tint); border-color: var(--brand-line); }
+/* 좁은 화면 — 칸이 본문 위에 덮인다(본문을 비키지 않음) */
+@media (max-width: 900px) { .shell.ab-on .frame { margin-right: 0; } .ab-panel { width: 100vw; } }
