@@ -72,7 +72,7 @@ export function currentRename(f: Flow, bot: Bot): { map: RenameMap; places: Rena
 }
 
 /** 문자열 속 {옛이름} 을 {새이름} 으로 */
-const swapTokens = (t: unknown, map: RenameMap, keep: Set<string> = new Set()) => (typeof t === 'string' ? t.replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (m, k: string) => (map[k] && !keep.has(k) ? `{${map[k]}}` : m)) : t);
+const swapTokens = (t: unknown, map: RenameMap, keep: Set<string> = new Set()) => (typeof t === 'string' ? t.replace(/\{([A-Za-z_][A-Za-z0-9_]*)(\|[^{}|]{1,2})?\}/g, (m, k: string, josa = '') => (map[k] && !keep.has(k) ? `{${map[k]}${josa}}` : m)) : t);
 const swapValues = (o: unknown, map: RenameMap) => {
   if (!o || typeof o !== 'object') return;
   const r = o as Record<string, unknown>;

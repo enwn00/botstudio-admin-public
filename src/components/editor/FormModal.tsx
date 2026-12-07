@@ -101,6 +101,7 @@ export default function FormModal() {
         {!sheet && rawSteps(c).length > 0 && <p className="err">단계는 전체 화면 시트에서만 쓸 수 있습니다 — 시트로 돌리거나 「단계와 입력 항목」을 다시 나누세요.</p>}
         {c.display === 'sheet' && <p className="help">채팅에는 입구 카드([작성하기])가 보이고, 누르면 채팅창 전체를 덮는 시트로 엽니다. 닫기(×)는 잠시 닫기라 적은 값이 남고, [취소]는 「그만둘까요?」를 물은 뒤 「나가기」 출구로 갑니다.{c.open === 'auto' ? ' 「바로」는 폼이 처음 보일 때 한 번만 자동으로 엽니다.' : ''}</p>}
         <label className="chk"><input type="checkbox" checked={c.echo !== false} onChange={(e) => setFormDraft((d) => { d.echo = e.target.checked; })} /> 낸 값을 고객 말풍선으로 남기기 <span className="help">— 끄면 「입력을 마쳤어요」 카드만 남습니다. 가린 항목은 가린 값으로 남습니다</span></label>
+        <label className="chk"><input type="checkbox" checked={c.sayToSubmit === true} onChange={(e) => setFormDraft((d) => { if (e.target.checked) d.sayToSubmit = true; else delete d.sayToSubmit; })} /> 「네 보내 주세요」 같은 말로도 보내기 <span className="help">— 끄면(기본) 고객이 [확인]을 눌러야 보냅니다. 켜도 빈 칸 · 오류 검사는 [확인]을 누른 것과 같습니다</span></label>
       </section>
 
       <section className="lm-sec" aria-labelledby="fm-s2">

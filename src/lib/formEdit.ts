@@ -64,6 +64,7 @@ export function formSummaryOf(c: Cfg): string {
     spec.fields.some((f) => f.parent) ? '상위값 연동' : '',
     spec.fields.some((f) => f.source) ? 'API 선택지' : '',
     spec.echo ? '' : '말풍선 끔',
+    spec.sayToSubmit ? '말로 보내기' : '',
   ].filter(Boolean).join(' · ');
 }
 
