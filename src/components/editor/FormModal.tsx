@@ -7,11 +7,11 @@ import { FIELD_TYPES, SAMPLE_TOOLS, apiToolOf } from '@/lib/catalog';
 import { CHECK_DEFAULTS, CHOICE_TYPES, DATE_FORMATS, EMPTY_TEXT, FORM_LIMITS, IDV_SAVES, MASKS_BY_TYPE, PICK_TYPES, multiRange, VERIFY_DEFAULTS, derivedVars, formCfgErrors, formSpec, keepVars, stepOfKeys, type FormField, type FormSpec } from '@/lib/form';
 import { defaultTemplate, LAYOUT_LABELS } from '@/lib/list';
 import { openFormListEdit } from '@/lib/listEdit';
-import { api, type AddressProbe, type OptionsProbe } from '@/lib/api';
+import { api, type AddressProbe, type OptionsProbe, type ToolProbe } from '@/lib/api';
 import { FM, applyChoices, shiftStep, cancelFormEdit, choicesText, commitFormEdit, formPreview, formSummaryOf, pickSourceTool, readChoiceLines, setFormDraft, toApiSource, toManualChoices, type FieldTab } from '@/lib/formEdit';
 import { MASK_LABELS, type MaskType } from '@/lib/mask';
 import { allVars } from '@/lib/rules';
-import { TREE_LIMITS, putPath, slotLabel, treeRows, type PathSlot } from '@/lib/sourcePath';
+import { TREE_LIMITS, checkSlotLabel, putCheckPath, putPath, slotLabel, treeRows, type CheckSlot, type PathSlot } from '@/lib/sourcePath';
 import { S, curBot, curFlow, emit } from '@/lib/store';
 import { stepIndex } from '@/components/form/steps';
 import SettingsModal, { PreviewPane } from './SettingsModal';
@@ -417,7 +417,7 @@ function SourceTab({ i, fl, raw, fields, set, date = false, forList = false }: {
           <button type="button" className="btn xs" style={{ justifySelf: 'start' }} disabled={probe.busy} onClick={() => void runProbe()}>{probe.busy ? '부르는 중…' : '시험 호출'}</button>
           {probe.error && <p className="err" role="alert">{probe.error}</p>}
           {probe.result && <ProbeResult r={probe.result} />}
-          {probe.result?.body !== undefined && <BodyTree body={probe.result.body} cut={!!probe.result.bodyCut} status={probe.result.status} slot={slot} onPick={pick} />}
+          {probe.result?.body !== undefined && <BodyTree body={probe.result.body} cut={!!probe.result.bodyCut} status={probe.result.status} slotName={slot ? slotLabel(slot) : null} onPick={pick} />}
         </div>
       )}
     </>
@@ -541,6 +541,18 @@ function IdvFields({ fl, set }: { fl: FormField; set: (fn: (r: Raw) => void) => 
   );
 }
 
+/** 검증 시험 호출 결과 한 줄 — 도구가 낸 결과 이름 · 받은 값 수 · 부르지 못한 까닭 */
+function ToolProbeResult({ r }: { r: ToolProbe }) {
+  const vars = Object.keys(r.vars ?? {});
+  return (
+    <div className="fm-probe-out" role="status">
+      <b className={r.why ? 'bad' : ''}>결과 「{r.result}」</b>
+      {vars.length > 0 && <span className="help">받은 값: {vars.join(' · ')}</span>}
+      {r.why && <span className="help">까닭: {r.why}</span>}
+    </div>
+  );
+}
+
 function ProbeResult({ r }: { r: OptionsProbe }) {
   const head = r.state === 'ok' ? `보기 ${r.count}개` : r.state === 'empty' ? '0건' : r.state === 'wait' ? '입력이 비었습니다' : '오류';
   return (
@@ -621,13 +633,26 @@ function CheckFields({ k, raw, write, inputKeys, msgFields }: { k: FormSpec['che
   const own = bot?.tools ?? [];
   const flowVars = f ? Object.values(allVars(f)).filter((v) => !v.sys && !spec.fields.some((x) => x.key === v.key)).map((v) => v.key).sort() : [];
   const map = (Array.isArray(raw.map) ? raw.map : []) as Raw[];
+  // [시험 호출] — 출처 설정과 같다. 응답 보기에서 키를 누르면 마지막으로 커서를 둔 경로 칸(통과 · 문구 · 받을 값)에 넣는다
+  const [probe, setProbe] = useState<{ busy: boolean; result?: ToolProbe; error?: string }>({ busy: false });
+  const [tries, setTries] = useState<Record<string, string>>({});
+  const [slot, setSlot] = useState<CheckSlot | null>(null);
+  const pick = (path: string) => { if (slot) setCheck((r) => putCheckPath(r, slot, path)); else void navigator.clipboard?.writeText(path); };
+  const runProbe = async () => {
+    if (!k) return;
+    setProbe({ busy: true });
+    try {
+      const inputs = Object.fromEntries((found?.tool.inputs ?? []).map((x) => [x.label, tries[x.label] ?? '']).filter(([, v]) => v !== ''));
+      setProbe({ busy: false, result: await api.previewTool(S.botId, { tool: k.tool, inputs }) });
+    } catch (e) { setProbe({ busy: false, error: e instanceof Error ? e.message : '대화 실행 서비스에 닿지 못했습니다.' }); }
+  };
   return (
     <>
       <label className="f">API 도구
-        <select className="ctl sm" value={k?.tool ?? ''} onChange={(e) => write((d) => {
+        <select className="ctl sm" value={k?.tool ?? ''} onChange={(e) => { setProbe({ busy: false }); setSlot(null); write((d) => {
           if (!e.target.value) { delete d.check; return; }
           d.check = { ...(d.check && typeof d.check === 'object' ? d.check : {}), tool: e.target.value, inputs: {} };
-        })}>
+        }); }}>
           <option value="">검증하지 않음</option>
           {own.length > 0 && <optgroup label="등록한 API 도구">{own.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>}
           <optgroup label="예시 API 도구(흉내 응답)">{SAMPLE_TOOLS.filter((t) => !own.some((o) => o.id === t.id)).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>
@@ -649,12 +674,12 @@ function CheckFields({ k, raw, write, inputKeys, msgFields }: { k: FormSpec['che
             ))}
           </div>
           <div className="lm-inline">
-            <label className="f" style={{ flex: 1 }}>통과 — 응답 경로<input className="ctl sm mono" placeholder="예: result" value={k.pass.path} onChange={(e) => setCheck((r) => { r.pass = { ...((r.pass ?? {}) as Raw), path: e.target.value.trim() }; })} /></label>
+            <label className="f" style={{ flex: 1 }}>통과 — 응답 경로<input className="ctl sm mono" placeholder="예: result" value={k.pass.path} onFocus={() => setSlot('pass')} onChange={(e) => setCheck((r) => { r.pass = { ...((r.pass ?? {}) as Raw), path: e.target.value.trim() }; })} /></label>
             <label className="f" style={{ flex: 1 }}>이 값이면 통과<input className="ctl sm mono" placeholder="예: OK" value={k.pass.value} onChange={(e) => setCheck((r) => { r.pass = { ...((r.pass ?? {}) as Raw), value: e.target.value }; })} /></label>
           </div>
           <p className="help">경로를 비우면 2xx 응답이면 통과입니다. 2xx 인데 값이 다르거나 4xx 면 업무 실패(폼이 남고 문구를 보임), 5xx · 시간 초과는 「잠시 뒤 다시」입니다.</p>
           <div className="lm-inline">
-            <label className="f" style={{ flex: 1 }}>실패 문구 경로(선택)<input className="ctl sm mono" placeholder="예: message" value={k.messagePath} onChange={(e) => setCheck((r) => { r.messagePath = e.target.value.trim(); })} /></label>
+            <label className="f" style={{ flex: 1 }}>실패 문구 경로(선택)<input className="ctl sm mono" placeholder="예: message" value={k.messagePath} onFocus={() => setSlot('msg')} onChange={(e) => setCheck((r) => { r.messagePath = e.target.value.trim(); })} /></label>
             <label className="f" style={{ flex: 2 }}>응답에 문구가 없을 때<input className="ctl sm" maxLength={FORM_LIMITS.checkText} placeholder={CHECK_DEFAULTS.failText} value={String(raw.failText ?? '')} onChange={(e) => setCheck((r) => { if (e.target.value) r.failText = e.target.value; else delete r.failText; })} /></label>
           </div>
           <p className="help">응답의 문구는 태그를 빼고 {FORM_LIMITS.checkText}자까지 고객에게 보입니다 — 고객에게 보여도 되는 문구를 주는 경로만 적으세요.</p>
@@ -671,13 +696,25 @@ function CheckFields({ k, raw, write, inputKeys, msgFields }: { k: FormSpec['che
           <div className="f">통과하면 응답 값을 변수로(선택)
             {map.map((m, j) => (
               <div key={j} className="fm-map-row">
-                <input className="ctl sm mono" aria-label="응답 경로" placeholder="예: coupon.name" value={String(m.path ?? '')} onChange={(e) => setCheck((r) => { (r.map as Raw[])[j].path = e.target.value.trim(); })} />
+                <input className="ctl sm mono" aria-label="응답 경로" placeholder="예: coupon.name" value={String(m.path ?? '')} onFocus={() => setSlot(`map:${j}`)} onChange={(e) => setCheck((r) => { (r.map as Raw[])[j].path = e.target.value.trim(); })} />
                 <span aria-hidden>→</span>
                 <input className="ctl sm mono" aria-label="변수 이름" placeholder="예: coupon_name" value={String(m.key ?? '')} onChange={(e) => setCheck((r) => { (r.map as Raw[])[j].key = e.target.value.trim(); })} />
-                <button type="button" className="btn xs ghost" onClick={() => setCheck((r) => { (r.map as Raw[]).splice(j, 1); })}>빼기</button>
+                <button type="button" className="btn xs ghost" onClick={() => { setCheck((r) => { (r.map as Raw[]).splice(j, 1); }); setSlot(null); }}>빼기</button>
               </div>
             ))}
             {map.length < FORM_LIMITS.checkMap && <button type="button" className="btn xs" style={{ justifySelf: 'start' }} onClick={() => setCheck((r) => { r.map = [...(Array.isArray(r.map) ? r.map : []), { path: '', key: '' }]; })}>+ 받을 값 추가</button>}
+          </div>
+          <div className="fm-probe">
+            <span className="help" style={{ fontWeight: 600 }}>시험 호출 — 시험 값은 저장하지 않습니다{found.sample ? '' : '. 등록 도구는 저장된 설정으로 부릅니다'}</span>
+            {found.tool.inputs.length > 0 && (
+              <div className="lm-inline">
+                {found.tool.inputs.map((x) => <label key={x.label} className="f" style={{ flex: 1 }}>{x.label}<input className="ctl sm" value={tries[x.label] ?? ''} placeholder="시험 값" onChange={(e) => setTries({ ...tries, [x.label]: e.target.value })} /></label>)}
+              </div>
+            )}
+            <button type="button" className="btn xs" style={{ justifySelf: 'start' }} disabled={probe.busy} onClick={() => void runProbe()}>{probe.busy ? '부르는 중…' : '시험 호출'}</button>
+            {probe.error && <p className="err" role="alert">{probe.error}</p>}
+            {probe.result && <ToolProbeResult r={probe.result} />}
+            {probe.result?.body !== undefined && <BodyTree body={probe.result.body} cut={!!probe.result.bodyCut} status={probe.result.status} slotName={slot ? checkSlotLabel(slot) : null} onPick={pick} />}
           </div>
         </>
       )}
@@ -815,7 +852,7 @@ function AddressSearchTab({ i, raw, set }: { i: number; raw: Raw; set: (fn: (r: 
                   {(probe.result.rows ?? []).length > 0 && <ol>{probe.result.rows!.map((r, j) => <li key={j}>{r.road}{r.sub && <span className="help"> · {r.sub}</span>}{r.zip && <code> {r.zip}</code>}</li>)}</ol>}
                 </div>
               )}
-              {probe.result?.body !== undefined && <BodyTree body={probe.result.body} cut={!!probe.result.bodyCut} status={probe.result.status} slot={slot} onPick={pickPath} />}
+              {probe.result?.body !== undefined && <BodyTree body={probe.result.body} cut={!!probe.result.bodyCut} status={probe.result.status} slotName={slot ? slotLabel(slot) : null} onPick={pickPath} />}
             </div>
           )}
         </>
@@ -825,14 +862,14 @@ function AddressSearchTab({ i, raw, set }: { i: number; raw: Raw; set: (fn: (r: 
 }
 
 /** 「응답 보기」 — 받은 응답을 접이식 나무로. 키를 누르면 마지막으로 커서를 둔 경로 칸에 넣고, 칸이 없으면 경로를 복사한다 */
-function BodyTree({ body, cut, status, slot, onPick }: { body: unknown; cut: boolean; status?: number; slot: PathSlot | null; onPick: (path: string) => void }) {
+function BodyTree({ body, cut, status, slotName, onPick }: { body: unknown; cut: boolean; status?: number; slotName: string | null; onPick: (path: string) => void }) {
   const [closed, setClosed] = useState<Set<string>>(() => new Set());
   const { rows, more } = treeRows(body, closed);
   const toggle = (path: string) => setClosed((c) => { const n = new Set(c); if (n.has(path)) n.delete(path); else n.add(path); return n; });
   return (
     <details className="fm-tree">
       <summary>응답 보기{status ? ` · HTTP ${status}` : ''}</summary>
-      <p className="help">{slot ? `키를 누르면 「${slotLabel(slot)}」 칸에 경로가 들어갑니다.` : '경로 칸에 커서를 두고 키를 누르면 그 칸에 경로가 들어갑니다. 지금은 누르면 경로를 복사합니다.'} 개인정보는 가려서 보입니다.</p>
+      <p className="help">{slotName ? `키를 누르면 「${slotName}」 칸에 경로가 들어갑니다.` : '경로 칸에 커서를 두고 키를 누르면 그 칸에 경로가 들어갑니다. 지금은 누르면 경로를 복사합니다.'} 개인정보는 가려서 보입니다.</p>
       <ul aria-label="받은 응답">
         {rows.map((r) => (
           <li key={r.path || '(응답)'} style={{ paddingLeft: r.depth * 14 }}>

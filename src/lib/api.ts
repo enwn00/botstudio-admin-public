@@ -18,6 +18,8 @@ export interface AddressProbe {
   state: 'ok' | 'empty' | 'error' | 'wait'; count: number; rows?: { road: string; zip: string; sub: string }[]; text?: string; why?: string;
   status?: number; body?: unknown; bodyCut?: true;
 }
+/** 도구 시험 호출(/preview/tool) — status · body · bodyCut 은 출처 시험 호출과 같은 응답 보기(8KB, 가린 값). 부르지 못했으면 why */
+export interface ToolProbe { result: string; vars: Record<string, unknown>; why?: string; status?: number; body?: unknown; bodyCut?: boolean }
 export interface OptionsProbe {
   state: 'ok' | 'empty' | 'error' | 'wait'; count: number; choices: { value: string; label: string; keep?: Record<string, string> }[]; text?: string; why?: string; cut?: boolean;
   /** 받은 응답 본문(서버가 가린 값, 8KB 까지) — 호출 자체가 실패하면 없음 */
@@ -138,7 +140,7 @@ export const api = {
   /** 노드 하나의 미리보기(목록 설정 창) — 저장하기 전의 설정과 시험 값으로 고객에게 보일 메시지와 나간 출구 */
   previewNode: (botId: string, body: { flows: PreviewFlow[]; node: Pick<GNode, 'id' | 'type' | 'title' | 'cfg'>; vars: Record<string, unknown> }) => request<{ messages: ViewMessage[]; port: string | null; trace: { kind: string; text: string }[] }>('POST', `/bots/${botId}/preview/node`, body),
   /** 등록 도구 시험 호출 — 저장된 봇 설정의 도구를 시험 값으로 부른다 */
-  previewTool: (botId: string, body: { tool: string; inputs: Record<string, string> }) => request<{ result: string; vars: Record<string, unknown>; why?: string }>('POST', `/bots/${botId}/preview/tool`, body),
+  previewTool: (botId: string, body: { tool: string; inputs: Record<string, string> }) => request<ToolProbe>('POST', `/bots/${botId}/preview/tool`, body),
   /** 입력 폼 API 항목의 [시험 호출] — 항목 설정 · 그 폼의 항목들 · 도구 입력마다 시험 값. 저장 · 횟수 셈 없음(실행 서비스 /preview/options) */
   previewAddress: (botId: string, body: { field: Record<string, unknown>; query: string }) => request<AddressProbe>('POST', `/bots/${botId}/preview/address`, body),
   previewOptions: (botId: string, body: { field: Record<string, unknown>; fields: Record<string, unknown>[]; inputs: Record<string, string> }) => request<OptionsProbe>('POST', `/bots/${botId}/preview/options`, body),

@@ -84,3 +84,28 @@ test('주소 찾기 경로: 도로명 · 우편번호 · 지번 칸은 목록 �
   assert.deepEqual([src.road, src.zip, src.sub, src.list], ['road', 'zip', 'jibun', 'results']);
   assert.equal(pathFor('road', '0.road', ''), 'road', '목록 위치가 비면 응답 전체가 배열');
 });
+
+/* ── 검증 설정(제출 시 검증 · 단계 검증)의 응답 보기 — 4-FM 프론트 1 ── */
+import { checkSlotLabel, putCheckPath } from '@/lib/sourcePath';
+
+test('검증 응답 보기: 누른 경로를 통과 · 문구 · 받을 값 칸에 응답 전체 기준 그대로 넣는다', () => {
+  // 「입주 상담 신청」 2단계 단계 검증 예 — sample_company 가 「(주)가람」을 「주식회사 가람」으로 고쳐 돌려준다
+  const check: Record<string, unknown> = { tool: 'sample_company', inputs: { 회사명: 'company' }, pass: { path: '', value: 'OK' }, map: [{ path: '', key: 'company' }] };
+  putCheckPath(check, 'pass', 'result');
+  assert.deepEqual(check.pass, { path: 'result', value: 'OK' }, '통과 값은 그대로 둔다');
+  putCheckPath(check, 'msg', 'message');
+  assert.equal(check.messagePath, 'message');
+  putCheckPath(check, 'map:0', 'data.name');
+  assert.deepEqual(check.map, [{ path: 'data.name', key: 'company' }], '변수 이름은 그대로 두고 경로만');
+  putCheckPath(check, 'map:3', 'x');
+  assert.equal((check.map as unknown[]).length, 1, '없는 줄에는 넣지 않는다');
+  const bare: Record<string, unknown> = { tool: 't' };
+  putCheckPath(bare, 'pass', 'ok');
+  assert.deepEqual(bare.pass, { path: 'ok' });
+});
+
+test('검증 응답 보기: 칸 이름 안내', () => {
+  assert.equal(checkSlotLabel('pass'), '통과 — 응답 경로');
+  assert.equal(checkSlotLabel('msg'), '실패 문구 경로');
+  assert.equal(checkSlotLabel('map:1'), '받을 값 2번째 응답 경로');
+});
