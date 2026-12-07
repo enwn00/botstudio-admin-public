@@ -1,0 +1,38 @@
+/* 차트 — botstudio-chat 과 botstudio-admin 에 같은 사본이 있다(check-shared-code.sh).
+   다섯 색은 이름(c-blue …)으로 오고 실제 색은 여기서 정한다 — 밝은 · 어두운 바탕 모두 바탕과 3:1 이상. 채팅 화면이 --chart-* 로 바꿀 수 있다 */
+/* 색은 화면의 color-scheme 을 따른다(light-dark) — 챗봇은 늘 밝게, 관리자는 고른 테마대로. 기기 설정(prefers-color-scheme)만 보면 밝은 챗봇에 어두운 색이 나온다 */
+.cht { --chart-blue: light-dark(#2563eb, #60a5fa); --chart-orange: light-dark(#c2410c, #fb923c); --chart-green: light-dark(#15803d, #4ade80); --chart-purple: light-dark(#7c3aed, #c084fc); --chart-red: light-dark(#dc2626, #f87171);
+  --chart-grid: light-dark(#e4e7ec, #344054); --chart-axis: light-dark(#667085, #98a2b3); --chart-hover: light-dark(rgba(16, 24, 40, 0.06), rgba(255, 255, 255, 0.08));
+  display: grid; gap: 6px; width: 100%; min-width: 0; }
+.cht .c-blue { --c: var(--chart-blue); }
+.cht .c-orange { --c: var(--chart-orange); }
+.cht .c-green { --c: var(--chart-green); }
+.cht .c-purple { --c: var(--chart-purple); }
+.cht .c-red { --c: var(--chart-red); }
+.cht-head p { margin: 0; }
+.cht-title { font-weight: 700; line-height: 1.4; }
+.cht-desc, .cht-note { color: var(--sub, #667085); font-size: 0.9em; }
+.cht-frame { position: relative; min-width: 0; }
+.cht-svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; font-size: 10px; }
+.cht-tick line { stroke: var(--chart-grid); stroke-width: 1; }
+.cht-tick line.zero { stroke: var(--chart-axis); }
+.cht-tick text, .cht-xl { fill: var(--chart-axis); }
+.cht-hover { fill: var(--chart-hover); }
+.cht-s path { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.cht-s circle { fill: var(--c); }
+.cht-s rect { fill: var(--c); }
+.cht-tip { position: absolute; top: 0; left: 50%; transform: translateX(-50%); max-width: 100%; margin: 0; padding: 3px 8px; border-radius: 6px;
+  background: rgba(16, 24, 40, 0.88); color: #fff; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.cht-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; list-style: none; font-size: 0.9em; }
+.cht-legend li { display: inline-flex; align-items: center; gap: 5px; }
+.cht-legend i { width: 10px; height: 10px; border-radius: 2px; background: var(--c); }
+.cht-summary { margin: 0; color: var(--sub, #667085); font-size: 0.9em; line-height: 1.45; overflow-wrap: anywhere; }
+.cht-btn { justify-self: start; padding: 4px 10px; border: 1px solid var(--line, #d0d5dd); border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 0.9em; cursor: pointer; }
+.cht-btn:focus-visible { outline: 2px solid var(--brand, #0a78c2); outline-offset: 2px; }
+.cht-table { display: grid; gap: 6px; max-width: 100%; overflow-x: auto; }
+.cht-table table { border-collapse: collapse; font-size: 0.9em; }
+.cht-table caption { text-align: left; color: var(--sub, #667085); padding-bottom: 4px; }
+.cht-table th, .cht-table td { padding: 4px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; }
+.cht-table th[scope='row'], .cht-table thead th:first-child { text-align: left; }
+/* 접힌 표 — 보이지 않지만 화면 읽기 도구는 읽는다 */
+.cht-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

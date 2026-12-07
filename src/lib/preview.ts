@@ -7,6 +7,7 @@ import { S, SESS, curBot, emit } from './store';
 import type { Bot, Flow, GNode } from './types';
 import type { ListMessage } from '@/components/rich/ListView';
 import type { WebMessage } from '@/components/rich/WebView';
+import type { ChartMessage } from '@/components/rich/ChartView';
 import type { FormMessage } from '@/components/form/FormView';
 import { createQueue } from '@/components/form/remote';
 
@@ -19,7 +20,8 @@ export type ViewMessage =
   | FormMessage
   /** 목록 — 그린 카드와 범위를 묶은 CSS(원래 항목 값은 오지 않는다). 모양은 components/rich/ListView.tsx */
   | ListMessage
-  | WebMessage;
+  | WebMessage
+  | ChartMessage;
 
 export interface PreviewView {
   messages: ViewMessage[];

@@ -5,6 +5,7 @@ import { armUndo, deleteSel, dupNode, go, markDirty, missingToHandoff, mutate, r
 import { TYPES, allParts, moduleExits, partById, portTone, portsOf } from '@/lib/catalog';
 import { openListEdit, summaryOf } from '@/lib/listEdit';
 import { openWebEdit, webSummaryOf } from '@/lib/webEdit';
+import { chartSummaryOf, openChartEdit } from '@/lib/chartEdit';
 import { formSummaryOf, openFormEdit } from '@/lib/formEdit';
 import { ChoiceOptions } from './ChoiceOptions';
 import { knowledgeDocs } from '@/lib/knowledge';
@@ -230,6 +231,16 @@ export default function Inspector() {
           <p className="help">{webSummaryOf(c)}</p>
           <button type="button" className="btn sm pri" onClick={() => openWebEdit(n)}>웹 콘텐츠 설정 열기</button>
           <p className="help">가져올 곳(페이지 주소 · 붙여 넣은 HTML), 보여 줄 부분(선택자), 카드 문구, 보이는 방식(대화창 카드 · 전체 화면 시트)을 전체 창에서 정하고, 실행 서비스가 가져와 정리한 고객 화면을 바로 봅니다.</p>
+        </>
+      );
+      break;
+    }
+    case 'chart': {
+      body = (
+        <>
+          <p className="help">{chartSummaryOf(c)}</p>
+          <button type="button" className="btn sm pri" onClick={() => openChartEdit(n)}>차트 설정 열기</button>
+          <p className="help">원본 목록 변수(도구 출력), 가로축 · 계열(숫자 칸), 선 · 막대 모양, 제목 · 0건 · 불러오지 못함 문구를 전체 창에서 정하고, 도구의 예시 응답으로 그린 고객 화면을 바로 봅니다.</p>
         </>
       );
       break;

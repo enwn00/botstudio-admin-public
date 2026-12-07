@@ -14,6 +14,8 @@ import ListModal from './ListModal';
 import { LM } from '@/lib/listEdit';
 import WebModal from './WebModal';
 import { WM } from '@/lib/webEdit';
+import ChartModal from './ChartModal';
+import { CM } from '@/lib/chartEdit';
 import FormModal from './FormModal';
 import { FM } from '@/lib/formEdit';
 import { AiPanel, ProblemsPanel, TestPanel, VarsPanel } from './Panels';
@@ -23,7 +25,7 @@ export default function Editor() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (S.route !== 'editor' || S.modal || LM.open || WM.open || FM.open) return;
+      if (S.route !== 'editor' || S.modal || LM.open || WM.open || FM.open || CM.open) return;
       const t = e.target as HTMLElement | null;
       const typing = t && t.closest ? t.closest('input, textarea, select, [contenteditable]') : null;
       const mod = e.metaKey || e.ctrlKey, key = e.key.toLowerCase();
@@ -108,6 +110,7 @@ export default function Editor() {
         </aside>
             </div>
       {WM.open && <WebModal />}
+      {CM.open && <ChartModal />}
       {FM.open && <FormModal />}
       {/* 목록 설정 창은 입력 폼 설정 창의 목록 항목에서도 열리므로 그 위에 둔다 */}
       {LM.open && <ListModal />}

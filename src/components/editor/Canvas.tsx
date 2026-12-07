@@ -21,6 +21,7 @@ function summary(n: GNode, flowName: (id: string) => string | undefined): string
     case 'form': return `항목 ${(c.fields || []).length}개` + ((c.fields || []).some((f: { type: string }) => f.type === 'phone_verify') ? ' · 휴대폰 인증' : '');
     case 'list': return typeof c.html === 'string' ? `${c.from === 'manual' ? `직접 입력 ${(c.rows || []).length}개` : c.source || '-'} · ${({ vertical: '세로', carousel: '가로', grid: '바둑판' } as Record<string, string>)[c.layout] || '세로'}` : `${c.source || '-'} · 칸 ${(c.columns || []).length}개`;
     case 'web': return `${c.from === 'html' ? '붙여 넣은 HTML' : (() => { try { return new URL(String(c.url || '').replace(/\{[a-z_][a-z0-9_]*\}/g, 'x')).hostname; } catch { return '주소 없음'; } })()} · ${c.display === 'sheet' ? '시트' : '카드'}`;
+    case 'chart': return `${c.source || '원본 없음'} · ${c.kind === 'bar' ? '막대' : '선'} · 계열 ${Array.isArray(c.series) ? c.series.length : 0}개`;
     case 'condition': return `분기 ${(c.branches || []).length}개 + 그 외`;
     case 'set': return `${c.key || '?'} = ${c.value || ''}`;
     case 'jump': { const name = flowName(c.flow); return name ? `→ ${name}` : '넘어갈 시나리오 없음'; }

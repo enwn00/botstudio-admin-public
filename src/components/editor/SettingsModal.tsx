@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PreviewState } from '@/lib/nodePreview';
 import { ListView } from '../rich/ListView';
 import { WebView } from '../rich/WebView';
+import { ChartView } from '../rich/ChartView';
 import { FormView, type FormMessage } from '../form/FormView';
 
 /** 열린 설정 창 차례 — 입력 폼 설정 창 위에 목록 설정 창을 겹쳐 열면 Esc · Tab 은 맨 위 창만 받는다 */
@@ -133,6 +134,7 @@ export function PreviewPane({ state, empty, note, formStep }: { state: PreviewSt
         {state.error ? <p className="sysline err" role="alert">{state.error}</p> : state.messages.map((m) => (m.type === 'list'
           ? <ListView key={m.index} m={m} waiting={false} />
           : m.type === 'web' ? <WebView key={m.index} m={m} inline />
+          : m.type === 'chart' ? <ChartView key={m.index} m={m} />
           : m.type === 'form' ? <PreviewForm key={m.index} m={m} step={formStep} />
           : m.type === 'bot' ? <div key={m.index} className="bot">{m.text}</div> : m.type === 'notice' ? <div key={m.index} className="sysline">{m.text}</div> : null))}
         {!state.error && !state.busy && !state.messages.length && <p className="help">{empty}</p>}
