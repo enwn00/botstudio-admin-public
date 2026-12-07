@@ -19,6 +19,7 @@ import { CM } from '@/lib/chartEdit';
 import FormModal from './FormModal';
 import { FM } from '@/lib/formEdit';
 import { AiPanel, ProblemsPanel, TestPanel, VarsPanel } from './Panels';
+import { BotTestBar } from '../BotTest';
 
 export default function Editor() {
   const f = curFlow(), bot = curBot();
@@ -68,6 +69,7 @@ export default function Editor() {
         <button className="btn sm" onClick={() => void saveFlow()} disabled={S.saving}>{S.saving ? '저장 중…' : '저장'}</button>
         <button className="btn sm pri" onClick={() => { S.modal = { kind: 'publish', flow: f.id, memo: '' }; emit(); }}>공개</button>
       </div>
+      <BotTestBar />
       {rename && (
         <div className="notice warn ed-rename" role="status">
           <span>

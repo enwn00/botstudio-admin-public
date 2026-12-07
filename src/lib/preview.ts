@@ -28,7 +28,26 @@ export interface PreviewView {
   wait: { type: 'choice' | 'confirm' | 'form' | 'list'; index: number } | null;
   ended: boolean;
   debug: { trace: { kind: string; text: string }[]; vars: Record<string, unknown>; at: { flow: string; node: string } | null; toolResults: Record<string, string> };
+  /** 봇 테스트(관리자 로그인)만 — 이번 턴의 분석(B8~B10 · B16) */
+  turn?: TestTurn;
+  /** 봇 테스트만 — 저장 변수와 시스템 값(B12) */
+  context?: TestContext;
 }
+
+export interface TestTurn {
+  input: { type: string; text: string } | null;
+  nlu: null | {
+    tokens: string[]; pattern: string;
+    entities: { entity: string; name: string; value: string }[];
+    intents: { intent: string; conf: number; example: string; band: 'ok' | 'ask' | 'fail' }[];
+    result: { kind: 'handoff' | 'intent' | 'doc' | 'none'; label: string; conf: number; intent?: string; band?: 'ok' | 'ask'; flowId?: string; near?: string };
+    belowThreshold: boolean; suggestIntent?: string;
+  };
+  path: { flow: string; flowName: string; node: string; type: string; title: string; port?: string }[];
+  flows: string[];
+  trace: { kind: string; text: string }[];
+}
+export interface TestContext { saved: Record<string, unknown>; system: { key: string; label: string; value: unknown; when: string }[]; note: string }
 
 export type PreviewInput =
   | { type: 'text'; text: string }
@@ -122,6 +141,10 @@ export function startTest(from: string | null, toolResults: Record<string, strin
   return t;
 }
 
+/** 테스트 탭 밖의 대화(봇 테스트)가 응답을 받을 때 — 그 대화의 것이면 true(응답을 반영한다). 응답이 null 이면 실패 */
+let turnHook: ((t: TestSession, v: PreviewView | null) => boolean) | null = null;
+export const onTestTurn = (fn: typeof turnHook) => { turnHook = fn; };
+
 /** 입력 하나를 보낸다. 앞의 입력을 처리하는 동안에는 받지 않는다 */
 export async function sendTest(t: TestSession, input: PreviewInput, toolResults: Record<string, string>): Promise<void> {
   if (!t.id || t.busy) return;
@@ -130,9 +153,11 @@ export async function sendTest(t: TestSession, input: PreviewInput, toolResults:
     // 보기 조회가 오가는 중이면 그것이 끝난 뒤 보낸다
     const id = t.id;
     const next = await t.queue.run(() => api.previewInput(t.botId, id, { input, toolResults }));
-    if (SESS.test === t) t.view = next;
+    if (SESS.test === t || turnHook?.(t, next)) t.view = next;
   } catch (e) {
-    if (SESS.test === t) t.error = errorText(e);
+    // 지난 대화에 적혀도 그리지 않으므로 해가 없다
+    t.error = errorText(e);
+    if (SESS.test !== t) turnHook?.(t, null);
   } finally {
     t.busy = false; emit();
   }

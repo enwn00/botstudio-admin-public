@@ -1,11 +1,12 @@
 /* 편집기(캔버스 · 노드 설정 · 오른쪽 패널)와 테스트 대화.
    노드 카드 칸 높이(.gn-head 28 · .gn-title 22 · .gn-sum 26 · .gn-port 24)는 lib/graph.ts 의 선 좌표 계산과 맞춘다 — 글자 크기만 바꾸고 높이는 건드리지 않는다. */
-.ed { display: grid; grid-template-rows: auto auto minmax(0, 1fr); height: 100%; }
+.ed { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); height: 100%; }
 /* 저장 이름을 바꾼 뒤 「쓰는 곳도 바꿀까요?」 띠 — 없을 때는 가운데 줄이 0 높이 */
-.ed > .ed-rename { grid-row: 2; margin: 0; border-radius: 0; align-items: center; padding: 8px 16px; }
+.ed > .ed-rename { grid-row: 3; margin: 0; border-radius: 0; align-items: center; padding: 8px 16px; }
 .ed-rename small { display: block; color: var(--ink-2); font-weight: 400; }
 .ed-rename .sp { flex: 1; }
-.ed > .ed-body { grid-row: 3; }
+.ed > .ed-body { grid-row: 4; }
+.ed > .bt-bar { grid-row: 2; border-radius: 0; border-width: 0 0 1px; margin: 0; }
 .ed-top { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--surface); flex-wrap: wrap; }
 .crumb { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .crumb .back { border: 0; background: none; color: var(--muted); font-weight: 600; padding: 4px 2px; }

@@ -339,6 +339,17 @@ export async function toggleFlow(flowId: string, active: boolean) {
   } catch (e) { f.active = !active; emit(); toast('바꾸지 못했습니다: ' + message(e)); }
 }
 
+/** 보관 · 복원 — 보관하면 서버가 끄고, 복원해도 꺼진 채로 돌아온다(켜는 것은 [사용]으로) */
+export async function archiveFlow(flowId: string, archived: boolean) {
+  const bot = curBot(), f = flowById(flowId); if (!f) return;
+  try {
+    const saved = await api.saveFlow(bot.id, f.id, { archived });
+    Object.assign(f, { archived: !!saved.archived, active: saved.active, updated: saved.updated });
+    toast(archived ? `「${f.name}」${eulreul(f.name)} 보관했습니다. 목록의 「보관」에서 복원할 수 있습니다` : `「${f.name}」${eulreul(f.name)} 복원했습니다. 꺼진 채이니 쓰려면 [사용]을 켜세요`);
+    emit(); void refreshRelease();
+  } catch (e) { toast((archived ? '보관하지' : '복원하지') + ' 못했습니다: ' + message(e)); }
+}
+
 /* ── 봇 ── */
 export async function createBot(m: Record<string, unknown>): Promise<string | null> {
   const name = String(m.name || '').trim();
@@ -350,7 +361,7 @@ export async function createBot(m: Record<string, unknown>): Promise<string | nu
     const src = S.bots.find((b) => b.id === 'b1') || curBot();
     payload = {
       intents: src.intents, entities: src.entities, contexts: src.contexts, evals: src.evals,
-      flows: src.flows.map((f): NewFlowPayload => ({ id: f.id, name: f.name, kind: f.kind, active: f.active, graph: f.saved, live: f.live ? { ver: f.live.ver, graph: f.live.graph } : undefined })),
+      flows: src.flows.map((f): NewFlowPayload => ({ id: f.id, name: f.name, kind: f.kind, active: f.active, archived: f.archived, graph: f.saved, live: f.live ? { ver: f.live.ver, graph: f.live.graph } : undefined })),
     };
   } else {
     const flows = systemFlowPayloads(`안녕하세요, ${name}예요. 무엇을 도와드릴까요?`);

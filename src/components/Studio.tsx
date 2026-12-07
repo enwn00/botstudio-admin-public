@@ -16,11 +16,12 @@ import { Page } from './pages';
 import RefsTab from './RefsTab';
 import Toast from './Toast';
 import { CommandPalette } from './CommandPalette';
+import { BotTestWindow } from './BotTest';
 
 /** 왼쪽 메뉴 — [묶음 이름, [화면, 이름, 아이콘][]] */
 const NAV: [string, [Route, string, string][]][] = [
   ['', [['home', '홈', 'home']]],
-  ['만들기', [['flows', '시나리오', 'flow'], ['knowledge', '지식(문서)', 'doc'], ['parts', 'API 도구', 'plug']]],
+  ['만들기', [['flows', '시나리오', 'flow'], ['flowmap', '흐름 지도', 'swap'], ['knowledge', '지식(문서)', 'doc'], ['parts', 'API 도구', 'plug']]],
   ['언어 이해', [['intents', '인텐트', 'intent'], ['entities', '엔터티', 'tag'], ['contexts', '변수', 'variable']]],
   ['분석', [['logs', '대화 기록', 'log'], ['release', '테스트 · 배포', 'rocket']]],
   ['챗봇 화면', [['skin', '스킨 · 인트로', 'palette']]],
@@ -96,6 +97,7 @@ export default function Studio() {
       <Modals />
       <Toast />
       <CommandPalette menus={NAV} hasBot={inBot} />
+      {inBot && <BotTestWindow />}
       <BackendSwitch />
     </div>
   );
@@ -103,7 +105,7 @@ export default function Studio() {
 
 function Lnb() {
   const bot = curBot();
-  const problems = bot.flows.reduce((a, f) => a + errCount(f, bot), 0), pending = untrainedCount(bot.intents);
+  const problems = bot.flows.filter((f) => !f.archived).reduce((a, f) => a + errCount(f, bot), 0), pending = untrainedCount(bot.intents);
   const badge = (k: Route) => {
     if (k === 'flows' && problems > 0) return <span className="chip err cnt" title="공개하기 전에 고쳐야 하는 오류">{problems}</span>;
     if (k === 'skin' && settingsDirty()) return <span className="chip warn cnt">저장 안 됨</span>;
