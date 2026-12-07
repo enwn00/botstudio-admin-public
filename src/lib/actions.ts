@@ -13,6 +13,7 @@ import { ED, RELEASES, REV, S, SESS, SETTINGS, curBot, curFlow, emit, flowById, 
 import type { ApiTool, Bot, Entity, Flow, FlowKind, GNode, Graph, Intent, NodeType } from './types';
 import { clone, newId } from './util';
 import { customerNameDirty, customerNameToSave } from './customerName';
+import { withRefuse } from './nlu';
 import { BT, closeBotTest } from './botTest';
 import { KNOW, closeDoc, hasUnsavedDraft, saveDoc } from './knowledge';
 import { openVersions } from './versions';
@@ -580,6 +581,10 @@ export function removeExample(intentName: string, text: string): Promise<boolean
 }
 export function updateIntent(intentName: string, change: Partial<Pick<Intent, 'desc' | 'slots' | 'answer'>>, done: string): Promise<boolean> {
   return saveNlu({ intents: withIntent(intentName, (x) => { Object.assign(x, change); }) }, done);
+}
+/** 거절 · 범위 밖 표시 켜기 · 끄기 — 켤 때는 지금 칸의 간편 답변과 함께 저장한다(서버가 답 없는 거절을 받지 않으므로) */
+export function setIntentRefuse(intentName: string, on: boolean, answer: string): Promise<boolean> {
+  return saveNlu({ intents: withIntent(intentName, (x) => { withRefuse(x, on); if (on) x.answer = answer; }) }, on ? '거절 · 범위 밖으로 표시했습니다' : '거절 · 범위 밖 표시를 껐습니다');
 }
 export function saveEntities(entities: Entity[], done: string): Promise<boolean> { return saveNlu({ entities }, done); }
 export function saveThresholds(ok: number, ask: number): Promise<boolean> { return saveNlu({ nlu: { ok, ask } }, '추론 기준을 저장했습니다'); }

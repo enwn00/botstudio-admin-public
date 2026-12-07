@@ -3,11 +3,11 @@
 // 인텐트 · 엔터티 — 고객 말을 알아듣는 데 쓰는 데이터를 고친다.
 // 저장은 모두 서버를 거치고(actions 의 saveNlu), 새로 넣은 예시는 [학습]을 눌러야 추론에 쓰인다.
 import { useState } from 'react';
-import { addExample, addIntent, go, removeExample, removeIntent, saveEntities, saveThresholds, trainBot, untrainedCount, updateIntent } from '@/lib/actions';
+import { addExample, addIntent, go, removeExample, removeIntent, saveEntities, saveThresholds, setIntentRefuse, trainBot, untrainedCount, updateIntent } from '@/lib/actions';
 import { startIntent } from '@/lib/graph';
 import { eulreul } from '@/lib/josa';
 import { KIND_NAME } from '@/lib/labels';
-import { SYSTEM_ENTITIES, entityName, extractEntities } from '@/lib/nlu';
+import { SYSTEM_ENTITIES, entityName, extractEntities, refuseError } from '@/lib/nlu';
 import { classified } from '@/lib/preview';
 import { S, curBot, emit } from '@/lib/store';
 import type { Bot, Entity, Intent, Slot } from '@/lib/types';
@@ -78,6 +78,7 @@ export function IntentsPage() {
                       {f && <button className="linkbtn" onClick={() => go('editor', f.id)}>{f.name}</button>}
                       {f && !serving(f) && <> <span className="chip warn" title="시나리오가 공개 전이거나 꺼져 있어 고객에게는 나가지 않습니다">{f.live ? '사용 끔' : '공개 전'}</span></>}
                       {(!f || !serving(f)) && i.answer && <> <span className="chip info" title={f ? '시나리오가 고객에게 나가기 전까지 이 답이 나갑니다' : undefined}>간편 답변</span></>}
+                      {i.refuse && <> <span className="chip" title="확인 질문 없이 간편 답변(거절 답)을 바로 줍니다">거절 · 범위 밖</span></>}
                       {!f && !i.answer && <span className="tag-warn">없음</span>}
                     </td>
                   </tr>
@@ -102,6 +103,9 @@ function IntentDetail({ bot, intent }: { bot: Bot; intent: Intent }) {
   const [desc, setDesc] = useState(intent.desc);
   const [slots, setSlots] = useState<Slot[]>(intent.slots);
   const [answer, setAnswer] = useState(intent.answer);
+  const [refuseErr, setRefuseErr] = useState('');
+  // 거절로 표시된 인텐트에서 간편 답변을 비우면 서버가 저장을 거절한다 — 미리 같은 문장으로 알린다
+  const answerErr = refuseError(intent.name, answer, !!intent.refuse);
   const slotsChanged = JSON.stringify(slots) !== JSON.stringify(intent.slots);
   const entityOptions: [string, string][] = [...bot.entities.map((e): [string, string] => [e.id, e.name]), ...SYSTEM_ENTITIES.map((e): [string, string] => [e.id, e.name + ' (기본)'])];
   const setSlot = (i: number, change: Partial<Slot>) => setSlots(slots.map((s, j) => (j === i ? { ...s, ...change } : s)));
@@ -155,8 +159,24 @@ function IntentDetail({ bot, intent }: { bot: Bot; intent: Intent }) {
       {flow && serving(flow) ? <p className="help">시나리오 「{flow.name}」이 고객에게 나가고 있어 간편 답변은 쓰이지 않습니다.</p> : (
         <>
           {flow && <p className="help">시나리오 「{flow.name}」이 {flow.live ? '꺼져 있어' : '아직 공개 전이라'}, 고객에게는 이 간편 답변이 나갑니다. 시나리오를 공개하고 켜면 시나리오가 대신 시작됩니다.</p>}
-          <textarea className="ctl" rows={3} value={answer} maxLength={500} placeholder="비워 두면 답하지 않고 「못 알아들었을 때」 흐름으로 갑니다" onChange={(e) => setAnswer(e.target.value)} aria-label="간편 답변" />
-          <div><button className="btn sm" disabled={answer === intent.answer} title={answer === intent.answer ? '바뀐 것이 없습니다' : undefined} onClick={() => void updateIntent(intent.name, { answer }, '간편 답변을 저장했습니다')}>저장</button></div>
+          <textarea className="ctl" rows={3} value={answer} maxLength={500} placeholder="비워 두면 답하지 않고 「못 알아들었을 때」 흐름으로 갑니다" onChange={(e) => { setAnswer(e.target.value); setRefuseErr(''); }} aria-label="간편 답변" />
+          {answerErr && <p className="tag-err" role="alert">{answerErr}</p>}
+          <div><button className="btn sm" disabled={answer === intent.answer || !!answerErr} title={answerErr || (answer === intent.answer ? '바뀐 것이 없습니다' : undefined)} onClick={() => void updateIntent(intent.name, { answer }, '간편 답변을 저장했습니다')}>저장</button></div>
+          {(
+            <>
+              <label className="rowline">
+                <span className="switch"><input type="checkbox" checked={!!intent.refuse} aria-label="거절 · 범위 밖"
+                  onChange={(e) => {
+                    const on = e.target.checked, err = refuseError(intent.name, answer, on);
+                    setRefuseErr(err);
+                    if (!err) void setIntentRefuse(intent.name, on, answer);
+                  }} /><span /></span>
+                거절 · 범위 밖
+              </label>
+              <p className="help">켜면 이 인텐트로 알아들었을 때 「혹시 ○○을 도와드릴까요?」라고 되묻지 않고 위 간편 답변(거절할 때 할 말)을 바로 보냅니다. 켜면 간편 답변도 함께 저장합니다.{flow ? ' 시나리오를 공개하고 켜면 시나리오가 대신 시작되어 이 표시는 쓰이지 않습니다.' : ''}</p>
+              {refuseErr && <p className="tag-err" role="alert">{refuseErr}</p>}
+            </>
+          )}
         </>
       )}
     </div>
