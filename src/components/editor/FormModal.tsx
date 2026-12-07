@@ -125,7 +125,7 @@ function FieldCard({ i, fl, raw, fields, set, move, remove }: { i: number; fl: F
   const open = FM.openIdx === i;
   const pick = CHOICE_TYPES.includes(fl.type);
   const earlierPicks = fields.slice(0, i).filter((x) => PICK_TYPES.includes(x.type));
-  const chips = [FIELD_TYPES[fl.type] ?? fl.type, fl.required ? '필수' : '', fl.visible ? '조건부' : '', fl.parent ? '상위값 연동' : '', fl.source ? 'API' : '', fl.mask ? `마스킹${fl.keepRaw ? '·원본' : ''}` : '', fl.type === 'phone_verify' ? `인증 ${fl.verify.tries}회` : '', fl.type === 'list' && fl.list ? TAP_LABELS[fl.list.tap] : '', fl.type === 'checkbox' ? multiChip(fl) : ''].filter(Boolean);
+  const chips = [FIELD_TYPES[fl.type] ?? fl.type, fl.required ? '필수' : '', fl.visible ? '조건부' : '', fl.parent ? '상위값 연동' : '', fl.source ? 'API' : '', fl.mask ? `마스킹${fl.keepRaw ? '·원본' : ''}` : '', fl.echoHide ? '말풍선 가림' : '', fl.type === 'phone_verify' ? `인증 ${fl.verify.tries}회` : '', fl.type === 'list' && fl.list ? TAP_LABELS[fl.list.tap] : '', fl.type === 'checkbox' ? multiChip(fl) : ''].filter(Boolean);
   const srcLabel = pick || fl.type === 'date' ? '선택지' : fl.type === 'address' ? '주소 찾기' : fl.type === 'list' ? '목록' : '';
   const tabs: [FieldTab, string][] = [['basic', '기본'], ...(srcLabel ? [['choices', srcLabel] as [FieldTab, string]] : []), ...(i > 0 ? [['link', '연동 · 조건'] as [FieldTab, string]] : [])];
   const tab = tabs.some(([k]) => k === FM.tab) ? FM.tab : 'basic';
@@ -227,6 +227,12 @@ function BasicTab({ fl, raw, set }: { fl: FormField; raw: Raw; set: (fn: (r: Raw
           </label>
           {fl.mask && <label className="chk"><input type="checkbox" checked={fl.keepRaw} onChange={(e) => set((r) => { if (e.target.checked) r.keepRaw = true; else delete r.keepRaw; })} /> 원본도 보관</label>}
           {fl.mask && <span className="help">{fl.keepRaw ? `원본이 {${fl.key}} 에 남아 대화 기록에도 보입니다. 가린 값은 {${fl.key}_masked}.` : `{${fl.key}} 에는 가린 값만 들어가고 원문은 어디에도 남지 않습니다.`}</span>}
+        </div>
+      )}
+      {fl.type !== 'idv' && fl.type !== 'consent' && (
+        <div className="lm-inline">
+          <label className="chk"><input type="checkbox" checked={fl.echoHide} onChange={(e) => set((r) => { if (e.target.checked) r.echoHide = true; else delete r.echoHide; })} /> 말풍선에서 가림</label>
+          <span className="help">폼을 낸 뒤 고객 말풍선에 「{fl.label || '이름'} ●●●●」로 보입니다. 변수 · 도구에는 낸 값이 그대로 들어갑니다(사번 · 휴대폰 뒤 4자리 같은 확인용 칸).</span>
         </div>
       )}
       <div className="fm-vars" aria-label="저장되는 변수">
