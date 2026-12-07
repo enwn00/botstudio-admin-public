@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect } from 'react';
-import { go, guardLeave, loadBots, settingsDirty, untrainedCount } from '@/lib/actions';
+import { useEffect, useRef } from 'react';
+import { currentPath, go, guardLeave, loadBots, openPath, settingsDirty, untrainedCount } from '@/lib/actions';
 import { hasUnsavedDraft } from '@/lib/knowledge';
 import { noteServedBy } from '@/lib/backend';
 import { AUTH, checkAuth, logout, signedIn } from '@/lib/auth';
@@ -24,7 +24,7 @@ const NAV: [string, [Route, string, string][]][] = [
   ['', [['home', '홈', 'home']]],
   ['만들기', [['flows', '시나리오', 'flow'], ['flowmap', '흐름 지도', 'swap'], ['knowledge', '지식(문서)', 'doc'], ['parts', 'API 도구', 'plug']]],
   ['언어 이해', [['intents', '인텐트', 'intent'], ['entities', '엔터티', 'tag'], ['contexts', '변수', 'variable']]],
-  ['분석', [['logs', '대화 기록', 'log'], ['release', '테스트 · 배포', 'rocket']]],
+  ['운영', [['release', '테스트 · 배포', 'rocket'], ['logs', '대화 기록', 'log']]],
   ['챗봇 화면', [['skin', '스킨 · 인트로', 'palette']]],
 ];
 const THEME_KEY = 'botstudio-admin-theme';
@@ -58,6 +58,19 @@ export default function Studio() {
   const ready = !S.loading && !S.loadError, bot = ready ? curBot() : undefined;
   // 저장하지 않은 변경(시나리오 · 스킨)이 있으면 새로 고침 · 탭 닫기 전에 브라우저가 한 번 묻게 한다. 화면 안 이동은 확인 창이 따로 막는다
   const unsaved = ready && (S.bots.some((b) => b.flows.some((f) => f.dirty)) || settingsDirty() || hasUnsavedDraft());
+  // 주소 ↔ 화면 — 처음 열 때 주소대로 열고, 그 뒤로는 화면이 바뀔 때마다 주소를 쌓는다(뒤로 가기 · 새로 고침 · 링크 공유)
+  const placed = useRef(false);
+  useEffect(() => {
+    if (!ready) return;
+    if (!placed.current) { placed.current = true; openPath(window.location.pathname, true); return; }
+    const want = currentPath();
+    if (want !== window.location.pathname) window.history.pushState(null, '', want);
+  });
+  useEffect(() => {
+    const pop = () => { if (placed.current) openPath(window.location.pathname, false); };
+    window.addEventListener('popstate', pop);
+    return () => window.removeEventListener('popstate', pop);
+  }, []);
   useEffect(() => {
     if (!unsaved) return;
     const ask = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };

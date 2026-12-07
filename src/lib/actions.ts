@@ -14,7 +14,7 @@ import type { ApiTool, Entity, Flow, FlowKind, GNode, Graph, Intent, NodeType } 
 import { clone, newId } from './util';
 import { BT, closeBotTest } from './botTest';
 import { KNOW, closeDoc, hasUnsavedDraft, saveDoc } from './knowledge';
-import { lastBot, rememberBot } from './url';
+import { lastBot, parsePath, pathOf, rememberBot } from './url';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -86,6 +86,25 @@ function goNow(route: Route, flowId?: string) {
   }
   emit();
 }
+
+/** 주소대로 화면을 연다 — 처음 열 때(first)는 묻지 않고 그 자리로, 뒤로 · 앞으로 가기는 저장 안 한 변경이 있으면 먼저 묻는다 */
+export function openPath(path: string, first: boolean) {
+  const p = parsePath(path);
+  const bot = p?.botId ? S.bots.find((b) => b.id === p.botId) : undefined;
+  let place = p;
+  if (!p) { toast('없는 주소라 봇 목록으로 왔습니다'); place = { route: 'bots' }; }
+  else if (p.botId && !bot) { toast(`「${p.botId}」 봇을 찾을 수 없어 봇 목록으로 왔습니다`); place = { route: 'bots' }; }
+  else if (p.route === 'editor' && !bot!.flows.some((f) => f.id === p.flowId)) { toast('그 시나리오를 찾을 수 없어 시나리오 목록으로 왔습니다'); place = { route: 'flows', botId: p.botId }; }
+  const to = place!;
+  const apply = () => {
+    if (to.botId && to.botId !== S.botId) switchBot(to.botId);
+    goNow(to.route, to.flowId);
+  };
+  if (first) { apply(); const want = pathOf({ route: S.route, botId: S.botId, flowId: S.flowId ?? undefined }); if (want !== window.location.pathname) window.history.replaceState(null, '', want); }
+  else guardLeave(apply);
+}
+/** 지금 화면의 주소 */
+export const currentPath = () => pathOf({ route: S.route, botId: S.botId, flowId: S.flowId ?? undefined });
 
 /** 봇을 바꾼다 — 앞 봇의 화면 상태(검색어 · 열어 둔 문서 초안 · 테스트 대화)는 새 봇으로 가져가지 않는다 */
 export function switchBot(id: string) {
