@@ -96,7 +96,7 @@ export default function Studio() {
   const noLnb = S.route === 'editor' || !inBot;
 
   if (!AUTH.checked) return <div className="shell"><div className="loading">불러오는 중…</div><BackendSwitch /></div>;
-  if (!signedIn()) return <><LoginPage onSignedIn={() => void loadBots()} /><BackendSwitch /></>;
+  if (!signedIn()) return <><LoginPage onSignedIn={() => { const keep = AUTH.expired && S.bots.length > 0; AUTH.expired = false; if (keep) { S.loading = false; emit(); } else void loadBots(); }} /><BackendSwitch /></>;
 
   return (
     <div className="shell">

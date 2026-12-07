@@ -168,7 +168,7 @@ function FlowsPage() {
                 <td style={{ whiteSpace: 'nowrap' }}><small>{f.updated}</small></td>
                 <td>{f.archived ? <span className="chip">보관</span> : mod ? <small title="모듈은 부르는 시나리오가 켜져 있으면 함께 쓰입니다">—</small> : <label className="switch" title="꺼 두면 시작 조건이 와도 이 시나리오를 쓰지 않습니다"><input type="checkbox" checked={f.active} onChange={(ev) => void toggleFlow(f.id, ev.target.checked)} aria-label={`${f.name} 사용`} /><span /></label>}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>
-                  {S.confirmDel === f.id ? <><span className="help">지울까요?</span> <button className="btn xs danger" onClick={() => void deleteFlow(f.id)}>지우기</button> <button className="btn xs" onClick={() => { S.confirmDel = null; emit(); }}>취소</button></>
+                  {S.confirmDel === f.id ? <><span className="help">{f.live ? '운영 중이라 고객 대화에서도 빠집니다. ' : ''}되돌릴 수 없습니다(그대로 두려면 [보관]). 지울까요?</span> <button className="btn xs danger" onClick={() => void deleteFlow(f.id)}>지우기</button> <button className="btn xs" onClick={() => { S.confirmDel = null; emit(); }}>취소</button></>
                     : <><button className="btn xs" onClick={() => go('editor', f.id)}>편집</button> <button className="btn xs" onClick={() => { go('editor', f.id); ED.tab = 'test'; emit(); }}>테스트</button> <button className="btn xs" onClick={() => void copyFlow(f.id)}>복사</button> {f.archived ? <button className="btn xs" onClick={() => void archiveFlow(f.id, false)}>복원</button> : <button className="btn xs ghost" disabled={!!locked} title={locked ?? '목록에서 빼고 꺼 둡니다. 「보관」에서 복원할 수 있습니다'} onClick={() => void archiveFlow(f.id, true)}>보관</button>} <button className="btn xs ghost" disabled={!!locked} title={locked} onClick={() => { S.confirmDel = f.id; emit(); }}>삭제</button></>}
                 </td>
               </tr>
@@ -268,7 +268,7 @@ function ToolsPage() {
               {view === 'dev' && <div className="card flat">{p.dev.map((d) => <code key={d}>{d}</code>)}</div>}
               <div className="rowline" style={{ gap: 6 }}>
                 <button className="btn xs" type="button" disabled={!!edit} onClick={() => { setErr(''); setEdit({ index: i, tool: structuredClone(t) }); }}>고치기</button>
-                <button className="btn xs" type="button" disabled={!!edit || busy} onClick={() => { if (confirm(`「${t.name}」 도구를 지울까요? 이 도구를 쓰는 시나리오는 다시 공개할 수 없게 됩니다.`)) void save(tools.filter((_, j) => j !== i)); }}>지우기</button>
+                <button className="btn xs" type="button" disabled={!!edit || busy} onClick={() => { if (confirm(`「${t.name}」 도구를 지울까요? 이 도구를 쓰는 시나리오는 다시 공개할 수 없게 됩니다. 되돌릴 수 없습니다.`)) void save(tools.filter((_, j) => j !== i)); }}>지우기</button>
               </div>
             </div>
           );

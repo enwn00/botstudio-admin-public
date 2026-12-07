@@ -7,6 +7,8 @@ export const AUTH = {
   /** 서버에 물어봤는가 — 묻기 전에는 로그인 화면도 본 화면도 그리지 않는다 */
   checked: false,
   user: null as AdminUser | null,
+  /** 쓰던 중에 로그인이 풀렸는가 — 다시 로그인하면 들고 있던 것(고치던 시나리오 · 초안)을 그대로 두고 그 자리로 간다 */
+  expired: false,
   /** 로그인이 필요한 곳인가. 읽기 전용 데모는 로그인 없이 둘러본다 */
   required: true,
   busy: false,
@@ -21,7 +23,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 // 쓰던 중에 로그인이 풀리면(401) 들고 있던 것을 내려놓고 로그인 화면으로 간다
 setUnauthorizedHandler(() => {
   if (!AUTH.user && !AUTH.checked) return;
-  AUTH.user = null; AUTH.checked = true; AUTH.error = AUTH.error || '로그인이 풀렸습니다. 다시 로그인해 주세요.';
+  AUTH.user = null; AUTH.checked = true; AUTH.expired = true; AUTH.error = AUTH.error || '로그인이 풀렸습니다. 고치던 내용은 그대로 있으니 다시 로그인해 주세요.';
   emit();
 });
 
@@ -54,6 +56,6 @@ export async function login(email: string, password: string, then: () => void) {
 
 export async function logout() {
   try { await api.logout(); } catch { /* 서버에 닿지 못해도 화면은 로그인으로 돌린다 */ }
-  AUTH.user = null; AUTH.error = '';
+  AUTH.user = null; AUTH.error = ''; AUTH.expired = false;
   emit();
 }

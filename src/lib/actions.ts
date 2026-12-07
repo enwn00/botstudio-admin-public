@@ -280,9 +280,25 @@ async function registerContexts(f: Flow): Promise<number> {
   return add.length;
 }
 
-export async function saveFlow() {
+/**
+ * 이 화면이 불러온 뒤에 다른 탭 · 다른 사람이 같은 것을 저장했는가 — 서버의 지금 값과 마지막으로 불러온(저장한) 값을 견준다.
+ * 서버가 충돌을 막지 않으므로(뒤에 저장한 쪽이 소리 없이 덮어씀) 저장 전에 화면이 먼저 묻는다. 서버에 닿지 못하면 묻지 않고 저장을 시도한다
+ */
+async function changedElsewhere(what: 'flow' | 'skin', flowId?: string): Promise<boolean> {
+  try {
+    const remote = (await api.bots()).find((b) => b.id === S.botId); if (!remote) return false;
+    if (what === 'skin') return JSON.stringify(remote.settings) !== JSON.stringify(SETTINGS.saved[S.botId]);
+    const rf = toClientBot(remote).flows.find((x) => x.id === flowId), f = flowId ? flowById(flowId) : undefined;
+    return !!rf && !!f && (gkey(rf.graph) !== gkey(f.saved) || rf.name !== f.savedName);
+  } catch { return false; }
+}
+/** 다른 곳에서 먼저 저장했을 때 — 덮어쓸지 묻는다 */
+export function askOverwrite(what: string, name: string, overwrite: () => void) { S.modal = { kind: 'conflict', what, name, then: overwrite }; emit(); }
+
+export async function saveFlow(force = false) {
   const f = curFlow(), bot = curBot(); if (!f || S.saving) return;
   S.saving = true; emit();
+  if (!force && await changedElsewhere('flow', f.id)) { S.saving = false; askOverwrite('시나리오', f.name, () => void saveFlow(true)); return; }
   try {
     const added = await registerContexts(f);
     const sent = clone(f.graph);
@@ -319,6 +335,8 @@ export async function leave(saveFirst: boolean) {
     m.busy = true; emit();
     await (what === 'flow' ? saveFlow() : what === 'skin' ? saveSettings() : saveDoc());
     m.busy = false;
+    // 저장 대신 「다른 곳에서 먼저 저장」 창이 떴으면 그 창에 맡긴다
+    if (S.modal !== m) return;
     // 저장하지 못했으면(서버 거절 · 검사 오류) 창을 닫지 않고 그 자리에 남는다 — 오류는 토스트 · 화면에 나온다
     if (stillUnsaved(what)) { m.error = '저장하지 못했습니다. 화면의 오류를 확인하세요.'; emit(); return; }
   } else if (what === 'flow') {
@@ -457,9 +475,10 @@ export function editSettings(fn: (d: BotSettings) => void) {
   emit();
 }
 export function revertSettings() { delete SETTINGS.draft[S.botId]; S.settingsError = ''; emit(); }
-export async function saveSettings() {
+export async function saveSettings(force = false) {
   const id = S.botId, draft = SETTINGS.draft[id]; if (!draft || S.saving) return;
   S.saving = true; S.settingsError = ''; emit();
+  if (!force && await changedElsewhere('skin')) { S.saving = false; askOverwrite('스킨 · 인트로', curBot().name, () => void saveSettings(true)); return; }
   try {
     const res = await api.patchBot(id, { settings: draft });
     SETTINGS.saved[id] = res.settings; delete SETTINGS.draft[id];
