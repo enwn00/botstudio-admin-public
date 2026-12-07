@@ -120,6 +120,9 @@ export default function Studio() {
 
 function Lnb() {
   const bot = curBot();
+  // 좁은 화면(768px 이하)에서는 왼쪽 메뉴가 가로 띠가 된다 — 지금 메뉴가 띠 밖에 있으면 보이게 민다
+  const route = S.route;
+  useEffect(() => { document.querySelector<HTMLElement>('.lnb [aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [route]);
   const problems = bot.flows.filter((f) => !f.archived).reduce((a, f) => a + errCount(f, bot), 0), pending = untrainedCount(bot.intents);
   const badge = (k: Route) => {
     if (k === 'flows' && problems > 0) return <span className="chip err cnt" title="공개하기 전에 고쳐야 하는 오류">{problems}</span>;

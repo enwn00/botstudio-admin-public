@@ -28,6 +28,26 @@ function diffOf(f: Flow) {
 
 export default function Modals() {
   const m = S.modal;
+  const box = useRef<HTMLDivElement>(null);
+  const kind = m?.kind;
+  // 창이 열리면 포커스를 창 안으로(입력 칸이 있으면 첫 칸, 아니면 아래 단추 줄의 첫 단추 — 「계속 편집」 · 「취소」), 닫히면 연 단추로 돌려 놓는다
+  useEffect(() => {
+    if (!kind) return;
+    const back = document.activeElement as HTMLElement | null;
+    const el = box.current;
+    const first = el?.querySelector<HTMLElement>('.modal-b input:not([disabled]), .modal-b textarea:not([disabled]), .modal-b select:not([disabled])') ?? el?.querySelector<HTMLElement>('.modal-f button:not([disabled])') ?? el?.querySelector<HTMLElement>('button');
+    first?.focus();
+    return () => { if (back && document.contains(back)) back.focus(); };
+  }, [kind]);
+  /** Tab 은 창 안에서만 돈다 */
+  const trap = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Tab' || !box.current) return;
+    const items = [...box.current.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex="0"]')];
+    if (!items.length) return;
+    const i = items.indexOf(document.activeElement as HTMLElement), last = items.length - 1;
+    if (e.shiftKey && i <= 0) { e.preventDefault(); items[last].focus(); }
+    else if (!e.shiftKey && i === last) { e.preventDefault(); items[0].focus(); }
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && S.modal && !S.modal.busy) { e.stopImmediatePropagation(); close(); } };
     document.addEventListener('keydown', onKey, true);
@@ -46,8 +66,8 @@ export default function Modals() {
 
   return (
     <div className="modal-back" onMouseDown={(e) => { if (e.target === e.currentTarget && !m.busy) close(); }}>
-      <div className={'modal' + (view.wide ? ' wide' : '')} role="dialog" aria-modal="true">
-        <div className="modal-h"><div>{view.head}</div><button className="x" aria-label="닫기" onClick={close}>×</button></div>
+      <div ref={box} className={'modal' + (view.wide ? ' wide' : '')} role="dialog" aria-modal="true" aria-labelledby="modal-title" onKeyDown={trap}>
+        <div className="modal-h"><div id="modal-title">{view.head}</div><button className="x" aria-label="닫기" onClick={close}>×</button></div>
         <div className="modal-b">{view.body}</div>
         {view.foot && <div className="modal-f">{view.foot}</div>}
       </div>

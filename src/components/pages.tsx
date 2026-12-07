@@ -504,7 +504,7 @@ function ReleasePage() {
         </div>
         <div className="card">
           <h3>공개 이력</h3>
-          {bot.history.length ? <ul>{bot.history.map((h, i) => <li key={i}><b>{h.flow} v{h.ver}</b> · {h.at}<br />{h.memo || '메모 없음'}</li>)}</ul> : <p>공개 이력이 없습니다.</p>}
+          {bot.history.length ? <ul>{bot.history.map((h, i) => <li key={i}><b>{h.flow} v{h.ver}</b> · {h.at}<br />{h.memo || '메모 없음'}</li>)}</ul> : bot.flows.some((f) => f.live) ? <p>이 화면에서 공개한 이력이 없습니다. 운영 중인 시나리오 {bot.flows.filter((f) => f.live).length}개는 처음 데이터로 들어온 공개본입니다.</p> : <p>공개 이력이 없습니다.</p>}
         </div>
       </div>
     </div>
