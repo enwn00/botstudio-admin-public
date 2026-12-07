@@ -1,4 +1,5 @@
 // 화면에서 부르는 동작. 시나리오 편집은 화면에서만 바뀌고, [저장]·[공개]·흐름 추가·삭제·봇 설정은 서버(botstudio-api)로 보낸다.
+import { freeSpot } from './placement';
 import { AI_RECIPES, READ_LINE, applyAiAnswer, applyAiFix } from './ai';
 import { api, toClientBot, toClientFlow } from './api';
 import { TYPES, allParts, defaultCfg, portsOf } from './catalog';
@@ -168,6 +169,8 @@ export function addNode(type: NodeType, x: number, y: number, autoLink: boolean)
       const free = portsOf(from).find((p) => !edgeFrom(f.graph, from.id, p));
       if (free) { n.x = from.x + 270; n.y = from.y + portsOf(from).indexOf(free) * 60; setEdge(f.graph, from.id, free, n.id); }
     }
+    // 다른 노드 위에 겹쳐 놓지 않는다(가운데에 놓거나 출구 옆에 이어 붙일 때)
+    Object.assign(n, freeSpot(f.graph.nodes, n.x, n.y, nodeHeight(n)));
     f.graph.nodes.push(n);
     ED.sel = { kind: 'node', id: n.id }; ED.tab = 'props';
   });

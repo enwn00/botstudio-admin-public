@@ -15,13 +15,15 @@ import Modals from './Modals';
 import { Page } from './pages';
 import RefsTab from './RefsTab';
 import Toast from './Toast';
+import { CommandPalette } from './CommandPalette';
 
 /** 왼쪽 메뉴 — [묶음 이름, [화면, 이름, 아이콘][]] */
 const NAV: [string, [Route, string, string][]][] = [
-  ['', [['home', '대시보드', 'home']]],
-  ['봇 설정', [['skin', '스킨 · 인트로', 'palette']]],
-  ['대화 설계', [['flows', '시나리오', 'flow'], ['intents', '인텐트', 'intent'], ['entities', '엔터티', 'tag'], ['contexts', '변수', 'variable'], ['parts', 'API 도구', 'plug'], ['knowledge', '지식(문서)', 'doc']]],
-  ['운영', [['release', '테스트 · 배포', 'rocket'], ['logs', '대화 기록', 'log']]],
+  ['', [['home', '홈', 'home']]],
+  ['만들기', [['flows', '시나리오', 'flow'], ['knowledge', '지식(문서)', 'doc'], ['parts', 'API 도구', 'plug']]],
+  ['언어 이해', [['intents', '인텐트', 'intent'], ['entities', '엔터티', 'tag'], ['contexts', '변수', 'variable']]],
+  ['분석', [['logs', '대화 기록', 'log'], ['release', '테스트 · 배포', 'rocket']]],
+  ['챗봇 화면', [['skin', '스킨 · 인트로', 'palette']]],
 ];
 const THEME_KEY = 'botstudio-admin-theme';
 
@@ -60,7 +62,7 @@ export default function Studio() {
     window.addEventListener('beforeunload', ask);
     return () => window.removeEventListener('beforeunload', ask);
   }, [unsaved]);
-  const refs = S.route === 'refs', noLnb = refs || S.route === 'editor' || !bot;
+  const refs = S.route === 'refs', noLnb = S.route === 'editor' || (refs && !bot) || !bot;
 
   if (!AUTH.checked) return <div className="shell"><div className="loading">불러오는 중…</div><BackendSwitch /></div>;
   if (!signedIn()) return <><LoginPage onSignedIn={() => void loadBots()} /><BackendSwitch /></>;
@@ -69,14 +71,11 @@ export default function Studio() {
     <div className="shell">
       <header className="gnb">
         <button type="button" className="logo" onClick={() => go('bots')} title="봇 목록으로"><span className="mk"><Icon name="bot" /></span><span>봇 스튜디오</span></button>
-        <nav className="gtabs" aria-label="큰 메뉴">
-          <button type="button" className="gtab" aria-current={!refs ? 'page' : undefined} onClick={() => { if (refs) go(bot ? 'home' : 'bots'); }}>챗봇 관리</button>
-          <button type="button" className="gtab" aria-current={refs ? 'page' : undefined} onClick={() => go('refs')}>규칙 · 참고</button>
-        </nav>
         <span className="sp" />
         {readOnly && <span className="chip warn ro" role="status" title="둘러보기와 테스트 대화는 됩니다. 저장 · 공개 · 삭제는 서버가 받지 않습니다"><Icon name="info" size={14} />읽기 전용 데모<span className="more"> · 저장 · 공개는 되지 않습니다</span></span>}
         <div className="gnb-tools">
           {bot && <a className="btn sm" href={chatUrl(bot.id)} target="_blank" rel="noreferrer" title="공개된 버전으로 대화하는 고객 화면을 새 창으로 엽니다"><Icon name="external" size={16} /><span className="txt">챗봇 페이지 열기</span></a>}
+          {bot && <button type="button" className="btn sm pri" onClick={() => go('release')} title="테스트 · 배포 화면에서 공개합니다">공개</button>}
           <button type="button" className="iconbtn" onClick={toggleTheme} aria-label="밝게 · 어둡게 바꾸기" title="밝게 · 어둡게 바꾸기"><Icon name="sun" /></button>
           {AUTH.user && <span className="who" title={AUTH.user.email}>{AUTH.user.name}</span>}
           {AUTH.user && <button type="button" className="btn sm ghost" onClick={() => { if (!unsaved || window.confirm('저장하지 않은 변경이 있습니다. 버리고 로그아웃할까요?')) void logout(); }}>로그아웃</button>}
@@ -94,6 +93,7 @@ export default function Studio() {
       </div>
       <Modals />
       <Toast />
+      <CommandPalette menus={NAV} hasBot={!!bot} />
       <BackendSwitch />
     </div>
   );
@@ -125,6 +125,9 @@ function Lnb() {
           ))}
         </div>
       ))}
+      <div className="foot">
+        <button type="button" className="litm" aria-current={S.route === 'refs' ? 'page' : undefined} onClick={() => go('refs')}><Icon name="info" /><span>규칙 · 참고</span></button>
+      </div>
     </aside>
   );
 }
