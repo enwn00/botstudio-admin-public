@@ -102,8 +102,31 @@
 .cs .example span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cs .example:hover:not(:disabled) { filter: brightness(.97); }
 
-/* 카드 바깥 상자(입력 폼) — 흰 바탕 · 20px 둥글기 · 옅은 그림자 */
-.cs .fv-card { border-color: var(--hair); border-radius: 20px; background: var(--card); box-shadow: var(--shadow); }
+/* 카드 바깥 상자(입력 폼 · 웹 콘텐츠) — 흰 바탕 · 20px 둥글기 · 옅은 그림자 */
+.cs .fv-card, .cs .webbox { border-color: var(--hair); border-radius: 20px; background: var(--card); box-shadow: var(--shadow); }
+.cs .webbox.is-entry { overflow: hidden; }
+
+/* 입력 폼 안쪽 — form.css 의 --fv-* 를 v3 값에 잇는다. 주 버튼은 강조색 채움, 고른 보기는 검은 테두리 + 옅은 강조색 */
+.cs .fv { --fv-ink: var(--t1); --fv-sub: var(--t2); --fv-line: var(--line); --fv-soft: var(--well); --fv-bg: var(--card); --fv-brand: var(--acc-text);
+  --fv-pri: var(--acc); --fv-pri-fg: var(--acc-ink); --fv-error: var(--error); --fv-ok: var(--ok); --fv-radius: 20px; }
+.cs .fv input:not([type='checkbox']), .cs .fv select, .cs .fv-select-btn, .cs .fv-opts button { border-radius: 12px; background: var(--card); }
+.cs .fv input[readonly] { background: var(--well); }
+.cs .fv-opts button.on { border-color: var(--t1); background: var(--acc-soft); color: var(--t1); box-shadow: inset 0 0 0 1px var(--t1); }
+.cs .fv-btn { border-color: var(--hair); border-radius: 22px; background: var(--card); }
+.cs .fv-btn:hover:not(:disabled) { border-color: var(--t1); color: var(--t1); }
+.cs .fv-btn.pri { border-color: var(--acc-edge); background: var(--acc); color: var(--acc-ink); }
+.cs .fv-btn.pri:hover:not(:disabled) { border-color: var(--acc-edge); color: var(--acc-ink); }
+.cs .fv-list, .cs .fv-cal { border-color: var(--hair); border-radius: 16px; background: var(--card); box-shadow: 0 8px 24px rgb(40 35 10 / 12%); }
+.cs .fv-cal.is-inline { box-shadow: none; }
+.cs .fv-cal-grid button.on { background: var(--acc); color: var(--acc-ink); box-shadow: inset 0 0 0 1px var(--acc-edge); }
+
+/* 목록 · 웹 콘텐츠 안쪽 — 고른 표시 · 더 보기 · 버튼을 v3 값으로. 카드 자체의 모양은 봇마다 관리자가 정한 CSS 를 따른다 */
+.cs .lst-check { background: var(--acc); color: var(--acc-ink); box-shadow: 0 0 0 1px var(--acc-edge); }
+.cs .lst-li.is-picked .lst-card { outline-color: var(--t1); }
+.cs .lst-more, .cs .web-btn { border-color: var(--hair); border-radius: 21px; background: var(--card); color: var(--t1); box-shadow: var(--shadow); }
+.cs .lst-carousel .lst-nav { border-color: var(--hair); background: var(--card); box-shadow: var(--shadow); }
+.cs .web-btn.pri { border-color: var(--acc-edge); background: var(--acc); color: var(--acc-ink); box-shadow: none; }
+.cs .web-wrap { --web-fg: var(--t1); --web-sub: var(--t2); --web-line: var(--hair); --web-bg: var(--card); }
 
 /* 아래쪽 — 입력창 한 층과 맨 아래 안내 한 줄 */
 .cs .dock { padding: 6px 16px calc(12px + env(safe-area-inset-bottom, 0px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; background: transparent; }
