@@ -170,7 +170,7 @@ function SaveSkip({ f, n, bot }: { f: Flow; n: GNode; bot: Bot }) {
       {!!c.skipIfSet && (
         <>
           <label className="f">건너뛸 때 문구 <small className="help">({String(c.skipText ?? '').length}/{CHOICE_LIMITS.skipText}, 비우면 「「빨강」으로 진행할게요.」)</small>
-            <input className="ctl sm" maxLength={CHOICE_LIMITS.skipText} placeholder="{변수}를 쓸 수 있습니다"
+            <input className="ctl sm" maxLength={CHOICE_LIMITS.skipText} placeholder="{변수} · {변수|으로}처럼 쓸 수 있습니다"
               {...text(c.skipText, (v) => { c.skipText = v; })} onBlur={() => { if (c.skipText !== undefined && !String(c.skipText).trim()) { delete c.skipText; markDirty(); emit(); } }} />
           </label>
           <p className="help">값이 보기 하나(이름 · 동의어 · 엔터티 값)와 맞을 때만 건너뜁니다. 시작 인텐트의 같은 이름 슬롯이나, 같은 흐름의 다른 버튼 선택에서 고객이 함께 말한 값으로도 미리 채워집니다(함께 채우기).</p>

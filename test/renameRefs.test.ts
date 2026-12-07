@@ -67,3 +67,11 @@ test('목록 틀의 {_id} 는 고른 값(항목 값)이라, 같은 이름의 변
   renameUses(b.g.nodes.find((n) => n.id === list)!, { _id: 'picked_id', who: 'customer' });
   assert.equal(b.g.nodes.find((n) => n.id === list)!.cfg.html, '<b data-id="{_id}">{name} {_no} {customer}</b>');
 });
+
+test('쓰는 곳 바꾸기 — {이름|조사} 꼴도 조사를 둔 채 이름만 바꿈', () => {
+  const b = GB();
+  const id = b.n('message', '안내', { text: '{kind|으로} 진행 · {kind|을} 확인' }, 0, 0);
+  const msg = b.g.nodes.find((n) => n.id === id)!;
+  renameUses(msg, { kind: 'type' });
+  assert.equal(msg.cfg.text, '{type|으로} 진행 · {type|을} 확인');
+});

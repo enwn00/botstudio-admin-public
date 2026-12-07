@@ -5,7 +5,7 @@ import { listCfgErrors, listSpec, listVars, templateTokens } from './list';
 import { webCfgErrors } from './web';
 import { chartCfgErrors, chartPublishErrors } from './chart';
 import { ancestors, edgeFrom, reachable, START_CODE_RE, startCodeOf, startIntent, startOf } from './graph';
-import { eulreul, euro, finalOf, iga } from './josa';
+import { eulreul, euro, finalOf, iga, VAR_REF } from './josa';
 import { entityName } from './nlu';
 import { curBot } from './store';
 import type { Bot, Flow, GNode, Problem, VarInfo } from './types';
@@ -60,7 +60,7 @@ export function varsProduced(n: GNode, bot?: Bot): Produced[] {
   }
 }
 
-export const tokensOf = (t: unknown) => [...String(t || '').matchAll(/\{([a-z_][a-z0-9_]*)\}/g)].map((m) => m[1]);
+export const tokensOf = (t: unknown) => [...String(t || '').matchAll(new RegExp(VAR_REF.source, 'g'))].map((m) => m[1]);
 
 export function varsUsed(n: GNode, bot?: Bot): { key: string; where: string }[] {
   const c = n.cfg || {};
