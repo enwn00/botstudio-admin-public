@@ -58,11 +58,15 @@ export default function AiKeyModal() {
                   <input id="aik-key-input" className="ctl mono" type="password" autoComplete="off" spellCheck={false} placeholder={s.key.saved ? '바꾸려면 새 키를 넣으세요' : 'sk-ant-…'}
                     value={AIK.keyInput} aria-invalid={!!problem} aria-describedby="aik-key-help" onChange={(e) => { AIK.keyInput = e.target.value; emit(); }} />
                   <button type="submit" className="btn pri" disabled={AIK.busy || !AIK.keyInput.trim() || !!problem} aria-busy={AIK.busy}>{s.key.saved ? '바꾸기' : '저장'}</button>
-                  {s.key.saved && (
-                    <button type="button" className="btn danger" disabled={AIK.busy}
-                      onClick={() => { if (window.confirm('저장한 키를 지울까요? 지우면 AI 봇 만들기는 Ollama 나 흉내 모드로 돕니다.')) void deleteAiKey(); }}>지우기</button>
-                  )}
+                  {s.key.saved && !AIK.confirmDel && <button type="button" className="btn danger" disabled={AIK.busy} onClick={() => { AIK.confirmDel = true; emit(); }}>지우기</button>}
                 </div>
+                {/* 지우기 확인 — 다른 확인처럼 관리자 화면 안에서 묻는다(브라우저 기본 창 대신) */}
+                {s.key.saved && AIK.confirmDel && (
+                  <div className="notice warn aik-confirm" role="alertdialog" aria-label="키 지우기 확인">
+                    <span>저장한 키를 지울까요? 지우면 AI 봇 만들기는 Ollama 나 흉내 모드로 돕니다. 되돌릴 수 없고, 다시 쓰려면 키를 새로 넣어야 합니다.</span>
+                    <span className="rowline"><button type="button" className="btn sm ghost" onClick={() => { AIK.confirmDel = false; emit(); }}>취소</button><button type="button" className="btn sm danger" disabled={AIK.busy} onClick={() => { AIK.confirmDel = false; void deleteAiKey(); }}>키 지우기</button></span>
+                  </div>
+                )}
                 {problem && <p className="tag-err" role="alert">{problem}</p>}
                 <p id="aik-key-help" className="help">키는 서버에 암호화해 두고, 화면 · 응답 · 기록에는 끝 4자리만 보입니다. 저장할 때 키가 맞는지 따로 확인하지 않습니다(비용이 들어서) — 처음 쓸 때 틀리면 알려 드립니다.</p>
               </form>
