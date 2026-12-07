@@ -45,6 +45,10 @@ test('흐름 지도: 입구 · 흐름 · 모듈 세 열, 보관 흐름은 빠지
   const col = Object.fromEntries(m.boxes.map((b) => [b.id, b.col]));
   assert.deepEqual(col, { '@intro': 0, '@greet': 0, start: 1, order: 1, faq: 1, auth: 2 });
   assert.deepEqual(m.edges.map((e) => `${e.from}>${e.to}:${e.kind}`), ['@intro>order:entry', '@greet>start:entry', 'order>auth:call', 'order>faq:jump']);
-  assert.equal(m.height, MAP.pad * 2 + 3 * (MAP.h + MAP.gapY));
+  // 마지막 줄 상자 밑으로 내려가는 되돌아가는 선(줄 간격 최대 12 + 24)과 선 굵기까지 그림 안에 든다
+  const lastBottom = MAP.pad + 3 * (MAP.h + MAP.gapY) - MAP.gapY;
+  assert.ok(m.height >= lastBottom + 12 + 24 + 3, `height ${m.height}`);
+  // 오른쪽 열 상자에서 오른쪽으로 나가는 되돌아가는 선(20)도 그림 안에 든다
+  assert.ok(m.boxes.every((b) => b.x + MAP.w + 20 + 3 <= m.width));
   assert.ok(m.boxes.every((b) => b.x + MAP.w <= m.width));
 });

@@ -11,7 +11,9 @@ export const curve = (a: Point, b: Point) => {
 
 /** 받는 쪽 입구가 내보내는 출구보다 이만큼 오른쪽에 있지 않으면 되돌아가는 선으로 본다 */
 const MIN_FORWARD = 40;
-const OUT = 20, BELOW = 24, R = 8;
+/** 되돌아가는 선이 출구에서 오른쪽으로 나가는 폭 · 아래 노드 밑으로 내려가는 깊이 — 그림 크기를 잡을 때도 쓴다 */
+export const OUT = 20, BELOW = 24;
+const R = 8;
 
 export const isBackEdge = (from: Point, to: Point) => to.x < from.x + MIN_FORWARD;
 
