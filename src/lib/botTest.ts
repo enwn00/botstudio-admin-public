@@ -105,3 +105,8 @@ export function closeBotTest() {
   Object.assign(BT, { open: false, t: null, turns: [], flowsSeen: [], context: null, error: '', logOpen: false, ctxOpen: false });
   emit();
 }
+
+/** 테스트 창 입력란을 열지 — 세션만 있으면 연다. 끝(end) 노드를 지나도 고객 화면처럼 열어 두고, 다음 말은 엔진이 이어 받는다 */
+export const canType = (t: { id?: string | null; view?: { ended?: boolean } | null } | null | undefined): boolean => !!t?.id;
+/** 끝 노드를 지난 뒤 대화 아래 안내 */
+export const ENDED_LINE = '대화가 끝났습니다. 이어서 말하면 다시 받고, ↻ 는 새 대화를 엽니다.';

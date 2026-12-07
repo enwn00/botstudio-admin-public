@@ -2,6 +2,7 @@
 // 화면은 설계 서비스(api)만 부른다. 실행은 서버에서 돌고, 화면은 돌 동안 1.5초마다 진행 줄을 받아 붙인다.
 // 계획을 확인하기 전에는 서버가 쓰기 도구를 막는다 — 화면은 [이대로 만들기]로 확인을 보낼 뿐이다.
 import { api, toClientBot } from './api';
+import { parsePath } from './url';
 import { S, emit, toast } from './store';
 
 export type AbKind = 'intent' | 'entity' | 'scenario' | 'doc' | 'eval';
@@ -14,7 +15,8 @@ export interface AbReport {
   docs: { key: string; title: string; live: boolean; link: string }[];
   intents: { added: string[]; extended: string[] };
   entities: string[];
-  evals: { total: number; correct: number; rate: number; wrong: { q: string; expect: string; got: string }[] } | null;
+  /** rate 는 서버가 정한 맞은 비율(0~100 정수 %, 계약 2.5 · EvalRunner). 문장이 없으면 null */
+  evals: { total: number; correct: number; rate: number | null; wrong: { q: string; expect: string; got: string }[] } | null;
   unresolved: string[];
   summary: string;
   usage: AbUsage;
@@ -60,6 +62,8 @@ export const AB = {
   error: '',
   /** [고쳐 줘]를 눌러 고칠 말을 받는 중 */
   revising: false,
+  /** 창을 열 때 받은 모드 · 상한(GET /ai-builder/settings) — 첫 요청 전에도 머리에 보인다. limits 는 서버가 줄 때만 */
+  info: null as { label: string; limits?: AbLimits } | null,
 };
 
 /** 진행 줄 붙이기 — 이미 받은 seq 는 버리고 차례대로 */
@@ -86,6 +90,25 @@ export function isLivePlan(run: AbRun, seq: number): boolean {
   const plans = run.events.filter((e) => e.type === 'plan');
   return plans.length > 0 && plans[plans.length - 1].seq === seq;
 }
+
+/** 한 바퀴가 끝난 실행 — 멈췄거나, 끝 보고를 내고 이어 말하기를 기다리는 것. 다음 요청은 새 실행으로 보내고 [멈추기]는 숨긴다 */
+export const isDone = (run: AbRun | null): boolean => !run || run.status === 'ended' || (run.status === 'waiting' && run.waitingFor === 'reply' && !!run.report);
+
+/** 평가 한 줄 — 「1 / 3 맞음 · 33%」. rate 는 이미 % 다(두 번 곱하지 않는다) */
+export function evalLine(ev: { total: number; correct: number; rate: number | null }): { text: string; tone: 'ok' | 'warn' | 'err' | '' } {
+  const rate = ev.rate ?? (ev.total ? Math.round((ev.correct / ev.total) * 100) : null);
+  const tone = rate === null ? '' : rate >= 90 ? 'ok' : rate >= 70 ? 'warn' : 'err';
+  return { text: `${ev.correct} / ${ev.total} 맞음${rate === null ? '' : ` · ${rate}%`}`, tone };
+}
+
+/** 끝 보고의 시나리오 링크 — 공개한 판이 있으면 판 비교 창까지, 아직 공개 전이면 견줄 판이 없어 편집기만 연다 */
+export function reportFlowLink(f: { link: string; liveVersion: number | null }): { href: string; note: string } {
+  if (f.liveVersion) return { href: f.link, note: '누르면 판 비교 창이 열립니다' };
+  return { href: f.link.replace(/[?&]versions=1\b/, '').replace(/\?$/, ''), note: '아직 공개 전이라 견줄 판이 없어 편집기로 엽니다' };
+}
+
+/** 창을 열자마자 보이는 모드 · 상한 한 줄 — 상한은 서버가 설정 읽기에 실어 줄 때만 */
+export const infoLine = (i: { label: string; limits?: AbLimits }) => `지금 모드 · ${i.label}${i.limits ? ` · 토큰 상한 ${i.limits.maxTotalTokens.toLocaleString()}(한 번에 ${i.limits.maxTokensPerCall.toLocaleString()}) · 도구 ${i.limits.maxToolRounds}번` : ''}`;
 
 /** 쓴 토큰 한 줄(금액은 보이지 않는다 — 가격이 바뀔 수 있어서) */
 export const usageLine = (u: AbUsage, l?: AbLimits) => `입력 ${u.input.toLocaleString()} · 출력 ${u.output.toLocaleString()}${u.cacheRead ? ` · 캐시 읽기 ${u.cacheRead.toLocaleString()}` : ''}${l ? ` / 상한 ${l.maxTotalTokens.toLocaleString()}` : ''}`;
@@ -135,8 +158,18 @@ async function poll() {
   }
 }
 
-/** 창 열기 — 이 봇의 최근 실행이 끝나지 않았으면 이어서 보여 준다(새로 고친 뒤 · 다시 연 뒤에도) */
+/** 모드 · 상한을 미리 받는다 — 실패해도 창은 연다 */
+async function loadInfo() {
+  try {
+    const st = await api.aiBuilderSettings() as Awaited<ReturnType<typeof api.aiBuilderSettings>> & { limits?: AbLimits };
+    AB.info = { label: st.effectiveLabel, ...(st.limits ? { limits: st.limits } : {}) };
+    emit();
+  } catch { /* 모드를 못 읽어도 대화는 된다 — 첫 요청 뒤 실행이 알려 준다 */ }
+}
+
+/** 창 열기 — 이 봇의 최근 실행이 아직 하는 중이면(계획 확인 · 질문 기다림 포함) 이어서 보여 준다. 끝 보고까지 낸 것은 다시 보이지 않는다 */
 export async function openAiBuilder() {
+  void loadInfo();
   // 봇을 바꾸면 앞 봇의 대화는 들고 가지 않는다
   if (AB.botId !== S.botId) {
     stopPolling();
@@ -147,14 +180,19 @@ export async function openAiBuilder() {
   try {
     const list = await api.abRuns(AB.botId);
     const live = list.find((r) => r.status !== 'ended');
-    if (live) setRun(await api.abRun(AB.botId, live.id));
+    const got = live ? await api.abRun(AB.botId, live.id) : null;
+    if (got && !isDone(got)) setRun(got);
   } catch (e) { AB.error = `지난 실행을 불러오지 못했습니다: ${fail(e)}`; emit(); }
 }
 export function closeAiBuilder() { AB.open = false; stopPolling(); emit(); }
 export const toggleAiBuilder = () => (AB.open ? closeAiBuilder() : void openAiBuilder());
 
-/** 새 대화 — 끝난 실행을 치우고 빈 창으로(서버는 다음 [보내기] 때 새 실행을 연다) */
-export function newConversation() { stopPolling(); Object.assign(AB, { run: null, materials: [], text: '', error: '', revising: false }); emit(); }
+/** [새 대화] — 지금 실행을 치우고 빈 창으로. 아직 기다리는 실행이면 서버에서도 닫는다(초안은 남는다). 다음 [보내기]가 새 실행을 연다 */
+export function newConversation() {
+  const run = AB.run, botId = AB.botId;
+  if (run && run.status === 'waiting') void api.abStop(botId, run.id).catch(() => undefined);
+  stopPolling(); Object.assign(AB, { run: null, materials: [], text: '', error: '', revising: false }); emit();
+}
 
 async function act(work: () => Promise<void>) {
   if (AB.busy) return;
@@ -167,7 +205,9 @@ async function act(work: () => Promise<void>) {
 export const sendText = () => act(async () => {
   const text = AB.text.trim(); if (!text) return;
   const keys = AB.materials.map((m) => m.docKey), run = AB.run;
-  if (!run || run.status === 'ended') {
+  if (isDone(run)) {
+    // 새 요청은 새 실행 — 앞 실행의 줄 · 끝 보고는 치운다(기다리던 실행은 서버가 새로 시작할 때 닫는다)
+    AB.run = null; stopPolling(); emit();
     const started = await api.abStart(AB.botId, text, keys);
     // 시작 응답에는 진행 줄이 없다 — 바로 한 번 받고, 못 받으면 빈 실행으로 두고 진행 받기에 맡긴다
     const blank: AbRun = { id: started.id, botId: AB.botId, mode: started.mode, status: 'running', phase: 'planning', waitingFor: null, plan: null, usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 }, limits: started.limits, events: [], lastSeq: 0, stop: null, report: null };
@@ -175,7 +215,7 @@ export const sendText = () => act(async () => {
     AB.run = null;
     setRun({ ...first, modeLabel: first.modeLabel || started.modeLabel });
   } else {
-    if (run.status !== 'waiting') return;
+    if (!run || run.status !== 'waiting') return;
     setRun(await api.abMessage(AB.botId, run.id, text, keys));
   }
   AB.text = ''; AB.materials = []; AB.revising = false;
@@ -190,6 +230,14 @@ export const stopRun = () => act(async () => {
   await api.abStop(AB.botId, run.id);
   setRun(await api.abRun(AB.botId, run.id, run.lastSeq || undefined));
 });
+
+/** 끝 보고의 시나리오 열기 — 아직 받아 오지 못한 새 시나리오면 봇을 먼저 받아 온 뒤 연다 */
+export async function openReportFlow(href: string, open: (href: string) => void) {
+  const p = parsePath(new URL(href, 'http://x').pathname);
+  const bot = S.bots.find((b) => b.id === p?.botId);
+  if (p?.flowId && bot && !bot.flows.some((f) => f.id === p.flowId)) await pullBot(bot.id);
+  open(href);
+}
 
 /** 자료 넣기 — 파일 · URL · 붙여 넣은 글. 지식 문서 초안이 되고 키만 다음 말과 함께 간다 */
 export async function addMaterial(m: File | { type: 'url'; url: string } | { type: 'text'; title: string; body: string }): Promise<boolean> {

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { go, openLink } from '@/lib/actions';
 import {
   AB, KIND_LABEL, MATERIALS_MAX, PROMPT_MAX, addMaterial, closeAiBuilder, confirmPlan, countsLine, dropMaterial, isLivePlan,
-  newConversation, openAiBuilder, sendText, stopRun, toggleAiBuilder, usageLine, type AbEvent, type AbPlan, type AbReport, type AbRun,
+  evalLine, infoLine, isDone, newConversation, openAiBuilder, openReportFlow, reportFlowLink, sendText, stopRun, toggleAiBuilder, usageLine, type AbEvent, type AbPlan, type AbReport, type AbRun,
 } from '@/lib/aiBuilder';
 import { S, emit, useStudio } from '@/lib/store';
 import './ai-builder.css';
@@ -18,7 +18,7 @@ export function AiBuilderButton() {
 
 /** 링크 — 화면 안에서 연다(새로 고치지 않게) */
 function InLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return <a href={href} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); openLink(href); }}>{children}</a>;
+  return <a href={href} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); void openReportFlow(href, openLink); }}>{children}</a>;
 }
 
 function PlanCard({ plan, live }: { plan: AbPlan; live: boolean }) {
@@ -49,7 +49,7 @@ function ReportCard({ r, run }: { r: AbReport; run: AbRun }) {
       <h3>다 만들었습니다</h3>
       {r.summary && <p>{r.summary}</p>}
       {r.flows.length > 0 && (
-        <div><b>시나리오</b><ul>{r.flows.map((f) => <li key={f.key}><InLink href={f.link}>{f.name}</InLink> <span className="chip">{f.liveVersion ? `운영 v${f.liveVersion} · 초안 바뀜` : '초안(아직 공개 안 함)'}</span> <small>— 누르면 판 비교 창이 열립니다</small></li>)}</ul></div>
+        <div><b>시나리오</b><ul>{r.flows.map((f) => { const l = reportFlowLink(f); return <li key={f.key}><InLink href={l.href}>{f.name}</InLink> <span className="chip">{f.liveVersion ? `운영 v${f.liveVersion} · 초안 바뀜` : '초안(아직 공개 안 함)'}</span> <small>— {l.note}</small></li>; })}</ul></div>
       )}
       {r.docs.length > 0 && (
         <div><b>지식 문서</b><ul>{r.docs.map((d) => <li key={d.key}><InLink href={d.link}>{d.title}</InLink> <span className={'chip' + (d.live ? ' ok' : '')}>{d.live ? '고객에게 보임' : '초안'}</span></li>)}</ul></div>
@@ -60,7 +60,7 @@ function ReportCard({ r, run }: { r: AbReport; run: AbRun }) {
       {r.entities.length > 0 && <p><b>엔터티</b> {r.entities.join(', ')}</p>}
       {ev ? (
         <div className="ab-eval">
-          <p><b>평가</b> {ev.correct} / {ev.total} 맞음 <b className={ev.rate >= 0.9 ? 'tag-ok' : ev.rate >= 0.7 ? 'tag-warn' : 'tag-err'}>{Math.round(ev.rate * 100)}%</b></p>
+          {(() => { const e = evalLine(ev); return <p><b>평가</b> <span className={e.tone ? `tag-${e.tone}` : undefined}>{e.text}</span></p>; })()}
           {ev.wrong.length > 0 && <ul className="ab-wrong">{ev.wrong.map((w, i) => <li key={i}>「{w.q}」 → 기대 {w.expect}, 실제 {w.got || '못 찾음'}</li>)}</ul>}
         </div>
       ) : <p className="help">평가는 돌리지 않았습니다.</p>}
@@ -152,8 +152,9 @@ export default function AiBuilderPanel() {
   if (!AB.open) return null;
 
   const running = run?.status === 'running';
-  const ended = !run || run.status === 'ended';
-  const waitingFor = run?.status === 'waiting' ? run.waitingFor : null;
+  // 끝났거나 끝 보고까지 낸 실행 — 다음 말은 새 실행으로 간다
+  const ended = isDone(run);
+  const waitingFor = run?.status === 'waiting' && !ended ? run.waitingFor : null;
   // 계획을 기다릴 때 입력란은 [고쳐 줘]를 누른 뒤에만 연다 — 그냥 말을 보내도 서버는 「고쳐 줘」로 받는다
   const canType = !running && !AB.busy && (ended || waitingFor === 'reply' || (waitingFor === 'confirm' && AB.revising));
   const placeholder = ended ? '어떤 봇을 만들까요? 예: 반품 · 교환을 안내하는 시나리오와 FAQ 문서를 만들어 줘'
@@ -164,9 +165,9 @@ export default function AiBuilderPanel() {
     <aside id="ab-panel" className="ab-panel" aria-label="AI 봇 만들기">
       <header className="ab-head">
         <b>AI 봇 만들기</b>
-        {run?.modeLabel && <span className="chip" title="AI 설정에서 바꿉니다">{run.modeLabel}</span>}
+        {(run?.modeLabel || AB.info?.label) && <span className="chip" title="AI 설정에서 바꿉니다">{run?.modeLabel || AB.info?.label}</span>}
         <span className="sp" />
-        {run?.status === 'ended' && <button type="button" className="btn xs ghost" onClick={newConversation}>새 대화</button>}
+        {run && !running && <button type="button" className="btn xs ghost" disabled={AB.busy} onClick={newConversation} title="지금 대화를 치우고 새로 시작합니다. 이미 만든 초안은 남습니다">새 대화</button>}
         <button type="button" className="x" aria-label="AI 봇 만들기 닫기" onClick={closeAiBuilder}>×</button>
       </header>
 
@@ -175,13 +176,14 @@ export default function AiBuilderPanel() {
           <div className="ab-empty">
             <p>만들고 싶은 봇을 말로 설명하세요. AI 가 먼저 계획을 보여 주고, [이대로 만들기]를 누르면 인텐트 · 엔터티 · 시나리오 · 지식 문서를 초안으로 만듭니다.</p>
             <p className="help">공개는 하지 않습니다. 다 만든 뒤 테스트 · 배포 화면에서 확인하고 공개하세요. 멈추기를 눌러도 이미 만든 초안은 남습니다.</p>
+            {AB.info && <p className="help">{infoLine(AB.info)}</p>}
           </div>
         )}
         {run?.events.map((e) => <Line key={e.seq} e={e} run={run} />)}
         {running && <p className="ab-run" role="status"><span className="ab-dot" aria-hidden="true" />{run.phase === 'planning' ? '계획을 세우는 중…' : '만드는 중…'}</p>}
       </div>
 
-      {run && (running || run.status === 'waiting') && (
+      {run && !ended && (
         <div className="ab-bar">
           <span className="help">{usageLine(run.usage, run.limits)}</span>
           <span className="sp" />

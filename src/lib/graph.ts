@@ -84,7 +84,10 @@ export const startIntent = (f: Flow): string => startOf(f.graph)?.cfg.intent || 
 /** 시작 코드 — 챗봇을 연 주소(?start=…)가 넘긴 코드가 이 값과 같으면 대화를 이 시나리오로 시작한다. 영문 · 숫자 · 밑줄 · 붙임표 40자까지 */
 export const START_CODE_RE = /^[A-Za-z0-9_-]{1,40}$/;
 export const startCodeOf = (g: Graph): string => String(startOf(g)?.cfg.startCode ?? '').trim();
-export const gkey = (g: Graph) => JSON.stringify(g);
+/** 그래프 같음 비교용 글 — 객체 키를 가나다순으로 늘어놓는다. 서버(MySQL JSON 칸)는 키 순서를 바꿔 돌려주므로,
+ * 공개 직후 화면이 가진 그래프와 서버가 돌려준 공개본을 그냥 JSON.stringify 로 견주면 같은 그래프도 다르게 나온다 */
+const sortKeys = (_k: string, v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : v);
+export const gkey = (g: Graph) => JSON.stringify(g, sortKeys);
 
 export function versionLabel(f: Flow): { text: string; tone: 'ok' | 'warn' | 'brand' } {
   if (!f.live) return { text: '초안 v1 · 공개 전', tone: 'warn' };
