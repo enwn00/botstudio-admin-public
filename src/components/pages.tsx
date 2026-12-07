@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { addExample, copyFlow, deleteFlow, go, registerAllContexts, openReset, registerContext, runEval, saveTools, switchBot, toggleFlow, untrainedCount } from '@/lib/actions';
+import { addExample, archiveFlow, copyFlow, deleteFlow, go, registerAllContexts, openReset, registerContext, runEval, saveTools, switchBot, toggleFlow, untrainedCount } from '@/lib/actions';
 import { BASIC_PARTS, PARTS, SAMPLE_TOOLS, toolPart } from '@/lib/catalog';
 import { gkey, startIntent, startOf, versionLabel } from '@/lib/graph';
 import { CONV, OUTCOME_LABEL, conversationStats, conversations, loadConversations, openConversation, shortTime } from '@/lib/conversations';
@@ -85,9 +85,9 @@ function Badge({ on, yes, no, bad }: { on: boolean; yes: string; no: string; bad
 
 function HomePage() {
   const bot = curBot();
-  const issues = bot.flows.map((f) => ({ f, e: errCount(f, bot), w: warnCount(f, bot) })).filter((x) => x.e || x.w);
+  const issues = bot.flows.filter((f) => !f.archived).map((f) => ({ f, e: errCount(f, bot), w: warnCount(f, bot) })).filter((x) => x.e || x.w);
   const errs = issues.reduce((a, x) => a + x.e, 0), warns = issues.reduce((a, x) => a + x.w, 0);
-  const live = bot.flows.filter((f) => f.live && f.active).length, waiting = bot.flows.filter(unpublished).length;
+  const live = bot.flows.filter((f) => f.live && f.active).length, waiting = bot.flows.filter((f) => !f.archived && unpublished(f)).length;
   const examples = bot.intents.reduce((a, i) => a + i.examples.length, 0), pending = untrainedCount(bot.intents);
   return (
     <div className="pg">
@@ -96,7 +96,7 @@ function HomePage() {
         <button className="btn pri" onClick={() => { go('flows'); openNewFlow(); }}><Icon name="plus" size={16} />새 시나리오</button>
       </PageHead>
       <div className="kpis">
-        <button type="button" className="metric" onClick={() => go('flows')}><small>시나리오 · 모듈</small><b>{bot.flows.length}</b><span>공개되어 쓰이는 것 {live}개</span></button>
+        <button type="button" className="metric" onClick={() => go('flows')}><small>시나리오 · 모듈</small><b>{bot.flows.filter((f) => !f.archived).length}</b><span>공개되어 쓰이는 것 {live}개</span></button>
         <button type="button" className="metric" onClick={() => go('release')}><small>공개를 기다리는 변경 <Badge on={waiting > 0} yes="공개 필요" no="최신" /></small><b>{waiting}</b><span>초안이 운영 버전과 다른 시나리오</span></button>
         <button type="button" className="metric" onClick={() => go('flows')}><small>고쳐야 하는 오류 <Badge on={errs > 0} yes="확인 필요" no="정상" bad /></small><b className={errs ? 'bad' : undefined}>{errs}</b><span>확인해 볼 곳 {warns}건</span></button>
         <button type="button" className="metric" onClick={() => go('intents')}><small>인텐트 <Badge on={pending > 0} yes="학습 필요" no="학습됨" /></small><b>{bot.intents.length}</b><span>예시 문장 {examples}개{pending > 0 && ` · 학습 전 ${pending}개`}</span></button>
@@ -128,11 +128,12 @@ function HomePage() {
 }
 
 /* ── 시나리오 목록 ── */
-const FLOW_FILTERS = ['전체', '시나리오', '모듈', '기본 흐름', '문제 있음'];
+const FLOW_FILTERS = ['전체', '시나리오', '모듈', '기본 흐름', '문제 있음', '보관'];
 
 function FlowsPage() {
   const bot = curBot(), q = S.flowSearch.trim();
-  let flows = bot.flows.filter((f) => !q || f.name.includes(q) || startIntent(f).includes(q));
+  // 보관한 것은 「보관」에서만 보인다
+  let flows = bot.flows.filter((f) => (S.flowFilter === '보관') === !!f.archived && (!q || f.name.includes(q) || startIntent(f).includes(q)));
   if (S.flowFilter === '시나리오') flows = flows.filter((f) => f.kind === '일반');
   if (S.flowFilter === '모듈') flows = flows.filter((f) => isModule(f.kind));
   if (S.flowFilter === '기본 흐름') flows = flows.filter((f) => isBasicFlow(f.kind));
@@ -154,7 +155,7 @@ function FlowsPage() {
           {flows.length ? flows.map((f) => {
             const v = versionLabel(f), e = errCount(f, bot), w = warnCount(f, bot), st = startOf(f.graph), basic = isBasicFlow(f.kind), mod = isModule(f.kind);
             const users = mod ? moduleUsers(bot, f.id) : [];
-            const locked = basic ? '기본 흐름은 지울 수 없습니다' : users.length ? `이 모듈을 부르는 시나리오가 있습니다: ${users.map((x) => x.name).join(', ')}` : undefined;
+            const locked = basic ? '기본 흐름은 지우거나 보관할 수 없습니다' : users.length ? `이 모듈을 부르는 시나리오가 있습니다: ${users.map((x) => x.name).join(', ')}` : undefined;
             return (
               <tr key={f.id}>
                 <td><span className="rowline"><button className="linkbtn" onClick={() => go('editor', f.id)}>{f.name}</button>{kindChip(f)}</span></td>
@@ -162,14 +163,14 @@ function FlowsPage() {
                 <td className="num">{f.graph.nodes.length}</td>
                 <td><span className="rowline"><span className={'chip ' + v.tone}>{v.text}</span>{f.dirty && <span className="chip warn">저장 안 됨</span>}{e > 0 && <span className="chip err">오류 {e}</span>}{w > 0 && <span className="chip">확인 {w}</span>}</span></td>
                 <td style={{ whiteSpace: 'nowrap' }}><small>{f.updated}</small></td>
-                <td>{mod ? <small title="모듈은 부르는 시나리오가 켜져 있으면 함께 쓰입니다">—</small> : <label className="switch" title="꺼 두면 시작 조건이 와도 이 시나리오를 쓰지 않습니다"><input type="checkbox" checked={f.active} onChange={(ev) => void toggleFlow(f.id, ev.target.checked)} aria-label={`${f.name} 사용`} /><span /></label>}</td>
+                <td>{f.archived ? <span className="chip">보관</span> : mod ? <small title="모듈은 부르는 시나리오가 켜져 있으면 함께 쓰입니다">—</small> : <label className="switch" title="꺼 두면 시작 조건이 와도 이 시나리오를 쓰지 않습니다"><input type="checkbox" checked={f.active} onChange={(ev) => void toggleFlow(f.id, ev.target.checked)} aria-label={`${f.name} 사용`} /><span /></label>}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>
                   {S.confirmDel === f.id ? <><span className="help">지울까요?</span> <button className="btn xs danger" onClick={() => void deleteFlow(f.id)}>지우기</button> <button className="btn xs" onClick={() => { S.confirmDel = null; emit(); }}>취소</button></>
-                    : <><button className="btn xs" onClick={() => go('editor', f.id)}>편집</button> <button className="btn xs" onClick={() => { go('editor', f.id); ED.tab = 'test'; emit(); }}>테스트</button> <button className="btn xs" onClick={() => void copyFlow(f.id)}>복사</button> <button className="btn xs ghost" disabled={!!locked} title={locked} onClick={() => { S.confirmDel = f.id; emit(); }}>삭제</button></>}
+                    : <><button className="btn xs" onClick={() => go('editor', f.id)}>편집</button> <button className="btn xs" onClick={() => { go('editor', f.id); ED.tab = 'test'; emit(); }}>테스트</button> <button className="btn xs" onClick={() => void copyFlow(f.id)}>복사</button> {f.archived ? <button className="btn xs" onClick={() => void archiveFlow(f.id, false)}>복원</button> : <button className="btn xs ghost" disabled={!!locked} title={locked ?? '목록에서 빼고 꺼 둡니다. 「보관」에서 복원할 수 있습니다'} onClick={() => void archiveFlow(f.id, true)}>보관</button>} <button className="btn xs ghost" disabled={!!locked} title={locked} onClick={() => { S.confirmDel = f.id; emit(); }}>삭제</button></>}
                 </td>
               </tr>
             );
-          }) : <tr><td colSpan={7}><div className="empty">맞는 시나리오가 없습니다.</div></td></tr>}
+          }) : <tr><td colSpan={7}><div className="empty">{S.flowFilter === '보관' ? '보관한 시나리오가 없습니다.' : '맞는 시나리오가 없습니다.'}</div></td></tr>}
         </tbody>
       </table></div>
     </div>
@@ -471,7 +472,7 @@ function ReleasePage() {
       <div className="table-wrap"><table className="out">
         <thead><tr><th>시나리오</th><th>운영</th><th>초안</th><th className="num">오류</th><th /></tr></thead>
         <tbody>
-          {bot.flows.map((f) => {
+          {bot.flows.filter((f) => !f.archived).map((f) => {
             const e = errCount(f, bot), changed = unpublished(f);
             return (
               <tr key={f.id}>

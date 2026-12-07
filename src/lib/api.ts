@@ -26,7 +26,7 @@ export interface OptionsProbe {
 
 const BASE = '/api/v1';
 
-export interface ApiFlow { id: string; name: string; kind: FlowKind; active: boolean; graph: Graph; live: { ver: number; graph: Graph; at: string } | null; updated: string }
+export interface ApiFlow { id: string; name: string; kind: FlowKind; active: boolean; archived?: boolean; graph: Graph; live: { ver: number; graph: Graph; at: string } | null; updated: string }
 /** 릴리스(공개 스냅샷)가 대화 실행 서비스에 반영됐는지 — number 는 마지막 릴리스, pending 은 아직 못 보낸 수 */
 export interface ReleaseStatus { number: number | null; deliveredAt: string; pending: number; error: string }
 export interface ApiBot extends Omit<Bot, 'flows' | 'evalRun'> { flows: ApiFlow[]; settings: BotSettings }
@@ -90,7 +90,7 @@ export const api = {
   /** [학습] — 지금 있는 예시 문장을 모두 추론에 쓰도록 한다 */
   trainBot: (botId: string) => request<ApiBot>('POST', `/bots/${botId}/train`),
   createFlow: (botId: string, flow: { id: string; name: string; kind: FlowKind; active: boolean; graph: Graph }) => request<ApiFlow>('POST', `/bots/${botId}/flows`, flow),
-  saveFlow: (botId: string, flowId: string, patch: { name?: string; active?: boolean; graph?: Graph }) => request<ApiFlow>('PUT', `/bots/${botId}/flows/${flowId}`, patch),
+  saveFlow: (botId: string, flowId: string, patch: { name?: string; active?: boolean; archived?: boolean; graph?: Graph }) => request<ApiFlow>('PUT', `/bots/${botId}/flows/${flowId}`, patch),
   /** 등록 변수마다 쓰는 곳이 있는지 — 서버는 늘 「지우지 않는 쪽」으로 판정한다(글 속 같은 낱말도 쓰는 곳으로 본다) */
   contextUsage: (botId: string) => request<ContextUsage[]>('GET', `/bots/${botId}/contexts/usage`),
   /** 쓰지 않는 변수 지우기 — 쓰는 곳이 있으면 409(message 에 까닭), 목록에 없으면 404 */
@@ -135,7 +135,7 @@ type PreviewFlow = Pick<Flow, 'id' | 'name' | 'kind' | 'active' | 'graph'>;
 
 export function toClientFlow(f: ApiFlow): Flow {
   const graph = normalizeGraph(f.graph);
-  return { ...f, graph, saved: clone(graph), savedName: f.name, live: f.live ? { ...f.live, graph: normalizeGraph(f.live.graph) } : null, dirty: false };
+  return { ...f, archived: !!f.archived, graph, saved: clone(graph), savedName: f.name, live: f.live ? { ...f.live, graph: normalizeGraph(f.live.graph) } : null, dirty: false };
 }
 
 /** 화면이 쓰는 봇 모양으로 바꾼다. 스킨 · 인트로(settings)는 봇에 넣지 않고 store 의 SETTINGS 에 따로 둔다. */

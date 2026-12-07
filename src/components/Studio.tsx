@@ -101,7 +101,7 @@ export default function Studio() {
 
 function Lnb() {
   const bot = curBot();
-  const problems = bot.flows.reduce((a, f) => a + errCount(f, bot), 0), pending = untrainedCount(bot.intents);
+  const problems = bot.flows.filter((f) => !f.archived).reduce((a, f) => a + errCount(f, bot), 0), pending = untrainedCount(bot.intents);
   const badge = (k: Route) => {
     if (k === 'flows' && problems > 0) return <span className="chip err cnt" title="공개하기 전에 고쳐야 하는 오류">{problems}</span>;
     if (k === 'skin' && settingsDirty()) return <span className="chip warn cnt">저장 안 됨</span>;
