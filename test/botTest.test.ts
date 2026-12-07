@@ -52,3 +52,15 @@ test('흐름 지도: 입구 · 흐름 · 모듈 세 열, 보관 흐름은 빠지
   assert.ok(m.boxes.every((b) => b.x + MAP.w + 20 + 3 <= m.width));
   assert.ok(m.boxes.every((b) => b.x + MAP.w <= m.width));
 });
+
+/* 고칠 목록 AIB 화면 G — 「테스트 대화 시작」 창도 고객 화면처럼 대화가 끝난 뒤에도 입력을 연다 */
+import { ENDED_LINE, canType } from '@/lib/botTest';
+
+test('G. 끝 노드를 지난 테스트 대화도 입력란이 열려 있다', () => {
+  assert.equal(canType({ id: 's1', view: { ended: true } }), true, '시작 인사가 start → end 인 봇도 이어 말할 수 있다');
+  assert.equal(canType({ id: 's1', view: { ended: false } }), true);
+  assert.equal(canType({ id: '', view: null }), false, '세션을 여는 중에는 닫힘');
+  assert.equal(canType(null), false);
+  assert.match(ENDED_LINE, /이어서 말하면/);
+  assert.match(ENDED_LINE, /↻/);
+});

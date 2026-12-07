@@ -3,7 +3,7 @@
 // 봇 테스트 모드(4-F B) — 위쪽 막대(입력값 · 시작 단추), 떠 있는 테스트 창(실제 챗봇 모양), 분석 로그 창, 컨텍스트 창.
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { addExample, chat, go, settingsView } from '@/lib/actions';
-import { BT, BT_INPUT, BT_LIMITS, closeBotTest, startBotTest } from '@/lib/botTest';
+import { BT, BT_INPUT, BT_LIMITS, ENDED_LINE, canType, closeBotTest, startBotTest } from '@/lib/botTest';
 import { curBot, emit, toast } from '@/lib/store';
 import type { TestSession, ViewMessage } from '@/lib/preview';
 import { MsgView } from './Chat';
@@ -88,7 +88,7 @@ export function BotTestWindow() {
             <div className="scroll" ref={scroll}>
               {(t.view?.messages ?? []).map((m) => <Line key={m.index} t={t} m={m} who={who} bubbled={bubbled} />)}
               {t.busy && <div className="row bot"><div className="b-id"><span className="orb" aria-hidden="true" /></div><div className="bubble waiting"><span className="dots" aria-hidden="true"><i /><i /><i /></span>답을 준비하고 있어요</div></div>}
-              {t.view?.ended && <p className="sysline">대화가 끝났습니다. ↻ 로 새 대화를 엽니다.</p>}
+              {t.view?.ended && <p className="sysline">{ENDED_LINE}</p>}
               {t.error && <p className="sysline err" role="alert">{t.error}</p>}
             </div>
             <ChatBar t={t} />
@@ -126,9 +126,9 @@ function ChatBar({ t }: { t: TestSession }) {
   return (
     <div className="dock">
       <div className="inputbar">
-        <input value={text} placeholder="메시지를 입력하세요" aria-label="테스트로 보낼 말" disabled={!t!.id || t!.view?.ended}
+        <input value={text} placeholder="메시지를 입력하세요" aria-label="테스트로 보낼 말" disabled={!canType(t)}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); say(); } }} />
-        <button type="button" className="send" aria-label="보내기" disabled={!text.trim() || t!.busy} onClick={say}>➤</button>
+        <button type="button" className="send" aria-label="보내기" disabled={!text.trim() || t!.busy || !canType(t)} onClick={say}>➤</button>
       </div>
     </div>
   );
