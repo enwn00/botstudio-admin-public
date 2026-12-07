@@ -4,7 +4,7 @@
 // [편집 완료]는 노드에 넣고 닫기만 한다(서버 저장은 편집기의 [저장]). [변경 취소]는 열 때의 값으로 되돌린다.
 import { useState } from 'react';
 import { FIELD_TYPES, SAMPLE_TOOLS, apiToolOf } from '@/lib/catalog';
-import { CHECK_DEFAULTS, DATE_FORMATS, EMPTY_TEXT, FORM_LIMITS, IDV_SAVES, MASKS_BY_TYPE, PICK_TYPES, VERIFY_DEFAULTS, derivedVars, formCfgErrors, formSpec, keepVars, stepOfKeys, type FormField, type FormSpec } from '@/lib/form';
+import { CHECK_DEFAULTS, CHOICE_TYPES, DATE_FORMATS, EMPTY_TEXT, FORM_LIMITS, IDV_SAVES, MASKS_BY_TYPE, PICK_TYPES, multiRange, VERIFY_DEFAULTS, derivedVars, formCfgErrors, formSpec, keepVars, stepOfKeys, type FormField, type FormSpec } from '@/lib/form';
 import { defaultTemplate, LAYOUT_LABELS } from '@/lib/list';
 import { openFormListEdit } from '@/lib/listEdit';
 import { api, type AddressProbe, type OptionsProbe } from '@/lib/api';
@@ -46,6 +46,8 @@ export function putInStep(d: Raw, key: string, j: number) {
   syncSteps(d);
 }
 const OPS: [string, string][] = [['eq', '이 값이면'], ['ne', '이 값이 아니면'], ['in', '그중 하나면'], ['not_empty', '값이 있으면'], ['empty', '비어 있으면']];
+/** 여러 개 고르기 항목을 보는 조건 — 포함은 고른 값 단위(「re」는 「red」에 들어 있지 않다) */
+const MULTI_VIS_OPS: [string, string][] = [['contains', '고른 것 중에 있음'], ['not_contains', '고른 것 중에 없음'], ['not_empty', '하나라도 골랐으면'], ['empty', '고르지 않았으면']];
 
 export default function FormModal() {
   const f = curFlow();
@@ -120,9 +122,9 @@ export default function FormModal() {
 
 function FieldCard({ i, fl, raw, fields, set, move, remove }: { i: number; fl: FormField; raw: Raw; fields: FormField[]; set: (fn: (r: Raw) => void) => void; move: (i: number, by: number) => void; remove: (i: number) => void }) {
   const open = FM.openIdx === i;
-  const pick = PICK_TYPES.includes(fl.type);
+  const pick = CHOICE_TYPES.includes(fl.type);
   const earlierPicks = fields.slice(0, i).filter((x) => PICK_TYPES.includes(x.type));
-  const chips = [FIELD_TYPES[fl.type] ?? fl.type, fl.required ? '필수' : '', fl.visible ? '조건부' : '', fl.parent ? '상위값 연동' : '', fl.source ? 'API' : '', fl.mask ? `마스킹${fl.keepRaw ? '·원본' : ''}` : '', fl.type === 'phone_verify' ? `인증 ${fl.verify.tries}회` : '', fl.type === 'list' && fl.list ? TAP_LABELS[fl.list.tap] : ''].filter(Boolean);
+  const chips = [FIELD_TYPES[fl.type] ?? fl.type, fl.required ? '필수' : '', fl.visible ? '조건부' : '', fl.parent ? '상위값 연동' : '', fl.source ? 'API' : '', fl.mask ? `마스킹${fl.keepRaw ? '·원본' : ''}` : '', fl.type === 'phone_verify' ? `인증 ${fl.verify.tries}회` : '', fl.type === 'list' && fl.list ? TAP_LABELS[fl.list.tap] : '', fl.type === 'checkbox' ? multiChip(fl) : ''].filter(Boolean);
   const srcLabel = pick || fl.type === 'date' ? '선택지' : fl.type === 'address' ? '주소 찾기' : fl.type === 'list' ? '목록' : '';
   const tabs: [FieldTab, string][] = [['basic', '기본'], ...(srcLabel ? [['choices', srcLabel] as [FieldTab, string]] : []), ...(i > 0 ? [['link', '연동 · 조건'] as [FieldTab, string]] : [])];
   const tab = tabs.some(([k]) => k === FM.tab) ? FM.tab : 'basic';
@@ -165,7 +167,9 @@ function BasicTab({ fl, raw, set }: { fl: FormField; raw: Raw; set: (fn: (r: Raw
         <label className="f">종류
           <select className="ctl sm" value={fl.type} onChange={(e) => set((r) => {
             const t = e.target.value; r.type = t;
-            if (PICK_TYPES.includes(t) && !Array.isArray(r.options) && !Array.isArray(r.choices)) r.options = ['보기 1', '보기 2'];
+            if (CHOICE_TYPES.includes(t) && !Array.isArray(r.options) && !Array.isArray(r.choices)) r.options = ['보기 1', '보기 2'];
+            // 여러 개 고르기는 직접 입력한 보기만 — API 출처 · 개수는 그 항목에서만 쓴다
+            if (t === 'checkbox') delete r.source; else { delete r.min; delete r.max; }
             // 목록 · 본인인증은 자기 설정만 쓴다 — 다른 유형으로 바꾸면 그 설정을 뺀다(저장 검사가 「… 항목만 쓸 수 있습니다」를 내지 않게)
             if (t === 'list') { if (!r.list) r.list = newFormList(); delete r.options; delete r.choices; delete r.parent; delete r.hint; } else delete r.list;
             if (t === 'idv') { if (!r.idv) r.idv = { button: '본인인증하기', save: {} }; delete r.mask; delete r.keepRaw; delete r.required; delete r.hint; } else delete r.idv;
@@ -189,6 +193,7 @@ function BasicTab({ fl, raw, set }: { fl: FormField; raw: Raw; set: (fn: (r: Raw
       </div>
       {fl.type === 'idv' && <IdvFields fl={fl} set={set} />}
       {fl.type !== 'phone_verify' && fl.type !== 'idv' && <label className="chk"><input type="checkbox" checked={fl.required} onChange={(e) => set((r) => { r.required = e.target.checked; })} /> 필수 {fl.type === 'consent' && <span className="help">— 동의해야 낼 수 있습니다</span>}</label>}
+      {fl.type === 'checkbox' && <MultiCount fl={fl} raw={raw} set={set} />}
       {fl.type === 'text' && <label className="f" style={{ maxWidth: 200 }}>최대 글자 수<input className="ctl sm" type="number" min={1} max={FORM_LIMITS.value} value={raw.maxLength === undefined ? '' : Number(raw.maxLength)} placeholder={`${FORM_LIMITS.value}`} onChange={(e) => set((r) => { if (e.target.value === '') delete r.maxLength; else r.maxLength = Math.trunc(Number(e.target.value)); })} /></label>}
       {fl.type === 'number' && (
         <div className="lm-inline">
@@ -225,9 +230,29 @@ function BasicTab({ fl, raw, set }: { fl: FormField; raw: Raw; set: (fn: (r: Raw
       )}
       <div className="fm-vars" aria-label="저장되는 변수">
         <span className="help" style={{ fontWeight: 600 }}>저장되는 변수</span>
-        <span><code>{`{${fl.key}}`}</code> {fl.type === 'idv' ? '인증을 마치면 「예」' : fl.type === 'list' ? '고른 줄의 저장값 칸' : fl.type === 'consent' ? '예 · 아니오' : PICK_TYPES.includes(fl.type) ? '저장값' : fl.mask && !fl.keepRaw ? '가린 값' : fl.type === 'date' ? '「11/29(일)」 꼴' : '적은 값'}</span>
+        <span><code>{`{${fl.key}}`}</code> {fl.type === 'idv' ? '인증을 마치면 「예」' : fl.type === 'list' ? '고른 줄의 저장값 칸' : fl.type === 'consent' ? '예 · 아니오' : fl.type === 'checkbox' ? '고른 저장값들(쉼표로 이음, 보기 순서)' : PICK_TYPES.includes(fl.type) ? '저장값' : fl.mask && !fl.keepRaw ? '가린 값' : fl.type === 'date' ? '「11/29(일)」 꼴' : '적은 값'}</span>
         {vars.map((v) => <span key={v.key}><code>{`{${v.key}}`}</code> {v.label}</span>)}
       </div>
+    </div>
+  );
+}
+
+/** 칩 — 「2~3개」 · 「2개 이상」 · 「3개까지」 */
+function multiChip(fl: FormField): string {
+  const { min, max } = multiRange(fl);
+  return max ? (min ? (min === max ? `${min}개` : `${min}~${max}개`) : `${max}개까지`) : min > 1 ? `${min}개 이상` : '';
+}
+
+/** 여러 개 고르기의 개수 — 비우면 최소 0(필수면 1) · 최대 제한 없음 */
+function MultiCount({ fl, raw, set }: { fl: FormField; raw: Raw; set: (fn: (r: Raw) => void) => void }) {
+  const num = (k: 'min' | 'max') => (raw[k] === undefined || raw[k] === null ? '' : Number(raw[k]));
+  const put = (k: 'min' | 'max', v: string) => set((r) => { if (v === '') delete r[k]; else r[k] = Math.trunc(Number(v)); });
+  const { min, max } = multiRange(fl), n = fl.choices.length;
+  return (
+    <div className="lm-inline">
+      <label className="f">최소 개수<input className="ctl sm" type="number" min={0} max={n || FORM_LIMITS.options} value={num('min')} placeholder={fl.required ? '1' : '0'} onChange={(e) => put('min', e.target.value)} /></label>
+      <label className="f">최대 개수<input className="ctl sm" type="number" min={1} max={n || FORM_LIMITS.options} value={num('max')} placeholder="제한 없음" onChange={(e) => put('max', e.target.value)} /></label>
+      <span className="help">{max ? (min === max ? `정확히 ${min}개` : `${min}~${max}개`) : `${min}개 이상`} 고르게 합니다{fl.required ? '(필수라 최소 1개)' : '(필수가 아니면 하나도 안 골라도 됩니다)'}. 저장값에는 쉼표를 쓸 수 없습니다.</span>
     </div>
   );
 }
@@ -248,7 +273,7 @@ function ChoicesTab({ i, fl, raw, fields, set }: { i: number; fl: FormField; raw
       </div>
     );
   }
-  const origin = (
+  const origin = fl.type === 'checkbox' ? null : (
     <div className="seg" role="group" aria-label="보기 출처">
       <button type="button" aria-pressed={!fl.source} onClick={() => fl.source && set((r) => toManualChoices(r, stash))}>직접 입력</button>
       <button type="button" aria-pressed={!!fl.source} onClick={() => !fl.source && set((r) => toApiSource(r, stash))}>API 도구</button>
@@ -269,8 +294,8 @@ function ChoicesTab({ i, fl, raw, fields, set }: { i: number; fl: FormField; raw
           onChange={(e) => { FM.choiceText[i] = e.target.value; set((r) => applyChoices(r, readChoiceLines(e.target.value, parentValues))); }} />
       </label>
       {read.errors.length > 0 && <ul className="fm-errs" role="alert">{read.errors.map((e) => <li key={e.line}>{e.line}번째 줄: {e.text}</li>)}</ul>}
-      <p className="help">보기 {read.choices.length}개{read.labeled ? ` · 표시명은 {${fl.key}_label}, 저장값은 {${fl.key}}` : ` · 고른 보기가 {${fl.key}} 에`}. 틀린 줄은 지우지 않고 남겨 두며, 고칠 때까지 보기에 넣지 않습니다.</p>
-      {fl.type === 'radio' && (
+      <p className="help">보기 {read.choices.length}개{fl.type === 'checkbox' ? ` · 고른 저장값들은 {${fl.key}}(쉼표로 이음), 표시명들은 {${fl.key}_label}, 개수는 {${fl.key}_count}` : read.labeled ? ` · 표시명은 {${fl.key}_label}, 저장값은 {${fl.key}}` : ` · 고른 보기가 {${fl.key}} 에`}. 틀린 줄은 지우지 않고 남겨 두며, 고칠 때까지 보기에 넣지 않습니다.</p>
+      {(fl.type === 'radio' || fl.type === 'checkbox') && (
         <>
           <div className="seg" role="group" aria-label="버튼 배치">
             {[0, 1, 2, 3, 4].map((n) => <button key={n} type="button" aria-pressed={cols === n} onClick={() => set((r) => { if (n) r.columns = n; else delete r.columns; })}>{n ? `한 줄에 ${n}개` : '자동'}</button>)}
@@ -531,7 +556,7 @@ function LinkTab({ fl, raw, earlier, earlierPicks, set }: { fl: FormField; raw: 
   const setVis = (patch: Raw | null) => set((r) => { r.visible = patch === null ? null : { target: '', op: 'eq', value: '', ...((r.visible ?? {}) as Raw), ...patch }; });
   return (
     <div className="fm-tab">
-      {PICK_TYPES.includes(fl.type) && (
+      {CHOICE_TYPES.includes(fl.type) && (
         <label className="f">상위 항목 — 고른 상위값의 보기만 보입니다
           <select className="ctl sm" value={fl.parent} onChange={(e) => set((r) => { if (e.target.value) r.parent = e.target.value; else delete r.parent; FM.choiceText = {}; FM.stash = {}; })}>
             <option value="">없음</option>
@@ -541,7 +566,13 @@ function LinkTab({ fl, raw, earlier, earlierPicks, set }: { fl: FormField; raw: 
         </label>
       )}
       <label className="f">보이는 조건
-        <select className="ctl sm" value={fl.visible?.target ?? ''} onChange={(e) => (e.target.value ? setVis({ target: e.target.value }) : setVis(null))}>
+        <select className="ctl sm" value={fl.visible?.target ?? ''} onChange={(e) => {
+          if (!e.target.value) return setVis(null);
+          // 여러 개 고르기와 다른 항목은 쓸 수 있는 조건이 다르다 — 대상을 바꾸면 그 종류의 첫 조건으로
+          const next = earlier.find((x) => x.key === e.target.value), multi = next?.type === 'checkbox';
+          const ops = (multi ? MULTI_VIS_OPS : OPS).map(([k]) => k);
+          setVis({ target: e.target.value, ...(ops.includes(fl.visible?.op ?? '') && (fl.visible?.op !== 'in' || PICK_TYPES.includes(next?.type ?? '')) ? {} : { op: ops[0], value: '' }) });
+        }}>
           <option value="">늘 보임</option>
           {earlier.map((p) => <option key={p.key} value={p.key}>「{p.label}」이(가)</option>)}
         </select>
@@ -549,7 +580,7 @@ function LinkTab({ fl, raw, earlier, earlierPicks, set }: { fl: FormField; raw: 
       {vis && fl.visible && (
         <>
           <div className="seg" role="group" aria-label="조건">
-            {OPS.filter(([k]) => k !== 'in' || (target && PICK_TYPES.includes(target.type))).map(([k, label]) => <button key={k} type="button" aria-pressed={fl.visible!.op === k} onClick={() => setVis({ op: k, ...(k === 'in' ? { values: [] } : {}) })}>{label}</button>)}
+            {(target?.type === 'checkbox' ? MULTI_VIS_OPS : OPS).filter(([k]) => k !== 'in' || (target && PICK_TYPES.includes(target.type))).map(([k, label]) => <button key={k} type="button" aria-pressed={fl.visible!.op === k} onClick={() => setVis({ op: k, ...(k === 'in' ? { values: [] } : {}) })}>{label}</button>)}
           </div>
           {fl.visible.op === 'in' && target && (
             <div className="lm-inline">
@@ -558,8 +589,8 @@ function LinkTab({ fl, raw, earlier, earlierPicks, set }: { fl: FormField; raw: 
               ))}
             </div>
           )}
-          {(fl.visible.op === 'eq' || fl.visible.op === 'ne') && (
-            target && PICK_TYPES.includes(target.type)
+          {(fl.visible.op === 'eq' || fl.visible.op === 'ne' || fl.visible.op === 'contains' || fl.visible.op === 'not_contains') && (
+            target && CHOICE_TYPES.includes(target.type)
               ? <select className="ctl sm" value={fl.visible.value} onChange={(e) => setVis({ value: e.target.value })}><option value="">(고르세요)</option>{target.choices.map((ch) => <option key={ch.value} value={ch.value}>{ch.label}</option>)}</select>
               : <input className="ctl sm" placeholder="값" value={fl.visible.value} onChange={(e) => setVis({ value: e.target.value })} />
           )}
