@@ -4,6 +4,7 @@ import { api, normalizeFlowGraph, type FlowVersion } from './api';
 import { diffGraphs, type GraphDiff } from './graphDiff';
 import { ED, curBot, emit, flowById, toast } from './store';
 import { eulreul } from './josa';
+import { customerNameChange, customerNameDirty, customerNameToSave } from './customerName';
 import type { Graph } from './types';
 import { clone } from './util';
 
@@ -17,6 +18,8 @@ export const VS = {
   ver: null as number | null,
   /** 받아 둔 판 그래프 */
   graphs: {} as Record<number, Graph>,
+  /** 받아 둔 판의 고객용 이름 — 서버가 줄 때만 키가 있다(없으면 견주지 않는다) */
+  names: {} as Record<number, string | null>,
   /** 되돌리기 확인 중인 판 */
   confirm: null as number | null,
   busy: false,
@@ -27,8 +30,8 @@ const fail = (e: unknown) => (e instanceof Error ? e.message : '불러오지 못
 export async function openVersions(flowId: string) {
   const f = flowById(flowId), bot = curBot();
   if (!f || !bot) return;
-  Object.assign(VS, { open: true, flowId, list: [], loading: true, error: '', ver: f.live?.ver ?? null, graphs: {}, confirm: null, busy: false });
-  if (f.live) VS.graphs[f.live.ver] = f.live.graph;
+  Object.assign(VS, { open: true, flowId, list: [], loading: true, error: '', ver: f.live?.ver ?? null, graphs: {}, names: {}, confirm: null, busy: false });
+  if (f.live) { VS.graphs[f.live.ver] = f.live.graph; if (f.live.customerName !== undefined) VS.names[f.live.ver] = f.live.customerName; }
   emit();
   try { VS.list = await api.flowVersions(bot.id, flowId); } catch (e) { VS.error = fail(e); }
   VS.loading = false; emit();
@@ -43,8 +46,17 @@ export async function pickVersion(ver: number) {
   try {
     const got = await api.flowVersion(bot.id, VS.flowId, ver);
     VS.graphs[ver] = normalizeFlowGraph(got.graph);
+    if (got.customerName !== undefined) VS.names[ver] = got.customerName;
   } catch (e) { VS.error = fail(e); }
   emit();
+}
+
+/** 고른 판 → 지금 초안의 고객용 이름. 같으면 null, 판의 값을 모르면 { unknown } (초안에 값이 있을 때만) */
+export function currentNameChange(): { before: string; after: string } | { unknown: string } | null {
+  const f = flowById(VS.flowId);
+  if (!f || VS.ver === null) return null;
+  if (!(VS.ver in VS.names)) { const a = customerNameToSave(f.customerName); return a ? { unknown: a } : null; }
+  return customerNameChange(VS.names[VS.ver], f.customerName, f.name);
 }
 
 /** 고른 판 → 지금 초안의 차이. 판 그래프를 아직 못 받았으면 null */
@@ -62,7 +74,7 @@ export async function restoreVersion(ver: number) {
   try {
     const res = await api.restoreFlowVersion(bot.id, f.id, ver);
     const graph = normalizeFlowGraph(res.graph);
-    f.graph = graph; f.saved = clone(graph); f.updated = res.updated; f.dirty = gkeyName(f);
+    f.graph = graph; f.saved = clone(graph); f.updated = res.updated; f.dirty = gkeyName(f) || customerNameDirty(f);
     // 되돌린 뒤의 되돌리기(↶)가 옛 초안으로 가지 않게 편집 기록을 비운다
     ED.undo.length = 0; ED.redo.length = 0;
     VS.confirm = null; VS.open = false;

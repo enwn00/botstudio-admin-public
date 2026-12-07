@@ -12,6 +12,7 @@ import type { BotSettings } from './settings';
 import { ED, RELEASES, REV, S, SESS, SETTINGS, curBot, curFlow, emit, flowById, selNode, toast, type RightTab, type Route } from './store';
 import type { ApiTool, Bot, Entity, Flow, FlowKind, GNode, Graph, Intent, NodeType } from './types';
 import { clone, newId } from './util';
+import { customerNameDirty, customerNameToSave } from './customerName';
 import { BT, closeBotTest } from './botTest';
 import { KNOW, closeDoc, hasUnsavedDraft, saveDoc } from './knowledge';
 import { openVersions } from './versions';
@@ -320,8 +321,8 @@ export async function saveFlow(force = false) {
   try {
     const added = await registerContexts(f);
     const sent = clone(f.graph);
-    const res = await api.saveFlow(bot.id, f.id, { name: f.name, active: f.active, graph: sent, ...(force || !f.rev ? {} : { baseRev: f.rev }) });
-    f.saved = sent; f.savedName = res.name; f.updated = res.updated; f.rev = res.rev; markDirty();
+    const res = await api.saveFlow(bot.id, f.id, { name: f.name, customerName: customerNameToSave(f.customerName), active: f.active, graph: sent, ...(force || !f.rev ? {} : { baseRev: f.rev }) });
+    f.saved = sent; f.savedName = res.name; f.customerName = res.customerName ?? null; f.savedCustomerName = customerNameToSave(res.customerName); f.updated = res.updated; f.rev = res.rev; markDirty();
     const label = !f.live ? '초안 v1' : gkey(f.graph) === gkey(f.live.graph) ? '초안' : `초안 v${f.live.ver + 1}`;
     toast(`${label}${eulreul(label)} 저장했습니다.${f.live ? ` 운영 중인 v${f.live.ver}는 그대로입니다.` : ''}${added ? ` 변수 ${added}개를 함께 등록했습니다.` : ''}`);
   } catch (e) {
@@ -339,7 +340,7 @@ export async function publishFlow(flowId: string, memo: string) {
     const sent = clone(f.graph);
     const res = await api.publishFlow(bot.id, f.id, { graph: sent, memo });
     const nf = toClientFlow(res.flow);
-    f.live = nf.live; f.saved = sent; f.savedName = nf.name; f.updated = nf.updated; f.rev = nf.rev; markDirtyOf(f);
+    f.live = nf.live; f.saved = sent; f.savedName = nf.name; f.savedCustomerName = nf.savedCustomerName; f.updated = nf.updated; f.rev = nf.rev; markDirtyOf(f);
     bot.history.unshift(res.publish);
     S.modal = null;
     toast(`「${f.name}」 v${res.publish.ver}${eulreul(String(res.publish.ver))} 공개했습니다. 이제 운영 중입니다.`);
@@ -347,7 +348,7 @@ export async function publishFlow(flowId: string, memo: string) {
   } catch (e) { toast('공개하지 못했습니다: ' + message(e)); }
   S.saving = false; emit();
 }
-function markDirtyOf(f: Flow) { f.dirty = gkey(f.graph) !== gkey(f.saved) || f.name !== f.savedName; }
+function markDirtyOf(f: Flow) { f.dirty = gkey(f.graph) !== gkey(f.saved) || f.name !== f.savedName || customerNameDirty(f); }
 
 export async function leave(saveFirst: boolean) {
   const m = S.modal; if (!m || m.kind !== 'leave' || m.busy) return;
@@ -361,7 +362,7 @@ export async function leave(saveFirst: boolean) {
     // 저장하지 못했으면(서버 거절 · 검사 오류) 창을 닫지 않고 그 자리에 남는다 — 오류는 토스트 · 화면에 나온다
     if (stillUnsaved(what)) { m.error = '저장하지 못했습니다. 화면의 오류를 확인하세요.'; emit(); return; }
   } else if (what === 'flow') {
-    const f = curFlow(); if (f) { f.graph = clone(f.saved); f.name = f.savedName; f.dirty = false; }
+    const f = curFlow(); if (f) { f.graph = clone(f.saved); f.name = f.savedName; f.customerName = f.savedCustomerName || null; f.dirty = false; }
   } else if (what === 'skin') revertSettings();
   else closeDoc();
   S.modal = null; emit();
