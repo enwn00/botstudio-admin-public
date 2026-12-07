@@ -13,11 +13,14 @@ export interface Skin {
   title: string;
   showTime: boolean;
   placeholder: string;
+  /** 머리글 로고 주소(png · jpg · webp). 없으면 이름만 */
+  logo?: string;
 }
-export interface IntroMenu { icon: string; label: string; say: string }
+/** desc 는 첫 화면 바로가기의 한 줄 설명 */
+export interface IntroMenu { icon: string; label: string; say: string; desc?: string }
 /** 첫 화면 안내 카드(챗봇 페이지의 「처음이라면 이렇게 해 보세요」) — 없으면 챗봇 페이지가 기본 문구를 보이고, 비운 줄은 숨긴다 */
 export interface IntroGuide { use: boolean; title: string; flow: string; ask: string; resume: string }
-export interface Intro { use: boolean; greeting: string; highlight: string; sub: string; menus: IntroMenu[]; guide?: IntroGuide }
+export interface Intro { use: boolean; greeting: string; highlight: string; sub: string; menus: IntroMenu[]; guide?: IntroGuide; /** 첫 화면 입력창 위 예시 문장 한 줄 — 누르면 그대로 보낸다 */ example?: string }
 /** 스킨 · 인트로와 관리자가 등록한 API 도구(API 도구 화면에서 따로 저장) */
 export interface BotSettings { skin: Skin; intro: Intro; tools?: ApiTool[] }
 
@@ -125,4 +128,19 @@ export function contrastWarnings(skin: Skin): string[] {
     .map(([name, fg, bg, min]) => ({ name, min, ratio: contrast(skin[fg], skin[bg]) }))
     .filter((p) => p.ratio > 0 && p.ratio < p.min)
     .map((p) => `${p.name}: 글자와 배경의 대비가 ${p.ratio.toFixed(1)}:1 입니다. ${p.min}:1 이상이어야 읽기 편합니다.`);
+}
+
+/** 바로가기 설명 · 예시 문장의 글자 수 한도 */
+export const MENU_DESC_MAX = 16;
+export const EXAMPLE_MAX = 40;
+/** 예전 기본 입력창 안내 글 — 이 값이면 고객 화면은 「{봇 이름}에게 물어보세요」로 보인다 */
+export const OLD_PLACEHOLDER = '궁금하신 내용을 입력해 주세요';
+
+/** 로고 주소 검사 — 비우면 이름만. http(s) 주소나 이 사이트 경로이고 png · jpg · webp 여야 한다 */
+export function logoError(url?: string): string {
+  const u = (url ?? '').trim();
+  if (!u) return '';
+  if (!/^(https?:\/\/|\/(?!\/))\S+$/.test(u)) return 'http(s) 주소나 / 로 시작하는 경로를 넣어 주세요.';
+  if (!/\.(png|jpe?g|webp)(\?\S*)?$/i.test(u)) return 'png · jpg · webp 파일만 쓸 수 있습니다.';
+  return '';
 }

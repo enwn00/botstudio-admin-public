@@ -227,46 +227,29 @@ button.metric:hover { border-color: var(--brand); }
 .colorf input[type="color"] { flex: none; width: 36px; height: 36px; padding: 2px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--surface); cursor: pointer; }
 .colorf .ctl { width: 108px; font-family: var(--mono); font-size: 13.5px; }
 .mrows { display: grid; gap: 8px; width: 100%; }
-.mrow { display: grid; grid-template-columns: 128px minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 8px; align-items: center; }
+.mrow { display: grid; grid-template-columns: 128px minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .mrow.head { color: var(--muted); font-size: 13px; font-weight: 600; }
 .mrow .mini { display: flex; gap: 4px; }
+/* 스킨 미리보기 — 고객 화면과 같은 chatskin.css(.cs)로 그린다. 여기는 틀 크기와 바탕 번짐만 */
+.pv3 { height: 640px; border-radius: 28px; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); border: 1px solid var(--line);
+  background: radial-gradient(120% 30% at 85% 0%, var(--acc-glow) 0%, transparent 70%), var(--page); }
+.pv3.home { background: radial-gradient(120% 55% at 85% 0%, var(--acc-glow) 0%, transparent 62%), radial-gradient(90% 45% at 0% 8%, color-mix(in srgb, var(--acc) 16%, #FFFFFF) 0%, transparent 60%), var(--page); }
+.pv3 .sheet { background: transparent; }
+.pv3 .scroll { overflow: hidden; }
+.pv3 .stage { padding: 14px 0 10px; }
+/* 강조색 자동 값 */
+.autov { display: grid; gap: 6px; padding: 10px 12px; border-radius: 10px; background: var(--surface-3); font-size: 13px; color: var(--ink-2); }
+.autov div { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.autov i { width: 16px; height: 16px; border-radius: 4px; border: 1px solid rgb(0 0 0 / 12%); flex: none; }
+.autov code { font-family: var(--mono); }
+details.adv > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; padding: 12px 0; }
+details.adv > summary small { font-weight: 400; color: var(--muted); margin-left: 6px; }
+details.adv[open] { padding-bottom: 12px; }
+details.adv .sv { display: grid; gap: 12px; }
 .pvwrap { position: sticky; top: 20px; display: grid; gap: 10px; }
 .pvwrap > .cap { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--ink-2); font-size: 13.5px; font-weight: 600; }
 /* 미리보기는 챗봇 페이지(botstudio-chat)의 모양을 줄여 그린 것 — 관리자 화면이 어두워도 고객 화면 색 그대로 보여 준다 */
-.pv { height: 640px; border-radius: 22px; overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--pv-header-bg); color: #16191D; font-size: var(--pv-fs); line-height: 1.55; box-shadow: var(--shadow-pop); }
-.pv-band { height: 44px; padding: 0 18px 6px; display: flex; align-items: center; color: var(--pv-header-fg); font-weight: 700; font-size: 15px; }
-.pv-sheet { min-height: 0; background: var(--pv-sheet-bg); border-radius: 22px 22px 0 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
-.pv-scroll { overflow-y: auto; padding: 14px 18px 18px; display: grid; grid-auto-rows: max-content; gap: 14px; align-content: start; }
-.pv-date { justify-self: center; padding: 3px 14px; border-radius: 999px; background: #EEF1F4; color: #68727D; font-size: 12.5px; }
-.pv-hello { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 4px 0; }
-.pv-hello .big { font-size: 20px; font-weight: 700; line-height: 1.5; letter-spacing: -.015em; }
-.pv-hello .big em { font-style: normal; color: var(--pv-brand); }
-.pv-hello .sub { margin-top: 2px; font-size: 16px; font-weight: 600; line-height: 1.6; color: #98A2AC; }
-.pv-hello svg { flex: none; }
-.pv-menus { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.pv-menus span { display: flex; align-items: center; gap: 9px; min-height: 48px; padding: 8px 12px; border: 1px solid #C9D0D7; border-radius: 10px; background: var(--pv-sheet-bg); font-size: 15px; }
-.pv-menus span svg { color: var(--pv-brand); flex: none; }
 /* 안내 카드 — 챗봇 페이지 .tryguide 와 같은 모양 */
-.pv-guide { display: grid; gap: 8px; padding: 12px 14px; border: 1px dashed color-mix(in srgb, var(--pv-brand) 45%, #E4E8EC); border-radius: var(--pv-radius); background: color-mix(in srgb, var(--pv-brand) 4%, var(--pv-sheet-bg)); }
-.pv-guide .tg-title { font-size: 14px; font-weight: 700; color: var(--pv-brand); }
-.pv-guide ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
-.pv-guide li { font-size: 14px; }
-.pv-guide li b, .pv-guide li span { display: block; }
-.pv-guide li::marker { color: var(--pv-brand); font-weight: 700; }
-.pv-guide li span { margin-top: 2px; color: #68727D; font-size: 13.5px; line-height: 1.5; }
-.pv-guide li i { display: block; width: fit-content; max-width: 100%; margin-top: 3px; padding: 4px 12px; border: 1px solid var(--pv-brand); border-radius: 999px; background: var(--pv-sheet-bg); color: var(--pv-brand); font-style: normal; font-size: 13.5px; }
-.pv-me { display: grid; grid-template-columns: 1fr auto; align-items: end; justify-items: end; column-gap: 8px; }
-.pv-me small { color: #98A2AC; font-size: 13px; padding-bottom: 5px; }
-.pv-me div { max-width: 280px; padding: 7px 15px; border-radius: 18px 6px 18px 18px; background: var(--pv-me-bg); color: var(--pv-me-fg); font-weight: 600; }
-.pv-bot { display: grid; gap: 6px; justify-items: start; }
-.pv-bid { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--pv-bot-fg); }
-.pv-bot.doc > div:not(.pv-bid) { padding: 0 2px; background: none; line-height: 1.7; }
-.pv-bot > div:not(.pv-bid) { width: 100%; padding: 14px 18px; border-radius: var(--pv-radius); background: var(--pv-bot-bg); color: var(--pv-bot-fg); }
-.pv-dock { padding: 8px 14px 12px; display: grid; gap: 8px; border-top: 1px solid #E4E8EC; background: var(--pv-sheet-bg); }
-.pv-quick { display: flex; justify-content: flex-end; gap: 8px; }
-.pv-quick span { height: 34px; padding: 0 12px; border: 1px solid #C9D0D7; border-radius: 8px; font-size: 14px; display: inline-flex; align-items: center; gap: 5px; }
-.pv-quick span:first-child { color: var(--pv-brand); }
-.pv-input { display: flex; align-items: center; height: 50px; padding: 0 18px; border: 2px solid var(--pv-brand); border-radius: 999px; background: #fff; color: #98A2AC; font-size: 15px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 /* ── 모달 · 알림 ── */
 .modal-back { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; background: rgb(20 22 30 / 50%); }
