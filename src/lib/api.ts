@@ -46,6 +46,14 @@ export function xsrfTokenFrom(cookie: string): string {
   try { return decodeURIComponent(found.slice('XSRF-TOKEN='.length)); } catch { return ''; }
 }
 
+/** 서버 내부 원문(SQL · 예외 · 접속 정보)으로 보이는 표시 — 화면에 그대로 내지 않는다 */
+const RAW_SERVER = /SQLSTATE|Exception|Stack trace|\bselect\s+\*|\binsert\s+into\b|\bupdate\s+`|Host:|PDO|Illuminate\\|vendor\/|\.php\b/i;
+export const SERVER_TROUBLE = '서버에 잠시 문제가 있어 처리하지 못했습니다. 잠시 뒤 다시 해 주세요.';
+/** 서버가 준 오류 문장을 화면에 낼 문장으로 — 개발 설정에서 붙는 예외 원문(SQLSTATE · 세션 id 등)은 일반 문장으로 바꾼다 */
+export function plainServerError(text: string, debug = false): string {
+  return debug || RAW_SERVER.test(text) ? SERVER_TROUBLE : text;
+}
+
 let onUnauthorized: () => void = () => {};
 /** 로그인이 풀렸을 때(401) 부를 것을 정한다 — 화면이 로그인 화면으로 돌아가게 */
 export const setUnauthorizedHandler = (handler: () => void) => { onUnauthorized = handler; };
@@ -70,7 +78,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (!res.ok) {
     const errors = json?.errors ? Object.values(json.errors as Record<string, string[]>).flat() : [];
     // 상태 코드를 붙여 던진다 — 부르는 쪽이 「키가 없어 쓸 수 없음(503)」 같은 경우를 가를 수 있게
-    throw Object.assign(new Error(errors.length ? errors.join(' / ') : json?.message || `요청 실패(${res.status})`), { status: res.status });
+    const text = errors.length ? errors.join(' / ') : json?.message || `요청 실패(${res.status})`;
+    throw Object.assign(new Error(plainServerError(text, !!json?.exception)), { status: res.status });
   }
   return json.data as T;
 }
