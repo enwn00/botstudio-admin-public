@@ -92,7 +92,7 @@ export default function Studio() {
         {readOnly && <span className="chip warn ro" role="status" title="둘러보기와 테스트 대화는 됩니다. 저장 · 공개 · 삭제는 서버가 받지 않습니다"><Icon name="info" size={14} />읽기 전용 데모<span className="more"> · 저장 · 공개는 되지 않습니다</span></span>}
         <div className="gnb-tools">
           {inBot && bot && <a className="btn sm" href={chatUrl(bot.id)} target="_blank" rel="noreferrer" title="공개된 버전으로 대화하는 고객 화면을 새 창으로 엽니다"><Icon name="external" size={16} /><span className="txt">챗봇 페이지 열기</span></a>}
-          {inBot && <button type="button" className="btn sm pri" onClick={() => go('release')} title="테스트 · 배포 화면에서 공개합니다">공개</button>}
+          {inBot && <button type="button" className="btn sm pri" onClick={() => go('release')} title="테스트 · 배포 화면으로 갑니다 — 시나리오별 공개는 거기서 합니다"><Icon name="rocket" size={16} /><span className="txt">테스트 · 배포</span></button>}
           <button type="button" className="iconbtn" onClick={toggleTheme} aria-label="밝게 · 어둡게 바꾸기" title="밝게 · 어둡게 바꾸기"><Icon name="sun" /></button>
           {AUTH.user && <span className="who" title={AUTH.user.email}>{AUTH.user.name}</span>}
           {AUTH.user && <button type="button" className="btn sm ghost" onClick={() => guardLeave(() => void logout())}>로그아웃</button>}

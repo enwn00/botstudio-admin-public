@@ -413,8 +413,8 @@ function KnowledgePage() {
               <label className="f">본문(마크다운)<textarea className="ctl mono" rows={16} value={KNOW.draft.body} onChange={(e) => { KNOW.draft.body = e.target.value; emit(); }} /></label>
               <p className="help">#, ##, ### 제목마다 한 조각이 되고, 근거는 「{KNOW.draft.title || '제목'} › 소제목」으로 보입니다. 저장한 초안은 테스트 탭과 검색 시험에서 바로 쓰이고, 고객에게는 [공개]해야 나갑니다.</p>
               <div className="rowline">
-                <button className="btn" disabled={KNOW.busy || !draftChanged()} onClick={() => void saveDoc()}>저장</button>
-                <button className="btn pri" disabled={KNOW.busy || (!!doc?.live && !doc.dirty && !draftChanged())} onClick={() => void publishDoc()}>{KNOW.busy ? '처리 중…' : '공개'}</button>
+                <button className="btn" disabled={KNOW.busy || !draftChanged()} title={!KNOW.busy && !draftChanged() ? '바뀐 것이 없습니다' : undefined} onClick={() => void saveDoc()}>저장</button>
+                <button className="btn pri" disabled={KNOW.busy || (!!doc?.live && !doc.dirty && !draftChanged())} title={!KNOW.busy && !!doc?.live && !doc.dirty && !draftChanged() ? '공개본과 같아 공개할 것이 없습니다' : undefined} onClick={() => void publishDoc()}>{KNOW.busy ? '처리 중…' : '공개'}</button>
                 <button className="btn ghost" onClick={() => guardDoc(closeDoc)}>닫기</button>
                 <span className="sp" />
                 {open !== '+' && <button className="btn danger" disabled={KNOW.busy} onClick={() => { if (deleteDocOk()) void deleteDoc(); }}>지우기</button>}
@@ -482,7 +482,7 @@ function ReleasePage() {
                 <td>{f.live ? <>v{f.live.ver} <small>{f.live.at}</small></> : <small>없음</small>}</td>
                 <td><span className="rowline">{changed ? <span className="chip brand">v{f.live ? f.live.ver + 1 : 1}</span> : <small>운영과 같음</small>}{f.dirty && <span className="chip warn">저장 안 됨</span>}</span></td>
                 <td className="num">{e ? <span className="tag-err">{e}</span> : '0'}</td>
-                <td className="num" style={{ whiteSpace: 'nowrap' }}><button className="btn xs" onClick={() => go('editor', f.id)}>열기</button> <button className="btn xs pri" disabled={!changed} onClick={() => { S.modal = { kind: 'publish', flow: f.id, memo: '' }; emit(); }}>공개</button></td>
+                <td className="num" style={{ whiteSpace: 'nowrap' }}><button className="btn xs" onClick={() => go('editor', f.id)}>열기</button> <button className="btn xs pri" disabled={!changed} title={changed ? undefined : '운영 중인 버전과 같아 공개할 것이 없습니다'} onClick={() => { S.modal = { kind: 'publish', flow: f.id, memo: '' }; emit(); }}>공개</button></td>
               </tr>
             );
           })}
@@ -492,7 +492,7 @@ function ReleasePage() {
         <div className="card">
           <h3>평가 세트 <span className="chip">{bot.evals.length}문장</span>{rate !== null && <span className={'chip ' + (rate >= 90 ? 'ok' : 'warn')}>정답률 {rate}%</span>}</h3>
           <p>고객 문장이 기대한 곳(인텐트 · 문서 · 상담사 · 근거 없음)으로 가는지 봅니다. 공개 조건: 오류 0건, 정답률 90% 이상.</p>
-          <div><button className="btn pri" onClick={() => void runEval().then((ok) => { if (ok) { S.toast = { text: '평가를 돌렸습니다', key: Date.now() }; emit(); } })}>평가 실행</button></div>
+          <div className="rowline"><button className="btn pri" disabled={!bot.evals.length} title={bot.evals.length ? undefined : '평가 문장이 없어 돌릴 것이 없습니다'} onClick={() => void runEval().then((ok) => { if (ok) { S.toast = { text: '평가를 돌렸습니다', key: Date.now() }; emit(); } })}>평가 실행</button>{!bot.evals.length && <small className="help">평가 문장을 먼저 넣으세요.</small>}</div>
           {res && (
             <table className="out"><thead><tr><th>문장</th><th>기대</th><th>결과</th></tr></thead><tbody>
               {res.map((x) => (
