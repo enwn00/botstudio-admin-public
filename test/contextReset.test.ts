@@ -4,13 +4,15 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { GB } from '@/lib/graph';
-import { ctxNodeErrors, setLines } from '@/lib/rules';
+import { ctxNodeErrors, setLines, startSlotWarning } from '@/lib/rules';
 import { renamePlaces, renameUses } from '@/lib/renameRefs';
 import type { Bot, Flow, GNode } from '@/lib/types';
 
 test('검사 — 저장 막는 오류의 사례 파일(set-rules.json)이 대화 실행 서비스 · 설계 서비스와 같은 문장', () => {
   const { cases } = JSON.parse(readFileSync(path.join(import.meta.dirname, 'fixtures', 'set-rules.json'), 'utf8')) as { cases: { name: string; node: Pick<GNode, 'type' | 'cfg' | 'clear'>; errors: string[] }[] };
   for (const c of cases) assert.deepEqual(ctxNodeErrors(c.node, '「T」'), c.errors, c.name);
+  const { startSlots } = JSON.parse(readFileSync(path.join(import.meta.dirname, 'fixtures', 'set-rules.json'), 'utf8')) as { startSlots: { name: string; node: Pick<GNode, 'type' | 'clear'>; slots: string[]; warning: string | null }[] };
+  for (const c of startSlots) assert.equal(startSlotWarning(c.node, '「T」', c.slots), c.warning, c.name);
 });
 
 test('옛 모양 { key, value } 는 값 넣기 한 줄로 읽는다', () => {
