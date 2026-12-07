@@ -94,6 +94,13 @@ export function isLivePlan(run: AbRun, seq: number): boolean {
 /** 한 바퀴가 끝난 실행 — 멈췄거나, 끝 보고를 내고 이어 말하기를 기다리는 것. 다음 요청은 새 실행으로 보내고 [멈추기]는 숨긴다 */
 export const isDone = (run: AbRun | null): boolean => !run || run.status === 'ended' || (run.status === 'waiting' && run.waitingFor === 'reply' && !!run.report);
 
+/** 끝 보고 머리 — 다 끝난 실행은 「다 만들었습니다」, 멈추기를 누른 실행은 「멈췄습니다」, 한도 · 오류로 선 실행은 「중간에 멈췄습니다」 */
+export function reportTitle(run: Pick<AbRun, 'stop'> | null): string {
+  const reason = run?.stop?.reason;
+  if (!reason || reason === 'done' || reason === 'waiting') return '다 만들었습니다';
+  return reason === 'cancelled' ? '멈췄습니다' : '중간에 멈췄습니다';
+}
+
 /** 평가 한 줄 — 「1 / 3 맞음 · 33%」. rate 는 이미 % 다(두 번 곱하지 않는다) */
 export function evalLine(ev: { total: number; correct: number; rate: number | null }): { text: string; tone: 'ok' | 'warn' | 'err' | '' } {
   const rate = ev.rate ?? (ev.total ? Math.round((ev.correct / ev.total) * 100) : null);
