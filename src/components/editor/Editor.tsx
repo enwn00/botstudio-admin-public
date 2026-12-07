@@ -8,6 +8,7 @@ import { gkey, versionLabel } from '@/lib/graph';
 import { kindLabel, kindTone } from '@/lib/labels';
 import { errCount, warnCount } from '@/lib/rules';
 import { ED, S, curBot, curFlow, emit, type RightTab } from '@/lib/store';
+import { openVersions } from '@/lib/versions';
 import Canvas from './Canvas';
 import Inspector from './Inspector';
 import ListModal from './ListModal';
@@ -68,6 +69,7 @@ export default function Editor() {
         <button className="btn sm mark" onClick={() => tab('ai')} title="문장으로 시나리오를 만들거나 고칩니다">말로 만들기</button>
         <button className="btn sm" onClick={() => { S.modal = { kind: 'export' }; emit(); }} title="이 시나리오를 JSON으로 내보냅니다">내보내기</button>
         <button className="btn sm" onClick={() => tab('test')}>테스트</button>
+        <button className="btn sm" onClick={() => void openVersions(f.id)} title="공개한 판과 지금 초안을 견주고, 이전 판으로 되돌립니다">판 비교</button>
         <button className="btn sm" onClick={() => void saveFlow()} disabled={S.saving || !f.dirty} title={f.dirty ? undefined : '저장된 그대로라 저장할 것이 없습니다'}>{S.saving ? '저장 중…' : '저장'}</button>
         <button className="btn sm pri" disabled={same} title={same ? '운영 중인 버전과 같아 공개할 것이 없습니다' : '이 시나리오를 공개합니다'} onClick={() => { S.modal = { kind: 'publish', flow: f.id, memo: '' }; emit(); }}>공개</button>
       </div>
