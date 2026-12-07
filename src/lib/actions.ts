@@ -14,6 +14,7 @@ import type { ApiTool, Entity, Flow, FlowKind, GNode, Graph, Intent, NodeType } 
 import { clone, newId } from './util';
 import { BT, closeBotTest } from './botTest';
 import { KNOW, closeDoc, hasUnsavedDraft, saveDoc } from './knowledge';
+import { openVersions } from './versions';
 import { lastBot, parsePath, pathOf, rememberBot } from './url';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -89,7 +90,7 @@ function goNow(route: Route, flowId?: string) {
 }
 
 /** 주소대로 화면을 연다 — 처음 열 때(first)는 묻지 않고 그 자리로, 뒤로 · 앞으로 가기는 저장 안 한 변경이 있으면 먼저 묻는다 */
-export function openPath(path: string, first: boolean) {
+export function openPath(path: string, first: boolean, search = '') {
   const p = parsePath(path);
   const bot = p?.botId ? S.bots.find((b) => b.id === p.botId) : undefined;
   let place = p;
@@ -100,9 +101,16 @@ export function openPath(path: string, first: boolean) {
   const apply = () => {
     if (to.botId && to.botId !== S.botId) switchBot(to.botId);
     goNow(to.route, to.flowId);
+    // ?versions=1 — 그 시나리오의 판 비교 창까지 연다(AI 봇 만들기 끝 보고의 링크)
+    if (to.route === 'editor' && to.flowId && new URLSearchParams(search).get('versions') === '1') void openVersions(to.flowId);
   };
   if (first) { apply(); const want = pathOf({ route: S.route, botId: S.botId, flowId: S.flowId ?? undefined }); if (want !== window.location.pathname) window.history.replaceState(null, '', want); }
   else guardLeave(apply);
+}
+/** 화면 안 링크(「/b/봇/flows/키?versions=1」 같은 것)를 연다 — 뒤로 가기 기록은 Studio 가 쌓는다 */
+export function openLink(link: string) {
+  const u = new URL(link, window.location.origin);
+  openPath(u.pathname, false, u.search);
 }
 /** 지금 화면의 주소 */
 export const currentPath = () => pathOf({ route: S.route, botId: S.botId, flowId: S.flowId ?? undefined });

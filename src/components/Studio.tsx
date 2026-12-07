@@ -71,7 +71,7 @@ export default function Studio() {
   const placed = useRef(false);
   useEffect(() => {
     if (!ready) return;
-    if (!placed.current) { placed.current = true; openPath(window.location.pathname, true); return; }
+    if (!placed.current) { placed.current = true; openPath(window.location.pathname, true, window.location.search); return; }
     const want = currentPath();
     if (want !== window.location.pathname) window.history.pushState(null, '', want);
   });
