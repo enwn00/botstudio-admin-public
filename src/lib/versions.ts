@@ -85,7 +85,13 @@ export async function restoreVersion(ver: number) {
   try {
     const res = await api.restoreFlowVersion(bot.id, f.id, ver);
     const graph = normalizeFlowGraph(res.graph);
-    f.graph = graph; f.saved = clone(graph); f.updated = res.updated; f.dirty = gkeyName(f) || customerNameDirty(f);
+    // 서버가 되돌린 초안 전체(그래프 · 이름 · 고객용 이름 · 판)를 그대로 받는다 — 저장하지 않은 고침은 사라진다(확인 창이 알린다).
+    // 고객용 이름 · rev 를 옛 값으로 두면 다음 저장이 되돌린 이름을 말없이 덮거나 저장 충돌이 난다
+    f.graph = graph; f.saved = clone(graph); f.updated = res.updated;
+    f.name = res.name; f.savedName = res.name;
+    f.customerName = res.customerName ?? null; f.savedCustomerName = customerNameToSave(res.customerName);
+    if (res.rev) f.rev = res.rev;
+    f.dirty = gkeyName(f) || customerNameDirty(f);
     // 되돌린 뒤의 되돌리기(↶)가 옛 초안으로 가지 않게 편집 기록을 비운다
     ED.undo.length = 0; ED.redo.length = 0;
     VS.confirm = null; VS.open = false;
