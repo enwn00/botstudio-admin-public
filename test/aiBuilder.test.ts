@@ -1,7 +1,7 @@
 // AI 봇 만들기 대화 창(lib/aiBuilder.ts) — 진행 줄 붙이기 · 계획 카드 단추 자리 · 수 한 줄.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { countsLine, isLivePlan, mergeEvents, mergeRun, reportTitle, type AbEvent, type AbRun } from '@/lib/aiBuilder';
+import { countsLine, isLivePlan, mergeEvents, mergeRun, reportTitle, stopLine, type AbEvent, type AbRun } from '@/lib/aiBuilder';
 
 const ev = (seq: number, type: 'assistant' | 'plan' = 'assistant'): AbEvent => (type === 'plan'
   ? { seq, at: '', type, plan: { summary: '', items: [], counts: {} } }
@@ -72,4 +72,12 @@ test('끝 보고 머리 — 멈춘 실행은 「다 만들었습니다」가 아
   assert.equal(reportTitle({ stop: null }), '다 만들었습니다');
   assert.equal(reportTitle({ stop: { reason: 'cancelled', message: '' } }), '멈췄습니다');
   assert.equal(reportTitle({ stop: { reason: 'token_limit', message: '' } }), '중간에 멈췄습니다');
+});
+
+test('멈춤 줄 — 저장한 것이 없으면 「이미 저장한 초안」 뒷말을 붙이지 않는다(AIB L)', () => {
+  const stop = { reason: 'cancelled', message: '멈췄습니다.' };
+  assert.equal(stopLine({ stop, saved: false }), '멈췄습니다.');
+  assert.equal(stopLine({ stop, saved: true }), '멈췄습니다. — 이미 저장한 초안은 남아 있습니다.');
+  assert.equal(stopLine({ stop }), '멈췄습니다. — 이미 저장한 초안은 남아 있습니다.');
+  assert.equal(stopLine({ stop: { reason: 'limit', message: '' }, saved: true }), '멈췄습니다');
 });

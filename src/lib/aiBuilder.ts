@@ -28,7 +28,7 @@ export type AbEvent = { seq: number; at: string } & (
   | { type: 'tool'; tool: string; ok: boolean; line: string }
   | { type: 'waiting'; for: 'confirm' | 'reply' }
   | { type: 'report'; report: AbReport }
-  | { type: 'stopped'; stop: AbStop }
+  | { type: 'stopped'; stop: AbStop; saved?: boolean }
 );
 export interface AbRun {
   id: string; botId: string; mode: string; modeLabel?: string;
@@ -259,3 +259,9 @@ export async function addMaterial(m: File | { type: 'url'; url: string } | { typ
   finally { AB.adding = false; emit(); }
 }
 export function dropMaterial(docKey: string) { AB.materials = AB.materials.filter((m) => m.docKey !== docKey); emit(); }
+
+/** 멈춤 줄 — 「이미 저장한 초안은 남아 있습니다」는 사용자가 멈췄고 저장한 것이 있을 때만(AIB L). saved 가 없는 옛 기록은 지금처럼 붙인다 */
+export function stopLine(e: { stop: AbStop; saved?: boolean }): string {
+  const head = e.stop.message || '멈췄습니다';
+  return e.stop.reason === 'cancelled' && e.saved !== false ? `${head} — 이미 저장한 초안은 남아 있습니다.` : head;
+}
