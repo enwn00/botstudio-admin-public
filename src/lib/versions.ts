@@ -3,6 +3,7 @@
 import { api, normalizeFlowGraph, type FlowVersion } from './api';
 import { diffGraphs, type GraphDiff } from './graphDiff';
 import { ED, curBot, emit, flowById, toast } from './store';
+import { eulreul } from './josa';
 import type { Graph } from './types';
 import { clone } from './util';
 
@@ -65,7 +66,7 @@ export async function restoreVersion(ver: number) {
     // 되돌린 뒤의 되돌리기(↶)가 옛 초안으로 가지 않게 편집 기록을 비운다
     ED.undo.length = 0; ED.redo.length = 0;
     VS.confirm = null; VS.open = false;
-    toast(`v${ver}을 초안으로 되돌렸습니다. 운영 버전은 그대로입니다 — 확인한 뒤 [공개]하면 나갑니다.`);
+    toast(`v${ver}${eulreul(ver)} 초안으로 되돌렸습니다. 운영 버전은 그대로입니다 — 확인한 뒤 [공개]하면 나갑니다.`);
   } catch (e) { VS.error = fail(e); }
   VS.busy = false; emit();
 }

@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
 import './versions.css';
 import type { GraphDiff, NodeChange } from '@/lib/graphDiff';
 import { emit, flowById, useStudio } from '@/lib/store';
+import { eulreul, euro } from '@/lib/josa';
 import { VS, closeVersions, currentDiff, pickVersion, restoreVersion } from '@/lib/versions';
 
 function NodeList({ title, tone, rows, fields }: { title: string; tone: 'ok' | 'err' | 'warn'; rows: NodeChange[]; fields?: boolean }) {
@@ -100,15 +101,15 @@ export default function VersionModal() {
         <div className="modal-f">
           {confirming ? (
             <div className="vd-confirm" role="alertdialog" aria-labelledby="vd-confirm-text">
-              <p id="vd-confirm-text">v{VS.confirm}을 초안으로 되돌릴까요? 지금 초안{f.dirty ? '과 저장하지 않은 고침' : ''}은 사라집니다. 운영 버전은 그대로이고, 다시 공개해야 고객에게 나갑니다.</p>
+              <p id="vd-confirm-text">v{VS.confirm}{eulreul(VS.confirm!)} 초안으로 되돌릴까요? 지금 초안{f.dirty ? '과 저장하지 않은 고침' : ''}은 사라집니다. 운영 버전은 그대로이고, 다시 공개해야 고객에게 나갑니다.</p>
               <button className="btn ghost" disabled={VS.busy} onClick={() => { VS.confirm = null; emit(); }}>취소</button>
-              <button className="btn danger" disabled={VS.busy} aria-busy={VS.busy} onClick={() => void restoreVersion(VS.confirm!)}>{VS.busy ? '되돌리는 중…' : `v${VS.confirm}으로 되돌리기`}</button>
+              <button className="btn danger" disabled={VS.busy} aria-busy={VS.busy} onClick={() => void restoreVersion(VS.confirm!)}>{VS.busy ? '되돌리는 중…' : `v${VS.confirm}${euro(VS.confirm!)} 되돌리기`}</button>
             </div>
           ) : (
             <>
               <button className="btn ghost" onClick={closeVersions}>닫기</button>
               <button className="btn" disabled={!picked || !picked.hasGraph || !d || d.same} title={d?.same ? '지금 초안과 같아 되돌릴 것이 없습니다' : undefined}
-                onClick={() => { if (picked) { VS.confirm = picked.ver; emit(); } }}>{picked ? `v${picked.ver}을 초안으로 되돌리기` : '판을 고르세요'}</button>
+                onClick={() => { if (picked) { VS.confirm = picked.ver; emit(); } }}>{picked ? `v${picked.ver}${eulreul(picked.ver)} 초안으로 되돌리기` : '판을 고르세요'}</button>
             </>
           )}
         </div>
