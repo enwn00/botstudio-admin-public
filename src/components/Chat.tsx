@@ -32,7 +32,7 @@ export function ChatLog({ t }: { t: TestSession }) {
   );
 }
 
-function MsgView({ t, m }: { t: TestSession; m: ViewMessage }) {
+export function MsgView({ t, m }: { t: TestSession; m: ViewMessage }) {
   const w = t.view?.wait;
   switch (m.type) {
     case 'user': return <div className="me">{m.text}</div>;

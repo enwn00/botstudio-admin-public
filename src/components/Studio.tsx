@@ -16,6 +16,7 @@ import { Page } from './pages';
 import RefsTab from './RefsTab';
 import Toast from './Toast';
 import { CommandPalette } from './CommandPalette';
+import { BotTestWindow } from './BotTest';
 
 /** 왼쪽 메뉴 — [묶음 이름, [화면, 이름, 아이콘][]] */
 const NAV: [string, [Route, string, string][]][] = [
@@ -94,6 +95,7 @@ export default function Studio() {
       <Modals />
       <Toast />
       <CommandPalette menus={NAV} hasBot={!!bot} />
+      {bot && <BotTestWindow />}
       <BackendSwitch />
     </div>
   );
