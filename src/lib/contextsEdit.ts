@@ -1,6 +1,6 @@
 // 변수 화면의 「쓰지 않는 변수 지우기」 — 쓰는 곳 판정은 서버가 한다(GET contexts/usage). 지우기 전에 한 번 묻고, 서버가 막으면(409) 그 문장을 그대로 보인다.
 import { api, type ContextUsage } from './api';
-import { S, curBot, emit, toast } from './store';
+import { REV, S, curBot, emit, toast } from './store';
 
 export const CX = {
   /** 봇마다 받은 쓰임(이름 → 쓰임). 아직 받지 않았으면 없음 */
@@ -50,6 +50,8 @@ export async function deleteContext(name: string) {
   try {
     const res = await api.deleteContext(bot.id, name);
     bot.contexts = res.contexts;
+    // 지우면 변수 목록의 판이 바뀐다 — 다음 저장이 낡은 판으로 막히지 않게 받아 둔다
+    if (res.contextsRev !== undefined) REV.contexts[bot.id] = res.contextsRev;
     toast(`「${name}」 변수를 지웠습니다`);
     await loadContextUsage(bot.id);
   } catch (e) {

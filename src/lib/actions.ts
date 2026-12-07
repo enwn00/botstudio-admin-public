@@ -1,7 +1,7 @@
 // 화면에서 부르는 동작. 시나리오 편집은 화면에서만 바뀌고, [저장]·[공개]·흐름 추가·삭제·봇 설정은 서버(botstudio-api)로 보낸다.
 import { freeSpot } from './placement';
 import { AI_RECIPES, READ_LINE, applyAiAnswer, applyAiFix } from './ai';
-import { api, toClientBot, toClientFlow } from './api';
+import { api, toClientBot, toClientFlow, type ApiBot } from './api';
 import { TYPES, allParts, defaultCfg, portsOf } from './catalog';
 import { GB, NODE_W, TEMPLATES, autoLayout, gkey, nodeHeight, normalizeGraph, setEdge, edgeFrom, startOf, systemFlowPayloads, type NewFlowPayload } from './graph';
 import { eulreul, eunneun } from './josa';
@@ -9,8 +9,8 @@ import { classifyNow, expectOk, loadTestAddress, loadTestOptions, sendTest, star
 import { allVars, botVarUsage, isRegistered } from './rules';
 import { RN, currentRename, renameUses, resetRenameTrack, trackRename } from './renameRefs';
 import type { BotSettings } from './settings';
-import { ED, RELEASES, S, SESS, SETTINGS, curBot, curFlow, emit, flowById, selNode, toast, type RightTab, type Route } from './store';
-import type { ApiTool, Entity, Flow, FlowKind, GNode, Graph, Intent, NodeType } from './types';
+import { ED, RELEASES, REV, S, SESS, SETTINGS, curBot, curFlow, emit, flowById, selNode, toast, type RightTab, type Route } from './store';
+import type { ApiTool, Bot, Entity, Flow, FlowKind, GNode, Graph, Intent, NodeType } from './types';
 import { clone, newId } from './util';
 import { BT, closeBotTest } from './botTest';
 import { KNOW, closeDoc, hasUnsavedDraft, saveDoc } from './knowledge';
@@ -25,6 +25,7 @@ export async function loadBots() {
     S.bots = bots.map(toClientBot);
     SETTINGS.saved = Object.fromEntries(bots.map((b) => [b.id, b.settings]));
     SETTINGS.rev = Object.fromEntries(bots.map((b) => [b.id, b.settingsRev]));
+    bots.forEach(noteRevs);
     // 처음 불러올 때는 마지막으로 연 봇을 「지금 봇」으로(새로 고침해도 그대로)
     const last = lastBot();
     if (S.route === 'bots' && last && S.bots.some((b) => b.id === last)) S.botId = last;
@@ -273,11 +274,30 @@ function unregistered(f: Flow) {
   const bot = curBot();
   return Object.values(allVars(f)).filter((v) => !v.sys && !v.outer && !isRegistered(bot, v.key)).map((v) => ({ name: v.key, desc: v.label, group: '새로 등록' }));
 }
+/** 응답에 실린 판을 남긴다 */
+function noteRevs(b: ApiBot) {
+  if (b.nluRev !== undefined) REV.nlu[b.id] = b.nluRev;
+  if (b.contextsRev !== undefined) REV.contexts[b.id] = b.contextsRev;
+}
+/** 서버의 지금 봇 하나 — 다른 탭이 먼저 저장했을 때 그 값을 받아 와 합친다 */
+async function freshBot(id: string): Promise<ApiBot | undefined> { return (await api.bots()).find((b) => b.id === id); }
+const contextsBase = (id: string) => (REV.contexts[id] ? { contextsBaseRev: REV.contexts[id] } : {});
+
 async function registerContexts(f: Flow): Promise<number> {
   const add = unregistered(f); if (!add.length) return 0;
   const bot = curBot();
-  bot.contexts.push(...add);
-  await api.patchBot(bot.id, { contexts: bot.contexts });
+  try {
+    const res = await api.patchBot(bot.id, { contexts: [...bot.contexts, ...add], ...contextsBase(bot.id) });
+    bot.contexts = res.contexts; noteRevs(res);
+  } catch (e) {
+    // 다른 탭이 먼저 변수 목록을 저장했으면 그 목록을 받아 와 새 변수만 더해 한 번 더 보낸다(등록은 더하기라 덮어쓸 일이 없다)
+    if (!isConflict(e)) throw e;
+    const fresh = await freshBot(bot.id); if (!fresh) throw e;
+    noteRevs(fresh);
+    const more = add.filter((a) => !fresh.contexts.some((c) => c.name === a.name));
+    const res = await api.patchBot(bot.id, { contexts: [...fresh.contexts, ...more], ...contextsBase(bot.id) });
+    bot.contexts = res.contexts; noteRevs(res);
+  }
   return add.length;
 }
 
@@ -450,9 +470,14 @@ export async function createBot(m: Record<string, unknown>): Promise<string | nu
   } catch (e) { return message(e); }
 }
 
-async function patchBot(patch: Parameters<typeof api.patchBot>[1], done: string) {
-  try { await api.patchBot(curBot().id, patch); toast(done); }
-  catch (e) { toast('저장하지 못했습니다: ' + message(e)); }
+/** 변수 목록 저장 — 불러온 판을 실어 보내고, 다른 곳에서 먼저 저장했으면(409) 덮어쓸지 묻는다 */
+async function patchContexts(contexts: Bot['contexts'], done: string, force = false) {
+  const bot = curBot();
+  try { const res = await api.patchBot(bot.id, { contexts, ...(force ? {} : contextsBase(bot.id)) }); noteRevs(res); toast(done); }
+  catch (e) {
+    if (isConflict(e)) { askOverwrite('변수 목록', bot.name, () => void patchContexts(contexts, done, true)); return; }
+    toast('저장하지 못했습니다: ' + message(e));
+  }
   emit();
 }
 
@@ -509,16 +534,20 @@ export async function changeLogo(file: File | null, force = false): Promise<stri
 
 /* ── 인텐트 · 엔터티 · 추론 기준 ──
    화면에서 먼저 바꾸지 않고, 서버가 받아 준 값으로 바꾼다 — 새 예시가 「학습 전」인지 같은 것은 서버가 정한다. */
-async function saveNlu(patch: Parameters<typeof api.patchBot>[1], done: string): Promise<boolean> {
+async function saveNlu(patch: Parameters<typeof api.patchBot>[1], done: string, force = false): Promise<boolean> {
   const bot = curBot();
   try {
-    const res = await api.patchBot(bot.id, patch);
-    Object.assign(bot, { intents: res.intents, entities: res.entities, nlu: res.nlu });
+    const res = await api.patchBot(bot.id, { ...patch, ...(force || !REV.nlu[bot.id] ? {} : { nluBaseRev: REV.nlu[bot.id] }) });
+    Object.assign(bot, { intents: res.intents, entities: res.entities, nlu: res.nlu }); noteRevs(res);
     if (bot.evalRun) void runEval();
     toast(done);
     void refreshRelease();
     return true;
-  } catch (e) { toast('저장하지 못했습니다: ' + message(e)); return false; }
+  } catch (e) {
+    // 다른 탭 · 다른 사람이 먼저 인텐트 · 엔터티를 저장했다 — 이 탭의 목록으로 덮어쓸지 묻는다
+    if (isConflict(e)) { askOverwrite('인텐트 · 엔터티', bot.name, () => void saveNlu(patch, done, true)); return false; }
+    toast('저장하지 못했습니다: ' + message(e)); return false;
+  }
 }
 const withIntent = (name: string, fn: (it: Intent) => void): Intent[] => clone(curBot().intents).map((it) => { if (it.name === name) fn(it); return it; });
 
@@ -553,7 +582,7 @@ export async function trainBot() {
   S.saving = true; emit();
   try {
     const res = await api.trainBot(bot.id);
-    Object.assign(bot, { intents: res.intents, entities: res.entities, nlu: res.nlu });
+    Object.assign(bot, { intents: res.intents, entities: res.entities, nlu: res.nlu }); noteRevs(res);
     if (bot.evalRun) void runEval();
     SESS.test = null;
     toast(n ? `학습했습니다 — 예시 ${n}개가 새로 반영됐습니다` : '학습했습니다');
@@ -565,18 +594,18 @@ export async function trainBot() {
 export function registerContext(key: string) {
   const bot = curBot();
   if (!isRegistered(bot, key)) bot.contexts.push({ name: key, desc: botVarUsage(bot)[key]?.label || key, group: '새로 등록' });
-  void patchBot({ contexts: bot.contexts }, `「${key}」를 변수 목록에 등록했습니다`);
+  void patchContexts(bot.contexts, `「${key}」를 변수 목록에 등록했습니다`);
 }
 export function registerAllContexts() {
   const bot = curBot(), use = botVarUsage(bot);
   Object.keys(use).filter((k) => !isRegistered(bot, k) && use[k].made.length).forEach((k) => bot.contexts.push({ name: k, desc: use[k].label, group: '새로 등록' }));
-  void patchBot({ contexts: bot.contexts }, '모두 등록했습니다');
+  void patchContexts(bot.contexts, '모두 등록했습니다');
 }
 export function registerFlowContexts() {
   const f = curFlow(); if (!f) return;
   const bot = curBot(), add = unregistered(f);
   bot.contexts.push(...add);
-  void patchBot({ contexts: bot.contexts }, `변수 ${add.length}개를 등록했습니다`);
+  void patchContexts(bot.contexts, `변수 ${add.length}개를 등록했습니다`);
 }
 
 /** 평가 세트를 대화 실행 서비스의 엔진으로 돌린다. 실패하면 그 이유를 알리고 지난 결과는 그대로 둔다 */
@@ -695,16 +724,24 @@ export const chat = {
  * 등록 API 도구를 저장한다(봇 설정의 tools). 스킨 · 인트로는 저장된 값 그대로 함께 보낸다.
  * 저장하면 새 릴리스가 생겨 대화 실행 서비스가 새 정의로 부른다. 실패하면 사람이 읽을 문장을 돌려준다.
  */
-export async function saveTools(tools: ApiTool[]): Promise<string | null> {
+export async function saveTools(tools: ApiTool[], retried = false): Promise<string | null> {
   const id = S.botId, saved = SETTINGS.saved[id];
   if (!saved) return '설정을 아직 불러오지 못했습니다.';
   try {
-    const res = await api.patchBot(id, { settings: { skin: saved.skin, intro: saved.intro, tools } });
+    // 스킨 · 인트로는 서버가 통째로 바꾸므로 불러온 판을 실어 보낸다 — 다른 탭이 먼저 스킨을 저장했으면 409 로 막혀 되돌리지 않는다
+    const res = await api.patchBot(id, { settings: { skin: saved.skin, intro: saved.intro, tools }, ...(SETTINGS.rev[id] ? { settingsBaseRev: SETTINGS.rev[id] } : {}) });
     SETTINGS.saved[id] = res.settings; SETTINGS.rev[id] = res.settingsRev;
     curBot().tools = res.settings.tools ?? [];
     await refreshRelease(id);
     toast('API 도구를 저장했습니다. 시나리오의 「도구 호출」 노드에서 고를 수 있습니다.');
     emit();
     return null;
-  } catch (e) { return message(e); }
+  } catch (e) {
+    // 그때는 서버의 지금 스킨 · 인트로를 받아 와 도구만 얹어 한 번 더 보낸다(도구 칸은 이 화면만 고친다)
+    if (isConflict(e) && !retried) {
+      const fresh = await freshBot(id).catch(() => undefined);
+      if (fresh) { SETTINGS.saved[id] = fresh.settings; SETTINGS.rev[id] = fresh.settingsRev; return saveTools(tools, true); }
+    }
+    return message(e);
+  }
 }
