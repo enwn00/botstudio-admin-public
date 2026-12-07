@@ -147,7 +147,7 @@ function TurnLog() {
           <b>{i + 1}. {tu.input ? `「${tu.input.text}」` : '대화 시작'}</b>
           {tu.nlu && (
             <dl>
-              <dt>낱말</dt><dd>{tu.nlu.tokens.join(' · ') || '—'}</dd>
+              <dt>낱말</dt><dd>{tu.nlu.tokens.join(' · ') || '—'} <span className="help" title="형태소 분석기가 아니라, 조사 · 어미를 떼어 내는 간이 낱말 나누기로 나눈 결과입니다">(간이 분석)</span></dd>
               <dt>패턴</dt><dd>{tu.nlu.pattern || '—'}</dd>
               <dt>엔터티</dt><dd>{tu.nlu.entities.map((e) => `@${e.name}=${e.value}`).join(', ') || '—'}</dd>
               <dt>인텐트</dt><dd>{tu.nlu.intents.map((x) => `${x.intent} ${(x.conf * 100).toFixed(0)}%(${x.band})`).join(' · ') || '—'}</dd>
