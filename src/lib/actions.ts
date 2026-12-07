@@ -24,6 +24,7 @@ export async function loadBots() {
     const bots = await api.bots();
     S.bots = bots.map(toClientBot);
     SETTINGS.saved = Object.fromEntries(bots.map((b) => [b.id, b.settings]));
+    SETTINGS.rev = Object.fromEntries(bots.map((b) => [b.id, b.settingsRev]));
     // 처음 불러올 때는 마지막으로 연 봇을 「지금 봇」으로(새로 고침해도 그대로)
     const last = lastBot();
     if (S.route === 'bots' && last && S.bots.some((b) => b.id === last)) S.botId = last;
@@ -280,33 +281,25 @@ async function registerContexts(f: Flow): Promise<number> {
   return add.length;
 }
 
-/**
- * 이 화면이 불러온 뒤에 다른 탭 · 다른 사람이 같은 것을 저장했는가 — 서버의 지금 값과 마지막으로 불러온(저장한) 값을 견준다.
- * 서버가 충돌을 막지 않으므로(뒤에 저장한 쪽이 소리 없이 덮어씀) 저장 전에 화면이 먼저 묻는다. 서버에 닿지 못하면 묻지 않고 저장을 시도한다
- */
-async function changedElsewhere(what: 'flow' | 'skin', flowId?: string): Promise<boolean> {
-  try {
-    const remote = (await api.bots()).find((b) => b.id === S.botId); if (!remote) return false;
-    if (what === 'skin') return JSON.stringify(remote.settings) !== JSON.stringify(SETTINGS.saved[S.botId]);
-    const rf = toClientBot(remote).flows.find((x) => x.id === flowId), f = flowId ? flowById(flowId) : undefined;
-    return !!rf && !!f && (gkey(rf.graph) !== gkey(f.saved) || rf.name !== f.savedName);
-  } catch { return false; }
-}
+/** 다른 탭 · 다른 사람이 먼저 저장해 서버가 409 로 막았는가 — 저장할 때 불러온 판(rev)을 함께 보내므로 서버가 가린다 */
+const isConflict = (e: unknown) => (e as { status?: number }).status === 409;
 /** 다른 곳에서 먼저 저장했을 때 — 덮어쓸지 묻는다 */
 export function askOverwrite(what: string, name: string, overwrite: () => void) { S.modal = { kind: 'conflict', what, name, then: overwrite }; emit(); }
 
 export async function saveFlow(force = false) {
   const f = curFlow(), bot = curBot(); if (!f || S.saving) return;
   S.saving = true; emit();
-  if (!force && await changedElsewhere('flow', f.id)) { S.saving = false; askOverwrite('시나리오', f.name, () => void saveFlow(true)); return; }
   try {
     const added = await registerContexts(f);
     const sent = clone(f.graph);
-    const res = await api.saveFlow(bot.id, f.id, { name: f.name, active: f.active, graph: sent });
-    f.saved = sent; f.savedName = res.name; f.updated = res.updated; markDirty();
+    const res = await api.saveFlow(bot.id, f.id, { name: f.name, active: f.active, graph: sent, ...(force || !f.rev ? {} : { baseRev: f.rev }) });
+    f.saved = sent; f.savedName = res.name; f.updated = res.updated; f.rev = res.rev; markDirty();
     const label = !f.live ? '초안 v1' : gkey(f.graph) === gkey(f.live.graph) ? '초안' : `초안 v${f.live.ver + 1}`;
     toast(`${label}${eulreul(label)} 저장했습니다.${f.live ? ` 운영 중인 v${f.live.ver}는 그대로입니다.` : ''}${added ? ` 변수 ${added}개를 함께 등록했습니다.` : ''}`);
-  } catch (e) { toast('저장하지 못했습니다: ' + message(e)); }
+  } catch (e) {
+    if (isConflict(e)) { S.saving = false; askOverwrite('시나리오', f.name, () => void saveFlow(true)); return; }
+    toast('저장하지 못했습니다: ' + message(e));
+  }
   S.saving = false; emit();
 }
 
@@ -318,7 +311,7 @@ export async function publishFlow(flowId: string, memo: string) {
     const sent = clone(f.graph);
     const res = await api.publishFlow(bot.id, f.id, { graph: sent, memo });
     const nf = toClientFlow(res.flow);
-    f.live = nf.live; f.saved = sent; f.savedName = nf.name; f.updated = nf.updated; markDirtyOf(f);
+    f.live = nf.live; f.saved = sent; f.savedName = nf.name; f.updated = nf.updated; f.rev = nf.rev; markDirtyOf(f);
     bot.history.unshift(res.publish);
     S.modal = null;
     toast(`「${f.name}」 v${res.publish.ver}${eulreul(String(res.publish.ver))} 공개했습니다. 이제 운영 중입니다.`);
@@ -409,7 +402,7 @@ export async function toggleFlow(flowId: string, active: boolean) {
   f.active = active; emit();
   try {
     const saved = await api.saveFlow(bot.id, f.id, { active });
-    f.updated = saved.updated;
+    f.updated = saved.updated; f.rev = saved.rev;
     // 끄는 것은 막지 않는다(급할 때 쓰는 것이라). 다만 공개된 다른 시나리오가 이리로 넘어오고 있으면 그 길이 어떻게 되는지 알려 준다
     const comers = active ? [] : bot.flows.filter((x) => x.id !== f.id && x.active && x.live && x.live.graph.nodes.some((n) => n.type === 'jump' && n.cfg.flow === f.id));
     toast(comers.length ? `「${f.name}」${eulreul(f.name)} 껐습니다. 「${comers.map((x) => x.name).join('」 · 「')}」에서 이리로 넘어오는 대화는 안내 문구로 끝납니다` : `「${f.name}」${eulreul(f.name)} ${active ? '켰' : '껐'}습니다`);
@@ -422,7 +415,7 @@ export async function archiveFlow(flowId: string, archived: boolean) {
   const bot = curBot(), f = flowById(flowId); if (!f) return;
   try {
     const saved = await api.saveFlow(bot.id, f.id, { archived });
-    Object.assign(f, { archived: !!saved.archived, active: saved.active, updated: saved.updated });
+    Object.assign(f, { archived: !!saved.archived, active: saved.active, updated: saved.updated, rev: saved.rev });
     toast(archived ? `「${f.name}」${eulreul(f.name)} 보관했습니다. 목록의 「보관」에서 복원할 수 있습니다` : `「${f.name}」${eulreul(f.name)} 복원했습니다. 꺼진 채이니 쓰려면 [사용]을 켜세요`);
     emit(); void refreshRelease();
   } catch (e) { toast((archived ? '보관하지' : '복원하지') + ' 못했습니다: ' + message(e)); }
@@ -478,14 +471,16 @@ export function revertSettings() { delete SETTINGS.draft[S.botId]; S.settingsErr
 export async function saveSettings(force = false) {
   const id = S.botId, draft = SETTINGS.draft[id]; if (!draft || S.saving) return;
   S.saving = true; S.settingsError = ''; emit();
-  if (!force && await changedElsewhere('skin')) { S.saving = false; askOverwrite('스킨 · 인트로', curBot().name, () => void saveSettings(true)); return; }
   try {
-    const res = await api.patchBot(id, { settings: draft });
-    SETTINGS.saved[id] = res.settings; delete SETTINGS.draft[id];
+    const res = await api.patchBot(id, { settings: draft, ...(force || !SETTINGS.rev[id] ? {} : { settingsBaseRev: SETTINGS.rev[id] }) });
+    SETTINGS.saved[id] = res.settings; SETTINGS.rev[id] = res.settingsRev; delete SETTINGS.draft[id];
     await refreshRelease(id);
     // 저장은 설계 서비스에 된 것이고, 고객 화면에 나가려면 대화 실행 서비스가 릴리스를 받아야 한다 — 못 받았으면 저장한 자리에서 알려 준다
     toast(RELEASES[id]?.pending ? '저장했습니다. 다만 대화 실행 서비스에 아직 반영되지 않았습니다 — 화면 위의 안내를 확인하세요.' : '스킨 · 인트로를 저장했습니다. 챗봇 페이지를 새로 열면 바뀐 모습으로 보입니다.');
-  } catch (e) { S.settingsError = message(e); }
+  } catch (e) {
+    if (isConflict(e)) { S.saving = false; askOverwrite('스킨 · 인트로', curBot().name, () => void saveSettings(true)); return; }
+    S.settingsError = message(e);
+  }
   S.saving = false; emit();
 }
 
@@ -682,7 +677,7 @@ export async function saveTools(tools: ApiTool[]): Promise<string | null> {
   if (!saved) return '설정을 아직 불러오지 못했습니다.';
   try {
     const res = await api.patchBot(id, { settings: { skin: saved.skin, intro: saved.intro, tools } });
-    SETTINGS.saved[id] = res.settings;
+    SETTINGS.saved[id] = res.settings; SETTINGS.rev[id] = res.settingsRev;
     curBot().tools = res.settings.tools ?? [];
     await refreshRelease(id);
     toast('API 도구를 저장했습니다. 시나리오의 「도구 호출」 노드에서 고를 수 있습니다.');

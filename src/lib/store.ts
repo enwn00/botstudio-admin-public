@@ -69,7 +69,8 @@ export const ED = {
 export const SESS: { test: TestSession | null } = { test: null };
 
 /** 봇별 스킨 · 인트로. `saved` 는 서버에 있는 값, `draft` 는 고치는 중인 값(저장하거나 되돌리면 지운다). */
-export const SETTINGS: { saved: Record<string, BotSettings>; draft: Record<string, BotSettings> } = { saved: {}, draft: {} };
+/** rev 는 서버가 준 스킨 · 인트로의 판 — 저장할 때 돌려보내 다른 곳에서 먼저 저장했으면 409 를 받는다 */
+export const SETTINGS: { saved: Record<string, BotSettings>; draft: Record<string, BotSettings>; rev: Record<string, string | undefined> } = { saved: {}, draft: {}, rev: {} };
 
 /** 봇별 릴리스 상태 — 공개 · 학습 · 스킨 저장이 대화 실행 서비스에 반영됐는지. 서버에 물어서 채운다 */
 export const RELEASES: Record<string, ReleaseStatus> = {};
