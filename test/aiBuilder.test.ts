@@ -38,7 +38,7 @@ test('계획 수 한 줄은 0 인 것을 빼고 정해진 차례로', () => {
 });
 
 /* ── 고칠 목록 AIB 화면(2026-12-07) A · B · C ── */
-import { evalLine, reportFlowLink } from '@/lib/aiBuilder';
+import { evalLine, isDone, reportFlowLink } from '@/lib/aiBuilder';
 
 test('A. 평가 비율은 서버가 준 % 그대로 — 1/3 이면 33%(3300% 아님)', () => {
   assert.deepEqual(evalLine({ total: 3, correct: 1, rate: 33 }), { text: '1 / 3 맞음 · 33%', tone: 'err' });
@@ -50,4 +50,14 @@ test('A. 평가 비율은 서버가 준 % 그대로 — 1/3 이면 33%(3300% 아
 test('B. 공개한 판이 있으면 판 비교 링크, 공개 전이면 편집기 링크와 맞는 문구', () => {
   assert.deepEqual(reportFlowLink({ link: '/b/x/flows/ai_a?versions=1', liveVersion: 2 }), { href: '/b/x/flows/ai_a?versions=1', note: '누르면 판 비교 창이 열립니다' });
   assert.equal(reportFlowLink({ link: '/b/x/flows/ai_a?versions=1', liveVersion: null }).href, '/b/x/flows/ai_a');
+});
+
+test('C. 끝 보고를 낸 실행 · 끝난 실행은 「끝남」 — 새 요청은 새 실행, [멈추기] 숨김', () => {
+  const report = { flows: [], docs: [], intents: { added: [], extended: [] }, entities: [], evals: null, unresolved: [], summary: '', usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } };
+  assert.equal(isDone(null), true);
+  assert.equal(isDone(run({ status: 'ended' })), true);
+  assert.equal(isDone(run({ status: 'waiting', waitingFor: 'reply', report })), true);
+  assert.equal(isDone(run({ status: 'waiting', waitingFor: 'reply' })), false, '만드는 중 질문은 답을 기다린다');
+  assert.equal(isDone(run({ status: 'waiting', waitingFor: 'confirm' })), false);
+  assert.equal(isDone(run({ status: 'running' })), false);
 });

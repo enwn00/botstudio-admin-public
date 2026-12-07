@@ -89,6 +89,9 @@ export function isLivePlan(run: AbRun, seq: number): boolean {
   return plans.length > 0 && plans[plans.length - 1].seq === seq;
 }
 
+/** 한 바퀴가 끝난 실행 — 멈췄거나, 끝 보고를 내고 이어 말하기를 기다리는 것. 다음 요청은 새 실행으로 보내고 [멈추기]는 숨긴다 */
+export const isDone = (run: AbRun | null): boolean => !run || run.status === 'ended' || (run.status === 'waiting' && run.waitingFor === 'reply' && !!run.report);
+
 /** 평가 한 줄 — 「1 / 3 맞음 · 33%」. rate 는 이미 % 다(두 번 곱하지 않는다) */
 export function evalLine(ev: { total: number; correct: number; rate: number | null }): { text: string; tone: 'ok' | 'warn' | 'err' | '' } {
   const rate = ev.rate ?? (ev.total ? Math.round((ev.correct / ev.total) * 100) : null);
@@ -150,7 +153,7 @@ async function poll() {
   }
 }
 
-/** 창 열기 — 이 봇의 최근 실행이 끝나지 않았으면 이어서 보여 준다(새로 고친 뒤 · 다시 연 뒤에도) */
+/** 창 열기 — 이 봇의 최근 실행이 아직 하는 중이면(계획 확인 · 질문 기다림 포함) 이어서 보여 준다. 끝 보고까지 낸 것은 다시 보이지 않는다 */
 export async function openAiBuilder() {
   // 봇을 바꾸면 앞 봇의 대화는 들고 가지 않는다
   if (AB.botId !== S.botId) {
@@ -162,14 +165,19 @@ export async function openAiBuilder() {
   try {
     const list = await api.abRuns(AB.botId);
     const live = list.find((r) => r.status !== 'ended');
-    if (live) setRun(await api.abRun(AB.botId, live.id));
+    const got = live ? await api.abRun(AB.botId, live.id) : null;
+    if (got && !isDone(got)) setRun(got);
   } catch (e) { AB.error = `지난 실행을 불러오지 못했습니다: ${fail(e)}`; emit(); }
 }
 export function closeAiBuilder() { AB.open = false; stopPolling(); emit(); }
 export const toggleAiBuilder = () => (AB.open ? closeAiBuilder() : void openAiBuilder());
 
-/** 새 대화 — 끝난 실행을 치우고 빈 창으로(서버는 다음 [보내기] 때 새 실행을 연다) */
-export function newConversation() { stopPolling(); Object.assign(AB, { run: null, materials: [], text: '', error: '', revising: false }); emit(); }
+/** [새 대화] — 지금 실행을 치우고 빈 창으로. 아직 기다리는 실행이면 서버에서도 닫는다(초안은 남는다). 다음 [보내기]가 새 실행을 연다 */
+export function newConversation() {
+  const run = AB.run, botId = AB.botId;
+  if (run && run.status === 'waiting') void api.abStop(botId, run.id).catch(() => undefined);
+  stopPolling(); Object.assign(AB, { run: null, materials: [], text: '', error: '', revising: false }); emit();
+}
 
 async function act(work: () => Promise<void>) {
   if (AB.busy) return;
@@ -182,7 +190,9 @@ async function act(work: () => Promise<void>) {
 export const sendText = () => act(async () => {
   const text = AB.text.trim(); if (!text) return;
   const keys = AB.materials.map((m) => m.docKey), run = AB.run;
-  if (!run || run.status === 'ended') {
+  if (isDone(run)) {
+    // 새 요청은 새 실행 — 앞 실행의 줄 · 끝 보고는 치운다(기다리던 실행은 서버가 새로 시작할 때 닫는다)
+    AB.run = null; stopPolling(); emit();
     const started = await api.abStart(AB.botId, text, keys);
     // 시작 응답에는 진행 줄이 없다 — 바로 한 번 받고, 못 받으면 빈 실행으로 두고 진행 받기에 맡긴다
     const blank: AbRun = { id: started.id, botId: AB.botId, mode: started.mode, status: 'running', phase: 'planning', waitingFor: null, plan: null, usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 }, limits: started.limits, events: [], lastSeq: 0, stop: null, report: null };
@@ -190,7 +200,7 @@ export const sendText = () => act(async () => {
     AB.run = null;
     setRun({ ...first, modeLabel: first.modeLabel || started.modeLabel });
   } else {
-    if (run.status !== 'waiting') return;
+    if (!run || run.status !== 'waiting') return;
     setRun(await api.abMessage(AB.botId, run.id, text, keys));
   }
   AB.text = ''; AB.materials = []; AB.revising = false;

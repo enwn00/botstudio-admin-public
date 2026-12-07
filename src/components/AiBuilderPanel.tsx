@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { go, openLink } from '@/lib/actions';
 import {
   AB, KIND_LABEL, MATERIALS_MAX, PROMPT_MAX, addMaterial, closeAiBuilder, confirmPlan, countsLine, dropMaterial, isLivePlan,
-  evalLine, newConversation, openAiBuilder, openReportFlow, reportFlowLink, sendText, stopRun, toggleAiBuilder, usageLine, type AbEvent, type AbPlan, type AbReport, type AbRun,
+  evalLine, isDone, newConversation, openAiBuilder, openReportFlow, reportFlowLink, sendText, stopRun, toggleAiBuilder, usageLine, type AbEvent, type AbPlan, type AbReport, type AbRun,
 } from '@/lib/aiBuilder';
 import { S, emit, useStudio } from '@/lib/store';
 import './ai-builder.css';
@@ -152,8 +152,9 @@ export default function AiBuilderPanel() {
   if (!AB.open) return null;
 
   const running = run?.status === 'running';
-  const ended = !run || run.status === 'ended';
-  const waitingFor = run?.status === 'waiting' ? run.waitingFor : null;
+  // 끝났거나 끝 보고까지 낸 실행 — 다음 말은 새 실행으로 간다
+  const ended = isDone(run);
+  const waitingFor = run?.status === 'waiting' && !ended ? run.waitingFor : null;
   // 계획을 기다릴 때 입력란은 [고쳐 줘]를 누른 뒤에만 연다 — 그냥 말을 보내도 서버는 「고쳐 줘」로 받는다
   const canType = !running && !AB.busy && (ended || waitingFor === 'reply' || (waitingFor === 'confirm' && AB.revising));
   const placeholder = ended ? '어떤 봇을 만들까요? 예: 반품 · 교환을 안내하는 시나리오와 FAQ 문서를 만들어 줘'
@@ -166,7 +167,7 @@ export default function AiBuilderPanel() {
         <b>AI 봇 만들기</b>
         {run?.modeLabel && <span className="chip" title="AI 설정에서 바꿉니다">{run.modeLabel}</span>}
         <span className="sp" />
-        {run?.status === 'ended' && <button type="button" className="btn xs ghost" onClick={newConversation}>새 대화</button>}
+        {run && !running && <button type="button" className="btn xs ghost" disabled={AB.busy} onClick={newConversation} title="지금 대화를 치우고 새로 시작합니다. 이미 만든 초안은 남습니다">새 대화</button>}
         <button type="button" className="x" aria-label="AI 봇 만들기 닫기" onClick={closeAiBuilder}>×</button>
       </header>
 
@@ -181,7 +182,7 @@ export default function AiBuilderPanel() {
         {running && <p className="ab-run" role="status"><span className="ab-dot" aria-hidden="true" />{run.phase === 'planning' ? '계획을 세우는 중…' : '만드는 중…'}</p>}
       </div>
 
-      {run && (running || run.status === 'waiting') && (
+      {run && !ended && (
         <div className="ab-bar">
           <span className="help">{usageLine(run.usage, run.limits)}</span>
           <span className="sp" />
