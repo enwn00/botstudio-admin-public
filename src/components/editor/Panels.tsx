@@ -8,7 +8,7 @@ import { allVars, isRegistered, problems, varsUsed } from '@/lib/rules';
 import { testableNodes } from '@/lib/preview';
 import { ED, curBot, curFlow, emit, flowById, selNode } from '@/lib/store';
 import type { Problem } from '@/lib/types';
-import { ChatInput, ChatLog, ToolSegs, Trace } from '../Chat';
+import { ChatInput, ChatLog, QuickButtons, ToolSegs, Trace } from '../Chat';
 
 export function TestPanel() {
   const f = curFlow()!, t = testSession(), v = t.view;
@@ -33,7 +33,7 @@ export function TestPanel() {
           </div>
         </h4>
         <p className="help">저장하지 않은 초안을 대화 실행 서비스의 엔진으로 돌립니다(고객 대화와 같은 엔진). 지금 있는 노드가 캔버스에 표시됩니다. 휴대폰 인증번호는 문자를 보내지 않고 폼 아래에 보여 줍니다.</p>
-        <div className="chatbox"><ChatLog t={t} /><ChatInput t={t} placeholder="메시지를 입력하세요" label="테스트 메시지" /></div>
+        <div className="chatbox"><ChatLog t={t} /><QuickButtons t={t} onRestart={() => restartTest()} /><ChatInput t={t} placeholder="메시지를 입력하세요" label="테스트 메시지" /></div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           <button className="btn xs" onClick={() => restartTest()}>처음부터</button>
           <button className="btn xs" disabled={t.busy || !t.id} onClick={() => chat.say(t, '취소 수수료 있어요?')}>중간 질문</button>

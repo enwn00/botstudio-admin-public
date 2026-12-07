@@ -6,7 +6,7 @@ import { addExample, chat, go, settingsView } from '@/lib/actions';
 import { BT, BT_INPUT, BT_LIMITS, ENDED_LINE, canType, closeBotTest, startBotTest } from '@/lib/botTest';
 import { curBot, emit, toast } from '@/lib/store';
 import type { TestSession, ViewMessage } from '@/lib/preview';
-import { MsgView } from './Chat';
+import { MsgView, QuickButtons } from './Chat';
 import { isBubbled, skinVars } from './rich/accent';
 import { RegressionSave } from './Regression';
 import './rich/chatskin.css';
@@ -125,6 +125,7 @@ function ChatBar({ t }: { t: TestSession }) {
   const say = () => { if (text.trim()) { chat.say(t!, text); setText(''); } };
   return (
     <div className="dock">
+      <QuickButtons t={t} skin onRestart={() => void startBotTest()} />
       <div className="inputbar">
         <input value={text} placeholder="메시지를 입력하세요" aria-label="테스트로 보낼 말" disabled={!canType(t)}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); say(); } }} />
