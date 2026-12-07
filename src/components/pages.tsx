@@ -21,6 +21,7 @@ import { WebView } from './rich/WebView';
 import { ChartView } from './rich/ChartView';
 import { ReleaseLine } from './ReleaseLine';
 import { RegressionPanel } from './Regression';
+import { KnowledgeSourceLine, KnowledgeUrlButton, KnowledgeUrlForm, SourceChip } from './KnowledgeImport';
 import { EntitiesPage, IntentsPage } from './NluPages';
 import FlowMapPage from './FlowMap';
 import { PageHead } from './PageHead';
@@ -385,12 +386,14 @@ function KnowledgePage() {
   return (
     <div className="pg">
       <PageHead title="지식(문서)" group="만들기" desc={<>시나리오가 받지 못한 질문과 시나리오 중간의 질문은 여기의 <b>공개된 문서</b>에서 근거를 찾아 답합니다(「{KIND_NAME['폴백']}」 흐름의 문서 검색 노드). 낱말과 뜻으로 함께 찾고, 언어 모델이 찾은 조각만으로 답하며 근거를 붙입니다. 근거가 약하거나 답에 인용이 없으면 답하지 않습니다.</>}>
-        <input ref={fileRef} type="file" accept=".md,.txt,text/markdown,text/plain" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void uploadDoc(f); }} />
-        <button className="btn" disabled={KNOW.busy} onClick={() => fileRef.current?.click()} title=".md · .txt 파일(UTF-8, 200KB 까지)">파일 올리기</button>
+        <input ref={fileRef} type="file" accept=".md,.txt,.pdf,text/markdown,text/plain,application/pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void uploadDoc(f); }} />
+        <button className="btn" disabled={KNOW.busy} onClick={() => fileRef.current?.click()} title=".md · .txt(UTF-8, 200KB 까지) · .pdf(10MB · 200쪽 까지, 쪽마다 나눠 넣음)">파일 올리기</button>
+        <KnowledgeUrlButton />
         <button className="btn pri" disabled={KNOW.busy} onClick={() => guardDoc(() => openDoc('+'))}><Icon name="plus" size={16} />새 문서</button>
       </PageHead>
       <div className="grid2">
         <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
+          <KnowledgeUrlForm />
           {!docs ? <p className="help">문서를 불러오는 중…</p> : (
             <>
               <p className="count">총 <b>{docs.length}</b>개 <span className="help">· 공개 {docs.filter((d) => d.live).length}개 · 제목(##) 단위로 조각을 나눕니다</span></p>
@@ -399,19 +402,20 @@ function KnowledgePage() {
                 <thead><tr><th>문서</th><th className="num">조각</th><th>상태</th><th>수정</th></tr></thead>
                 <tbody>{docs.map((d) => (
                   <tr key={d.id} className={d.id === open ? 'on' : ''}>
-                    <td><button className="linkbtn" onClick={() => { if (d.id !== KNOW.open) guardDoc(() => openDoc(d.id)); }}><b>{d.title}</b></button><br /><small className="mono">{d.id}</small></td>
+                    <td><button className="linkbtn" onClick={() => { if (d.id !== KNOW.open) guardDoc(() => openDoc(d.id)); }}><b>{d.title}</b></button><SourceChip doc={d} /><br /><small className="mono">{d.id}</small></td>
                     <td className="num">{d.live ? d.live.chunks : d.chunks}</td>
                     <td>{d.live ? <span className="chip ok">공개 v{d.live.ver}</span> : <span className="chip">공개 전</span>}{d.live && d.dirty && <> <span className="chip warn">고친 초안 있음</span></>}</td>
                     <td><small>{d.updated}</small></td>
                   </tr>
                 ))}</tbody>
               </table></div>
-              {!docs.length && <p className="help">아직 문서가 없습니다. [새 문서]로 쓰거나 .md · .txt 파일을 올리세요.</p>}
+              {!docs.length && <p className="help">아직 문서가 없습니다. [새 문서]로 쓰거나 .md · .txt · .pdf 파일을 올리거나 웹 주소에서 가져오세요.</p>}
             </>
           )}
           {open && (
             <div className="card">
               <h3>{open === '+' ? '새 문서' : '문서 고치기'} {doc?.live && <span className="chip ok">공개 v{doc.live.ver} · {doc.live.at}</span>}</h3>
+              {doc && <KnowledgeSourceLine doc={doc} />}
               <label className="f">제목<input className="ctl" maxLength={80} value={KNOW.draft.title} onChange={(e) => { KNOW.draft.title = e.target.value; emit(); }} /></label>
               <label className="f">본문(마크다운)<textarea className="ctl mono" rows={16} value={KNOW.draft.body} onChange={(e) => { KNOW.draft.body = e.target.value; emit(); }} /></label>
               <p className="help">#, ##, ### 제목마다 한 조각이 되고, 근거는 「{KNOW.draft.title || '제목'} › 소제목」으로 보입니다. 저장한 초안은 테스트 탭과 검색 시험에서 바로 쓰이고, 고객에게는 [공개]해야 나갑니다.</p>

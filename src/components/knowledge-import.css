@@ -1,0 +1,6 @@
+/* 지식 문서 넣기 — 웹 주소 칸 · 출처 줄 */
+.ki-url .rowline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ki-url .rowline .ctl { flex: 1 1 260px; min-width: 0; }
+.ki-src { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0; font-size: 13px; color: var(--sub, inherit); }
+.ki-src a, .ki-src .mono { overflow-wrap: anywhere; min-width: 0; }
+.ki-chip { margin-left: 6px; font-size: 11px; }

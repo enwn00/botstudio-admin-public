@@ -15,6 +15,8 @@ export interface KnowledgeDoc {
   /** 초안이 공개본과 다른가 */
   dirty: boolean;
   live: { ver: number; title: string; at: string; chunks: number } | null;
+  /** PDF · 웹 주소에서 가져온 문서의 출처(직접 쓴 문서는 없음) */
+  source?: { kind: 'url' | 'pdf'; url: string | null; name: string | null; at: string } | null;
   updated: string;
 }
 export interface KnowledgeChunk { id: string; doc: string; heading: string; text: string; hash: string }

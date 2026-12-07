@@ -132,6 +132,8 @@ export const api = {
   knowledge: (botId: string) => request<KnowledgeDoc[]>('GET', `/bots/${botId}/knowledge`),
   createKnowledge: (botId: string, doc: { title: string; body: string }) => request<KnowledgeDoc>('POST', `/bots/${botId}/knowledge`, doc),
   uploadKnowledge: (botId: string, file: File) => { const form = new FormData(); form.append('file', file); return request<KnowledgeDoc>('POST', `/bots/${botId}/knowledge/upload`, form); },
+  importKnowledgeUrl: (botId: string, url: string) => request<KnowledgeDoc>('POST', `/bots/${botId}/knowledge/url`, { url }),
+  refetchKnowledge: (botId: string, docId: string) => request<KnowledgeDoc>('POST', `/bots/${botId}/knowledge/${docId}/refetch`),
   saveKnowledge: (botId: string, docId: string, patch: { title?: string; body?: string; baseRev?: string }) => request<KnowledgeDoc>('PUT', `/bots/${botId}/knowledge/${docId}`, patch),
   publishKnowledge: (botId: string, docId: string) => request<KnowledgeDoc>('POST', `/bots/${botId}/knowledge/${docId}/publish`),
   deleteKnowledge: (botId: string, docId: string) => request<{ deleted: string }>('DELETE', `/bots/${botId}/knowledge/${docId}`),
