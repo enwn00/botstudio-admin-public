@@ -81,6 +81,10 @@ export interface ApiTool {
    * (항목의 마스킹 · 휴대폰 번호 · 사업자등록번호 · 이메일). 본인 확인처럼 원본이 있어야 하는 API 만 켠다
    */
   raw?: boolean;
+  /**
+   * 요청 헤더(API 키 같은 비밀) — 서버는 이름과 값이 있는지(set)만 돌려준다. 새 값은 value 로 보내고, 비워 보내면 저장된 값을 이어 쓴다
+   */
+  headers?: { name: string; set?: boolean; value?: string }[];
 }
 export interface ApiToolOutput {
   /** 값을 넣을 변수 이름 */

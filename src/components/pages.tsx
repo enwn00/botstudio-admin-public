@@ -265,6 +265,7 @@ function ToolsPage() {
             <div key={t.id} className="card">
               <h3><span className="chip brand">등록</span>{t.name}</h3>{t.desc && <p>{t.desc}</p>}
               {t.raw && <p className="help">이 도구에는 고객이 적은 값이 그대로 전달됩니다(원본 보내기).</p>}
+              {!!t.headers?.length && <p className="help">요청 헤더 {t.headers.map((h) => h.name).join(', ')}(값은 잠가 두어 다시 보이지 않습니다)</p>}
               <p><b>입력</b> {p.inputs.map((x) => x.label + (x.req ? '(필수)' : '')).join(', ') || '없음'}</p>
               <p><b>출력</b> {t.outputs.map((o, j) => <span key={o.key}>{j > 0 && ', '}{o.label}{o.type === 'list' ? '(목록)' : ''}{view === 'dev' && <> <code>{o.key}</code></>}</span>)}</p>
               <div className="rowline" style={{ gap: 6 }}>{p.results.map((r, j) => <span key={r} className={'chip ' + cls[Math.min(j, 2)]}>{r}</span>)}</div>
@@ -323,6 +324,17 @@ function ToolEditor({ value, busy, error, onSave, onCancel }: { value: ApiTool; 
       </div>
       {t.method === 'POST' && <label className="f">본문(JSON)<textarea className="ctl mono" rows={3} placeholder={'{"query": "{검색어}"}'} value={t.body || ''} onChange={(e) => up((d) => { d.body = e.target.value; })} /></label>}
       <label className="chk"><input type="checkbox" checked={!!t.raw} onChange={(e) => up((d) => { if (e.target.checked) d.raw = true; else delete d.raw; })} /> 원본 보내기 <span className="help">— 켜면 입력 폼의 제출 시 검증이 고객이 적은 값을 가리지 않고 그대로 보냅니다. 본인 확인처럼 원본이 꼭 필요한 API 만 켜세요</span></label>
+      <div style={{ display: 'grid', gap: 6 }}>
+        <span className="help" style={{ fontWeight: 600 }}>요청 헤더 — API 키처럼 요청마다 실을 값(5개까지). 값은 잠가서 저장하고 다시 보여 주지 않습니다</span>
+        {(t.headers ?? []).map((h, i) => (
+          <div key={i} className="maprow" style={{ gridTemplateColumns: '1fr 2fr auto' }}>
+            <input className="ctl sm mono" aria-label={`헤더 ${i + 1} 이름`} placeholder="X-Api-Key" value={h.name} onChange={(e) => up((d) => { d.headers![i] = { name: e.target.value.trim() }; })} />
+            <input className="ctl sm mono" type="password" autoComplete="off" aria-label={`헤더 ${i + 1} 값`} placeholder={h.set ? '저장된 값 그대로 — 바꿀 때만 입력' : '값'} value={h.value ?? ''} onChange={(e) => up((d) => { d.headers![i].value = e.target.value; })} />
+            <button className="btn xs" type="button" onClick={() => up((d) => { d.headers!.splice(i, 1); if (!d.headers!.length) delete d.headers; })}>빼기</button>
+          </div>
+        ))}
+        {(t.headers?.length ?? 0) < 5 && <button className="btn xs" style={{ justifySelf: 'start' }} type="button" onClick={() => up((d) => { (d.headers ??= []).push({ name: '' }); })}>헤더 추가</button>}
+      </div>
       <div style={{ display: 'grid', gap: 6 }}>
         <span className="help" style={{ fontWeight: 600 }}>입력 — 시나리오에서 변수를 이어 줄 자리</span>
         {t.inputs.map((inp, i) => (
