@@ -62,7 +62,9 @@ export default function Studio() {
     window.addEventListener('beforeunload', ask);
     return () => window.removeEventListener('beforeunload', ask);
   }, [unsaved]);
-  const refs = S.route === 'refs', noLnb = S.route === 'editor' || (refs && !bot) || !bot;
+  // 봇 목록에서는 전에 고른 봇이 남아 있어도 봇 전용 메뉴 · 단추를 숨김
+  const refs = S.route === 'refs', inBot = !!bot && S.route !== 'bots';
+  const noLnb = S.route === 'editor' || !inBot;
 
   if (!AUTH.checked) return <div className="shell"><div className="loading">불러오는 중…</div><BackendSwitch /></div>;
   if (!signedIn()) return <><LoginPage onSignedIn={() => void loadBots()} /><BackendSwitch /></>;
@@ -74,8 +76,8 @@ export default function Studio() {
         <span className="sp" />
         {readOnly && <span className="chip warn ro" role="status" title="둘러보기와 테스트 대화는 됩니다. 저장 · 공개 · 삭제는 서버가 받지 않습니다"><Icon name="info" size={14} />읽기 전용 데모<span className="more"> · 저장 · 공개는 되지 않습니다</span></span>}
         <div className="gnb-tools">
-          {bot && <a className="btn sm" href={chatUrl(bot.id)} target="_blank" rel="noreferrer" title="공개된 버전으로 대화하는 고객 화면을 새 창으로 엽니다"><Icon name="external" size={16} /><span className="txt">챗봇 페이지 열기</span></a>}
-          {bot && <button type="button" className="btn sm pri" onClick={() => go('release')} title="테스트 · 배포 화면에서 공개합니다">공개</button>}
+          {inBot && bot && <a className="btn sm" href={chatUrl(bot.id)} target="_blank" rel="noreferrer" title="공개된 버전으로 대화하는 고객 화면을 새 창으로 엽니다"><Icon name="external" size={16} /><span className="txt">챗봇 페이지 열기</span></a>}
+          {inBot && <button type="button" className="btn sm pri" onClick={() => go('release')} title="테스트 · 배포 화면에서 공개합니다">공개</button>}
           <button type="button" className="iconbtn" onClick={toggleTheme} aria-label="밝게 · 어둡게 바꾸기" title="밝게 · 어둡게 바꾸기"><Icon name="sun" /></button>
           {AUTH.user && <span className="who" title={AUTH.user.email}>{AUTH.user.name}</span>}
           {AUTH.user && <button type="button" className="btn sm ghost" onClick={() => { if (!unsaved || window.confirm('저장하지 않은 변경이 있습니다. 버리고 로그아웃할까요?')) void logout(); }}>로그아웃</button>}
@@ -93,7 +95,7 @@ export default function Studio() {
       </div>
       <Modals />
       <Toast />
-      <CommandPalette menus={NAV} hasBot={!!bot} />
+      <CommandPalette menus={NAV} hasBot={inBot} />
       <BackendSwitch />
     </div>
   );
