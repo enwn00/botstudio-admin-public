@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import { BT } from '@/lib/botTest';
 import { edgePath } from '@/lib/edgePath';
 import { flowLinks } from '@/lib/flowLinks';
-import { MAP, flowMap } from '@/lib/flowMap';
+import { MAP, MAP_LANE_MAX, flowMap } from '@/lib/flowMap';
 import { draftFlows } from '@/lib/preview';
 import { curBot } from '@/lib/store';
 import { BotTestBar } from './BotTest';
@@ -44,7 +44,7 @@ export default function FlowMapPage() {
           <defs><marker id="fm-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" /></marker></defs>
           {map.edges.map((e, i) => {
             const a = at[e.from], b = at[e.to];
-            const d = edgePath({ x: a.x + MAP.w, y: a.y + MAP.h / 2 }, { x: b.x - 2, y: b.y + MAP.h / 2 }, Math.max(a.y, b.y) + MAP.h + i % 3 * 6);
+            const d = edgePath({ x: a.x + MAP.w, y: a.y + MAP.h / 2 }, { x: b.x - 2, y: b.y + MAP.h / 2 }, Math.max(a.y, b.y) + MAP.h + Math.min(MAP_LANE_MAX, i % 3 * 6));
             return <path key={i} className={'fm-e ' + e.kind} d={d} markerEnd="url(#fm-arr)"><title>{e.label || e.kind}</title></path>;
           })}
           {map.boxes.map((b) => {
