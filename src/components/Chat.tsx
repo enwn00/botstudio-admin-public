@@ -9,6 +9,7 @@ import type { TestSession, ViewMessage } from '@/lib/preview';
 import { ListView } from './rich/ListView';
 import { FormView, type FormInput } from './form/FormView';
 import { WebView } from './rich/WebView';
+import { ChartView } from './rich/ChartView';
 import { ED, emit } from '@/lib/store';
 
 export const CheckIcon = () => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>;
@@ -37,6 +38,7 @@ function MsgView({ t, m }: { t: TestSession; m: ViewMessage }) {
     case 'user': return <div className="me">{m.text}</div>;
     case 'notice': return <div className={'sysline ' + (m.tone || '')}>{m.text}</div>;
     case 'form': return <FormCard t={t} m={m} />;
+    case 'chart': return <div className="lwrap"><ChartView m={m} /></div>;
     case 'web': return <div className="lwrap"><WebView m={m} autoKey={t.id ? `${t.id}:${m.index}` : undefined} /></div>;
     case 'list': return <div className="lwrap"><ListView m={m} waiting={!!w && w.type === 'list' && w.index === m.index} busy={t.busy} onPick={(j) => chat.pick(t, j)} /></div>;
     case 'bot': {
