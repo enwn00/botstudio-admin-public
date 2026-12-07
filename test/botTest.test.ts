@@ -1,7 +1,9 @@
-// 봇 테스트(4-F B) 입력 검사 · 턴 기록.
+// 봇 테스트(4-F B) 입력 검사 · 턴 기록과 흐름 지도(4-F A2) 자리 계산.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { inputErrors, noteTurn, parseStartVars } from '@/lib/botTest';
+import type { FlowLinks } from '@/lib/flowLinks';
+import { MAP, flowMap } from '@/lib/flowMap';
 import type { TestTurn } from '@/lib/preview';
 
 test('시작 변수: 이름=값 줄을 읽고 sys_ · 틀린 이름 · 긴 값을 막는다', () => {
@@ -27,4 +29,22 @@ test('턴 기록: 지나간 흐름은 처음 지난 차례대로 한 번씩, 컨
   assert.equal(b.turns.length, 2);
   assert.deepEqual(b.flowsSeen, ['f1', 'f2', 'f3']);
   assert.ok(b.context);
+});
+
+const link = (id: string, kind: FlowLinks['kind'], more: Partial<FlowLinks> = {}): FlowLinks => ({ id, name: id, kind, active: true, archived: false, entry: null, calls: [], calledBy: [], jumpsTo: [], jumpedFrom: [], handoffs: 0, broken: [], ...more });
+
+test('흐름 지도: 입구 · 흐름 · 모듈 세 열, 보관 흐름은 빠지고 화살표는 있는 상자끼리만', () => {
+  const links = [
+    link('start', '시작'),
+    link('order', '일반', { calls: [{ flow: 'auth', via: '인증', results: [] }], jumpsTo: [{ flow: 'gone', via: '이동' }, { flow: 'faq', via: '이동' }] }),
+    link('faq', '일반'),
+    link('auth', '모듈'),
+    link('old', '일반', { archived: true }),
+  ];
+  const m = flowMap(links, [{ label: '주문', flowId: 'order' }, { label: '주문2', flowId: 'order' }, { label: '없음', flowId: 'old' }]);
+  const col = Object.fromEntries(m.boxes.map((b) => [b.id, b.col]));
+  assert.deepEqual(col, { '@intro': 0, '@greet': 0, start: 1, order: 1, faq: 1, auth: 2 });
+  assert.deepEqual(m.edges.map((e) => `${e.from}>${e.to}:${e.kind}`), ['@intro>order:entry', '@greet>start:entry', 'order>auth:call', 'order>faq:jump']);
+  assert.equal(m.height, MAP.pad * 2 + 3 * (MAP.h + MAP.gapY));
+  assert.ok(m.boxes.every((b) => b.x + MAP.w <= m.width));
 });

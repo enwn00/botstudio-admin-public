@@ -407,3 +407,21 @@ mark.ent i { margin-left: 5px; font-style: normal; font-size: 12px; font-weight:
 .bt-kv { width: 100%; border-collapse: collapse; }
 .bt-kv th, .bt-kv td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
 
+/* 흐름 지도(4-F A) — 라이브러리 없이 SVG 로 그린다 */
+.fm-wrap { overflow: auto; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); padding: 8px; margin-bottom: 16px; }
+.fm { display: block; }
+.fm marker path { fill: var(--ink-2); }
+.fm-e { fill: none; stroke: var(--ink-2); stroke-width: 1.5; }
+.fm-e.jump { stroke-dasharray: 5 4; }
+.fm-e.entry { stroke: var(--brand, var(--info)); stroke-width: 2.5; }
+.fm-b rect { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+.fm-b text { font-size: 13px; fill: var(--ink); }
+.fm-b text.k { font-size: 11px; fill: var(--ink-2); }
+.fm-b:not(.entry) { cursor: pointer; }
+.fm-b:not(.entry):hover rect, .fm-b:focus-visible rect { stroke: var(--info); }
+.fm-b.entry rect { fill: color-mix(in srgb, var(--info) 10%, var(--surface)); }
+.fm-b.off { opacity: .55; }
+.fm-b.lit rect { fill: color-mix(in srgb, var(--ok) 22%, var(--surface)); stroke: var(--ok); stroke-width: 2.5; }
+tr.fm-lit td { background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.linkish { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; text-align: left; }
+.linkish:hover { text-decoration: underline; }

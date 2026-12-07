@@ -20,6 +20,7 @@ import { WebView } from './rich/WebView';
 import { ChartView } from './rich/ChartView';
 import { ReleaseLine } from './ReleaseLine';
 import { EntitiesPage, IntentsPage } from './NluPages';
+import FlowMapPage from './FlowMap';
 import { PageHead } from './PageHead';
 import SkinPage from './SkinPage';
 
@@ -28,6 +29,7 @@ export function Page() {
     case 'bots': return <BotsPage />;
     case 'skin': return <SkinPage />;
     case 'flows': return <FlowsPage />;
+    case 'flowmap': return <FlowMapPage />;
     case 'intents': return <IntentsPage />;
     case 'entities': return <EntitiesPage />;
     case 'contexts': return <VariablesPage />;
