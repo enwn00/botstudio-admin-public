@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { go, openLink } from '@/lib/actions';
 import {
   AB, KIND_LABEL, MATERIALS_MAX, PROMPT_MAX, addMaterial, closeAiBuilder, confirmPlan, countsLine, dropMaterial, isLivePlan,
-  evalLine, isDone, newConversation, openAiBuilder, openReportFlow, reportFlowLink, sendText, stopRun, toggleAiBuilder, usageLine, type AbEvent, type AbPlan, type AbReport, type AbRun,
+  evalLine, infoLine, isDone, newConversation, openAiBuilder, openReportFlow, reportFlowLink, sendText, stopRun, toggleAiBuilder, usageLine, type AbEvent, type AbPlan, type AbReport, type AbRun,
 } from '@/lib/aiBuilder';
 import { S, emit, useStudio } from '@/lib/store';
 import './ai-builder.css';
@@ -165,7 +165,7 @@ export default function AiBuilderPanel() {
     <aside id="ab-panel" className="ab-panel" aria-label="AI 봇 만들기">
       <header className="ab-head">
         <b>AI 봇 만들기</b>
-        {run?.modeLabel && <span className="chip" title="AI 설정에서 바꿉니다">{run.modeLabel}</span>}
+        {(run?.modeLabel || AB.info?.label) && <span className="chip" title="AI 설정에서 바꿉니다">{run?.modeLabel || AB.info?.label}</span>}
         <span className="sp" />
         {run && !running && <button type="button" className="btn xs ghost" disabled={AB.busy} onClick={newConversation} title="지금 대화를 치우고 새로 시작합니다. 이미 만든 초안은 남습니다">새 대화</button>}
         <button type="button" className="x" aria-label="AI 봇 만들기 닫기" onClick={closeAiBuilder}>×</button>
@@ -176,6 +176,7 @@ export default function AiBuilderPanel() {
           <div className="ab-empty">
             <p>만들고 싶은 봇을 말로 설명하세요. AI 가 먼저 계획을 보여 주고, [이대로 만들기]를 누르면 인텐트 · 엔터티 · 시나리오 · 지식 문서를 초안으로 만듭니다.</p>
             <p className="help">공개는 하지 않습니다. 다 만든 뒤 테스트 · 배포 화면에서 확인하고 공개하세요. 멈추기를 눌러도 이미 만든 초안은 남습니다.</p>
+            {AB.info && <p className="help">{infoLine(AB.info)}</p>}
           </div>
         )}
         {run?.events.map((e) => <Line key={e.seq} e={e} run={run} />)}

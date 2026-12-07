@@ -38,7 +38,7 @@ test('계획 수 한 줄은 0 인 것을 빼고 정해진 차례로', () => {
 });
 
 /* ── 고칠 목록 AIB 화면(2026-12-07) A · B · C ── */
-import { evalLine, isDone, reportFlowLink } from '@/lib/aiBuilder';
+import { evalLine, infoLine, isDone, reportFlowLink } from '@/lib/aiBuilder';
 
 test('A. 평가 비율은 서버가 준 % 그대로 — 1/3 이면 33%(3300% 아님)', () => {
   assert.deepEqual(evalLine({ total: 3, correct: 1, rate: 33 }), { text: '1 / 3 맞음 · 33%', tone: 'err' });
@@ -60,4 +60,9 @@ test('C. 끝 보고를 낸 실행 · 끝난 실행은 「끝남」 — 새 요�
   assert.equal(isDone(run({ status: 'waiting', waitingFor: 'reply' })), false, '만드는 중 질문은 답을 기다린다');
   assert.equal(isDone(run({ status: 'waiting', waitingFor: 'confirm' })), false);
   assert.equal(isDone(run({ status: 'running' })), false);
+});
+
+test('D. 창을 열자마자 모드, 서버가 주면 토큰 상한까지 한 줄로', () => {
+  assert.equal(infoLine({ label: '흉내(mock)' }), '지금 모드 · 흉내(mock)');
+  assert.equal(infoLine({ label: 'Claude', limits: { maxTokensPerCall: 8000, maxToolRounds: 30, maxTotalTokens: 200000 } }), '지금 모드 · Claude · 토큰 상한 200,000(한 번에 8,000) · 도구 30번');
 });

@@ -62,6 +62,8 @@ export const AB = {
   error: '',
   /** [고쳐 줘]를 눌러 고칠 말을 받는 중 */
   revising: false,
+  /** 창을 열 때 받은 모드 · 상한(GET /ai-builder/settings) — 첫 요청 전에도 머리에 보인다. limits 는 서버가 줄 때만 */
+  info: null as { label: string; limits?: AbLimits } | null,
 };
 
 /** 진행 줄 붙이기 — 이미 받은 seq 는 버리고 차례대로 */
@@ -104,6 +106,9 @@ export function reportFlowLink(f: { link: string; liveVersion: number | null }):
   if (f.liveVersion) return { href: f.link, note: '누르면 판 비교 창이 열립니다' };
   return { href: f.link.replace(/[?&]versions=1\b/, '').replace(/\?$/, ''), note: '아직 공개 전이라 견줄 판이 없어 편집기로 엽니다' };
 }
+
+/** 창을 열자마자 보이는 모드 · 상한 한 줄 — 상한은 서버가 설정 읽기에 실어 줄 때만 */
+export const infoLine = (i: { label: string; limits?: AbLimits }) => `지금 모드 · ${i.label}${i.limits ? ` · 토큰 상한 ${i.limits.maxTotalTokens.toLocaleString()}(한 번에 ${i.limits.maxTokensPerCall.toLocaleString()}) · 도구 ${i.limits.maxToolRounds}번` : ''}`;
 
 /** 쓴 토큰 한 줄(금액은 보이지 않는다 — 가격이 바뀔 수 있어서) */
 export const usageLine = (u: AbUsage, l?: AbLimits) => `입력 ${u.input.toLocaleString()} · 출력 ${u.output.toLocaleString()}${u.cacheRead ? ` · 캐시 읽기 ${u.cacheRead.toLocaleString()}` : ''}${l ? ` / 상한 ${l.maxTotalTokens.toLocaleString()}` : ''}`;
@@ -153,8 +158,18 @@ async function poll() {
   }
 }
 
+/** 모드 · 상한을 미리 받는다 — 실패해도 창은 연다 */
+async function loadInfo() {
+  try {
+    const st = await api.aiBuilderSettings() as Awaited<ReturnType<typeof api.aiBuilderSettings>> & { limits?: AbLimits };
+    AB.info = { label: st.effectiveLabel, ...(st.limits ? { limits: st.limits } : {}) };
+    emit();
+  } catch { /* 모드를 못 읽어도 대화는 된다 — 첫 요청 뒤 실행이 알려 준다 */ }
+}
+
 /** 창 열기 — 이 봇의 최근 실행이 아직 하는 중이면(계획 확인 · 질문 기다림 포함) 이어서 보여 준다. 끝 보고까지 낸 것은 다시 보이지 않는다 */
 export async function openAiBuilder() {
+  void loadInfo();
   // 봇을 바꾸면 앞 봇의 대화는 들고 가지 않는다
   if (AB.botId !== S.botId) {
     stopPolling();
