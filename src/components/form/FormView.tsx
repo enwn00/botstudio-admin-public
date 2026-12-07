@@ -18,6 +18,8 @@ export interface FormChoice { value: string; label: string; parent?: string; wid
 export interface FormFieldView {
   key: string; label: string; type: string; required?: boolean; options?: string[]; choices?: FormChoice[]; parent?: string;
   hint?: string; maxLength?: number; digits?: { min: number; max: number } | null; range?: 'any'; columns?: number; visible?: Visible | null;
+  /** 여러 개 고르기(checkbox) — 최소 · 최대 개수(최대가 없으면 제한 없음). 값은 고른 저장값들을 쉼표로 이은 글(보기 순서) */
+  min?: number; max?: number;
   /** 보기를 API 로 불러오는 항목(choices · options 는 오지 않는다) · 조회에 쓰는 이 폼 항목 · 0건 문구 */
   remote?: true; remoteInputs?: string[]; emptyText?: string;
   /** 주소 찾기 도구가 있는 주소 항목 — 찾기는 searchAddress(form_address), 결과는 m.address[key] */
@@ -155,7 +157,8 @@ export function FormView({ m, active, busy = false, values, codes, onValue, onCo
     box.current?.querySelector<HTMLElement>(`[data-field="${first?.key}"] :is(input, button)`)?.focus();
   }, [errorKey, active, m.fields, m.errors, sheet, inline, sheetOpen]);
 
-  const visible = useMemo(() => m.fields.filter((f) => visibleOf(f, values, {}, m.fixed)), [m.fields, values, m.fixed]);
+  // 여러 개 고르기 항목을 보는 조건은 고른 값 단위로 판정한다(서버와 같은 함수)
+  const visible = useMemo(() => { const multi = m.fields.filter((f) => f.type === 'checkbox').map((f) => f.key); return m.fields.filter((f) => visibleOf(f, values, {}, m.fixed, multi)); }, [m.fields, values, m.fixed]);
 
   // API 항목 — 같은 입력값을 보내는 중에는 다시 보내지 않고(sending), 보내지 못한 입력값은 오류로 보인다(failed).
   // 서버는 항목마다 마지막 결과 하나만 실어 주므로, 앞서 부른 입력값으로 돌아오면 다시 부른다(같은 입력이면 서버가 보관분을 그대로 돌려준다).
@@ -341,6 +344,38 @@ export function FormView({ m, active, busy = false, values, codes, onValue, onCo
   );
 }
 
+/** 여러 개 고르기의 안내 — 「2~3개 골라 주세요」 · 「2개 이상 골라 주세요」 · 「3개까지 고를 수 있어요」. 개수 제한이 없으면 없음 */
+export function multiHint(f: Pick<FormFieldView, 'min' | 'max'>): string {
+  const min = f.min ?? 0, max = f.max ?? 0;
+  if (max) return min > 1 ? (min === max ? `${min}개 골라 주세요` : `${min}~${max}개 골라 주세요`) : `${max}개까지 고를 수 있어요`;
+  return min > 1 ? `${min}개 이상 골라 주세요` : '';
+}
+
+/** 여러 개 고르기 — 보기마다 체크 상자 줄(줄 전체가 눌림 영역, Space 로 고르기). 최대에 닿으면 남은 줄은 흐리게. 값은 보기 순서로 쉼표로 잇는다 */
+function MultiPick({ f, value, choices, waitParent, change }: { f: FormFieldView; value: string; choices: FormChoice[]; waitParent: string; change: (key: string, v: string) => void }): ReactNode {
+  if (waitParent) return <p className="fv-wait">먼저 「{waitParent}」을 골라 주세요.</p>;
+  const got = new Set(value.split(',').filter(Boolean));
+  const full = !!f.max && choices.filter((c) => got.has(c.value)).length >= f.max;
+  const hint = multiHint(f);
+  const toggle = (c: FormChoice, on: boolean) => { if (on) got.add(c.value); else got.delete(c.value); change(f.key, choices.filter((x) => got.has(x.value)).map((x) => x.value).join(',')); };
+  return (
+    <div className="fv-multi" role="group" aria-label={hint ? `${f.label} — ${hint}` : f.label}>
+      {hint && <p className="fv-multi-hint">{hint}</p>}
+      <div className={'fv-multi-opts' + (f.columns ? ` cols-${f.columns}` : '')}>
+        {choices.map((c) => {
+          const on = got.has(c.value), off = full && !on;
+          return (
+            <label key={c.value} className={'fv-consent fv-multi-row' + (on ? ' on' : '') + (off ? ' off' : '') + (c.wide && (f.columns ?? 0) > 1 ? ' wide' : '')}>
+              <input type="checkbox" checked={on} disabled={off} onChange={(e) => toggle(c, e.target.checked)} />
+              <span>{c.label}</span>
+            </label>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function FieldInput({ f, values, change, busy, vs, code, onCode, parentLabel, wait, tried, checked, send, remote, retry, address, searchAddress, list, idv }: {
   f: FormFieldView; values: Record<string, string>; change: (key: string, v: string) => void; busy: boolean; vs: FormVerifyView; code: string; onCode: (c: string) => void;
   parentLabel?: string; wait: number; tried?: string; checked?: string; send?: (input: FormInput) => unknown;
@@ -384,6 +419,7 @@ function FieldInput({ f, values, change, busy, vs, code, onCode, parentLabel, wa
     }
     return <Select label={f.label} value={v} choices={choices} onPick={(x) => change(f.key, x)} />;
   }
+  if (f.type === 'checkbox') return <MultiPick f={f} value={v} choices={f.parent ? choicesOf(f).filter((c) => c.parent === (values[f.parent!] ?? '')) : choicesOf(f)} waitParent={f.parent && !values[f.parent] ? parentLabel || f.parent : ''} change={change} />;
   if (f.type === 'consent') {
     return (
       <label className="fv-consent">

@@ -39,6 +39,18 @@
 .fv-consent { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--fv-line); border-radius: 10px; background: #fff; font-size: 14.5px; line-height: 1.45; cursor: pointer; }
 .fv-consent input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--fv-brand); }
 .fv-consent span { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+/* 여러 개 고르기 — 동의 체크와 같은 줄 모양, 최대에 닿으면 남은 줄은 흐리게 */
+.fv-multi-hint { margin: 0 0 6px; font-size: 13px; color: var(--fv-sub); }
+.fv-multi-opts { display: grid; gap: 6px; }
+.fv-multi-opts.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fv-multi-opts.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.fv-multi-opts.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 360px) { .fv-multi-opts.cols-3, .fv-multi-opts.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.fv-multi-row { align-items: center; min-height: 46px; min-width: 0; overflow-wrap: anywhere; }
+.fv-multi-row.wide { grid-column: 1 / -1; }
+.fv-multi-row.on { border-color: var(--fv-brand); box-shadow: inset 0 0 0 1px var(--fv-brand); }
+.fv-multi-row.off { opacity: .45; cursor: not-allowed; }
+.fv-multi-row input { margin: 0; }
 
 /* 펼침 목록 */
 .fv-select { position: relative; }

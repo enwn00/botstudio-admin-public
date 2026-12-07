@@ -10,7 +10,7 @@ import { ChoiceOptions } from './ChoiceOptions';
 import { knowledgeDocs } from '@/lib/knowledge';
 import { ancestors, edgeFrom, setEdge, startOf } from '@/lib/graph';
 import { iga } from '@/lib/josa';
-import { OPS, OPS_BY_TYPE, allVars, branchSentence, isRegistered, moduleUsers, noValue, type Branch, type CondRow } from '@/lib/rules';
+import { OPS_BY_TYPE, allVars, opName, branchSentence, isRegistered, moduleUsers, noValue, type Branch, type CondRow } from '@/lib/rules';
 import { ED, curBot, curFlow, emit, selNode, toast } from '@/lib/store';
 import type { Flow, GNode, VarInfo } from '@/lib/types';
 
@@ -343,7 +343,7 @@ function CondRowEditor({ f, vars, b, r, ri }: { f: Flow; vars: Record<string, Va
   return (
     <div className="crow">
       <select className="ctl sm" aria-label="대상" value={r.target} onChange={(e) => mutate(() => { const nv = vars[e.target.value]; r.target = e.target.value; r.op = (OPS_BY_TYPE[nv ? nv.type : 'text'] || OPS_BY_TYPE.text)[0]; r.value = nv && nv.options ? nv.options[0] : ''; })}>{varOptions(f, vars, { empty: '(대상)' })}</select>
-      <select className="ctl sm" aria-label="비교" value={r.op} onChange={(e) => mutate(() => { r.op = e.target.value; })}>{ops.map((o) => <option key={o} value={o}>{OPS[o]}</option>)}</select>
+      <select className="ctl sm" aria-label="비교" value={r.op} onChange={(e) => mutate(() => { r.op = e.target.value; })}>{ops.map((o) => <option key={o} value={o}>{opName(o, type)}</option>)}</select>
       {noValue(r.op) ? <span className="help">값 없음</span>
         : v && v.options ? <select className="ctl sm" aria-label="값" value={r.value} onChange={(e) => mutate(() => { r.value = e.target.value; })}><option value="">(고르세요)</option>{v.options.map((o) => <option key={o}>{o}</option>)}</select>
           : <input className="ctl sm" aria-label="값" placeholder="값" inputMode={type === 'number' ? 'numeric' : 'text'} {...text(r.value, (val) => { r.value = val; })} />}
