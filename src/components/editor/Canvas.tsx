@@ -7,6 +7,7 @@ import { BACK_LANE, backLanes, curve, edgePath } from '@/lib/edgePath';
 import { edgeFrom, inPoint, nodeHeight, outPoint, setEdge } from '@/lib/graph';
 import { problems } from '@/lib/rules';
 import { ED, SESS, curBot, curFlow, emit, toast } from '@/lib/store';
+import { clearBadge, setSummary } from '@/lib/setLines';
 import type { GNode, NodeType } from '@/lib/types';
 
 type Drag = { kind: 'node' | 'pan'; id?: string; sx: number; sy: number; ox: number; oy: number; moved: boolean } | null;
@@ -23,7 +24,7 @@ function summary(n: GNode, flowName: (id: string) => string | undefined): string
     case 'web': return `${c.from === 'html' ? '붙여 넣은 HTML' : (() => { try { return new URL(String(c.url || '').replace(/\{[a-z_][a-z0-9_]*\}/g, 'x')).hostname; } catch { return '주소 없음'; } })()} · ${c.display === 'sheet' ? '시트' : '카드'}`;
     case 'chart': return `${c.source || '원본 없음'} · ${c.kind === 'bar' ? '막대' : '선'} · 계열 ${Array.isArray(c.series) ? c.series.length : 0}개`;
     case 'condition': return `분기 ${(c.branches || []).length}개 + 그 외`;
-    case 'set': return `${c.key || '?'} = ${c.value || ''}`;
+    case 'set': return setSummary(c);
     case 'jump': { const name = flowName(c.flow); return name ? `→ ${name}` : '넘어갈 시나리오 없음'; }
     case 'module': { const name = flowName(c.module); return name ? `모듈 「${name}」` : '부를 모듈 없음'; }
     case 'end': return (c.result ? `결과 「${c.result}」 · ` : '') + (c.text ? String(c.text).replace(/\n/g, ' ') : '말 없이 끝');
@@ -141,7 +142,7 @@ export default function Canvas() {
             <div key={n.id} data-node={n.id} style={{ left: n.x, top: n.y }}
               className={`gnode cat-${T.cat}${sel ? ' sel' : ''}${prob ? ' p-' + prob : ''}${running === n.id ? ' run' : ''}${n.ai ? ' ai' : ''}`}>
               {n.type !== 'start' && <i className="gn-in" />}
-              <div className="gn-head"><span className="ic">{T.icon}</span>{T.label}<span className="sp" />{n.ai && <span className="chip new">AI</span>}{prob === 'err' ? <span className="chip err">오류</span> : prob === 'warn' ? <span className="chip warn">확인</span> : null}</div>
+              <div className="gn-head"><span className="ic">{T.icon}</span>{T.label}<span className="sp" />{n.clear !== undefined && <span className="chip" title="이 노드에 들어올 때 실행 전에 비웁니다">{clearBadge(n.clear)}</span>}{n.ai && <span className="chip new">AI</span>}{prob === 'err' ? <span className="chip err">오류</span> : prob === 'warn' ? <span className="chip warn">확인</span> : null}</div>
               <div className="gn-title" title={n.title}>{n.title}</div>
               <div className="gn-sum">{summary(n, flowName)}</div>
               {ports.length > 0 && (
