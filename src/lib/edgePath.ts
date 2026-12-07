@@ -31,3 +31,22 @@ export function edgePath(from: Point, to: Point, bottom: number): string {
     `H${f(to.x)}`,
   ].join(' ');
 }
+
+/** 되돌아가는 선끼리 같은 높이를 지나 겹치지 않게 한 줄씩 아래로 내리는 간격 */
+export const BACK_LANE = 14;
+
+/**
+ * 되돌아가는 선마다 줄 번호 — 같은 아래 높이(bottom)를 지나는 선이 여럿이면 0, 1, 2 … 를 매겨 겹치지 않게 한다.
+ * items: [선 id, 출구 점, 입구 점, bottom]. 앞으로 가는 선은 줄 번호가 없다.
+ */
+export function backLanes(items: [string, Point, Point, number][]): Record<string, number> {
+  const out: Record<string, number> = {}, used: { bottom: number; lo: number; hi: number; lane: number }[] = [];
+  items.filter(([, a, b]) => isBackEdge(a, b)).forEach(([id, a, b, bottom]) => {
+    const lo = Math.min(a.x, b.x), hi = Math.max(a.x, b.x);
+    // 가로로 겹치고 지나는 높이가 가까운 선이 이미 쓴 줄은 건너뛴다
+    const taken = new Set(used.filter((u) => Math.abs(u.bottom - bottom) < BACK_LANE * 4 && u.lo <= hi && lo <= u.hi).map((u) => u.lane));
+    let lane = 0; while (taken.has(lane)) lane++;
+    used.push({ bottom, lo, hi, lane }); out[id] = lane;
+  });
+  return out;
+}
