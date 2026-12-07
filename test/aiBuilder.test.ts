@@ -36,3 +36,18 @@ test('계획 수 한 줄은 0 인 것을 빼고 정해진 차례로', () => {
   assert.equal(countsLine({ summary: '', items: [], counts: { eval: 3, intent: 2, doc: 0, scenario: 1 } }), '인텐트 2 · 시나리오 1 · 평가 문장 3');
   assert.equal(countsLine({ summary: '', items: [], counts: {} }), '만들 것 없음');
 });
+
+/* ── 고칠 목록 AIB 화면(2026-12-07) A · B · C ── */
+import { evalLine, reportFlowLink } from '@/lib/aiBuilder';
+
+test('A. 평가 비율은 서버가 준 % 그대로 — 1/3 이면 33%(3300% 아님)', () => {
+  assert.deepEqual(evalLine({ total: 3, correct: 1, rate: 33 }), { text: '1 / 3 맞음 · 33%', tone: 'err' });
+  assert.equal(evalLine({ total: 3, correct: 3, rate: 100 }).tone, 'ok');
+  assert.equal(evalLine({ total: 10, correct: 8, rate: 80 }).tone, 'warn');
+  assert.deepEqual(evalLine({ total: 0, correct: 0, rate: null }), { text: '0 / 0 맞음', tone: '' });
+});
+
+test('B. 공개한 판이 있으면 판 비교 링크, 공개 전이면 편집기 링크와 맞는 문구', () => {
+  assert.deepEqual(reportFlowLink({ link: '/b/x/flows/ai_a?versions=1', liveVersion: 2 }), { href: '/b/x/flows/ai_a?versions=1', note: '누르면 판 비교 창이 열립니다' });
+  assert.equal(reportFlowLink({ link: '/b/x/flows/ai_a?versions=1', liveVersion: null }).href, '/b/x/flows/ai_a');
+});

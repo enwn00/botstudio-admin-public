@@ -2,6 +2,7 @@
 // 화면은 설계 서비스(api)만 부른다. 실행은 서버에서 돌고, 화면은 돌 동안 1.5초마다 진행 줄을 받아 붙인다.
 // 계획을 확인하기 전에는 서버가 쓰기 도구를 막는다 — 화면은 [이대로 만들기]로 확인을 보낼 뿐이다.
 import { api, toClientBot } from './api';
+import { parsePath } from './url';
 import { S, emit, toast } from './store';
 
 export type AbKind = 'intent' | 'entity' | 'scenario' | 'doc' | 'eval';
@@ -14,7 +15,8 @@ export interface AbReport {
   docs: { key: string; title: string; live: boolean; link: string }[];
   intents: { added: string[]; extended: string[] };
   entities: string[];
-  evals: { total: number; correct: number; rate: number; wrong: { q: string; expect: string; got: string }[] } | null;
+  /** rate 는 서버가 정한 맞은 비율(0~100 정수 %, 계약 2.5 · EvalRunner). 문장이 없으면 null */
+  evals: { total: number; correct: number; rate: number | null; wrong: { q: string; expect: string; got: string }[] } | null;
   unresolved: string[];
   summary: string;
   usage: AbUsage;
@@ -85,6 +87,19 @@ export function isLivePlan(run: AbRun, seq: number): boolean {
   if (run.status !== 'waiting' || run.waitingFor !== 'confirm') return false;
   const plans = run.events.filter((e) => e.type === 'plan');
   return plans.length > 0 && plans[plans.length - 1].seq === seq;
+}
+
+/** 평가 한 줄 — 「1 / 3 맞음 · 33%」. rate 는 이미 % 다(두 번 곱하지 않는다) */
+export function evalLine(ev: { total: number; correct: number; rate: number | null }): { text: string; tone: 'ok' | 'warn' | 'err' | '' } {
+  const rate = ev.rate ?? (ev.total ? Math.round((ev.correct / ev.total) * 100) : null);
+  const tone = rate === null ? '' : rate >= 90 ? 'ok' : rate >= 70 ? 'warn' : 'err';
+  return { text: `${ev.correct} / ${ev.total} 맞음${rate === null ? '' : ` · ${rate}%`}`, tone };
+}
+
+/** 끝 보고의 시나리오 링크 — 공개한 판이 있으면 판 비교 창까지, 아직 공개 전이면 견줄 판이 없어 편집기만 연다 */
+export function reportFlowLink(f: { link: string; liveVersion: number | null }): { href: string; note: string } {
+  if (f.liveVersion) return { href: f.link, note: '누르면 판 비교 창이 열립니다' };
+  return { href: f.link.replace(/[?&]versions=1\b/, '').replace(/\?$/, ''), note: '아직 공개 전이라 견줄 판이 없어 편집기로 엽니다' };
 }
 
 /** 쓴 토큰 한 줄(금액은 보이지 않는다 — 가격이 바뀔 수 있어서) */
@@ -190,6 +205,14 @@ export const stopRun = () => act(async () => {
   await api.abStop(AB.botId, run.id);
   setRun(await api.abRun(AB.botId, run.id, run.lastSeq || undefined));
 });
+
+/** 끝 보고의 시나리오 열기 — 아직 받아 오지 못한 새 시나리오면 봇을 먼저 받아 온 뒤 연다 */
+export async function openReportFlow(href: string, open: (href: string) => void) {
+  const p = parsePath(new URL(href, 'http://x').pathname);
+  const bot = S.bots.find((b) => b.id === p?.botId);
+  if (p?.flowId && bot && !bot.flows.some((f) => f.id === p.flowId)) await pullBot(bot.id);
+  open(href);
+}
 
 /** 자료 넣기 — 파일 · URL · 붙여 넣은 글. 지식 문서 초안이 되고 키만 다음 말과 함께 간다 */
 export async function addMaterial(m: File | { type: 'url'; url: string } | { type: 'text'; title: string; body: string }): Promise<boolean> {

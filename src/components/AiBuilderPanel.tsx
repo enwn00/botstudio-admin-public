@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { go, openLink } from '@/lib/actions';
 import {
   AB, KIND_LABEL, MATERIALS_MAX, PROMPT_MAX, addMaterial, closeAiBuilder, confirmPlan, countsLine, dropMaterial, isLivePlan,
-  newConversation, openAiBuilder, sendText, stopRun, toggleAiBuilder, usageLine, type AbEvent, type AbPlan, type AbReport, type AbRun,
+  evalLine, newConversation, openAiBuilder, openReportFlow, reportFlowLink, sendText, stopRun, toggleAiBuilder, usageLine, type AbEvent, type AbPlan, type AbReport, type AbRun,
 } from '@/lib/aiBuilder';
 import { S, emit, useStudio } from '@/lib/store';
 import './ai-builder.css';
@@ -18,7 +18,7 @@ export function AiBuilderButton() {
 
 /** 링크 — 화면 안에서 연다(새로 고치지 않게) */
 function InLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return <a href={href} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); openLink(href); }}>{children}</a>;
+  return <a href={href} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); void openReportFlow(href, openLink); }}>{children}</a>;
 }
 
 function PlanCard({ plan, live }: { plan: AbPlan; live: boolean }) {
@@ -49,7 +49,7 @@ function ReportCard({ r, run }: { r: AbReport; run: AbRun }) {
       <h3>다 만들었습니다</h3>
       {r.summary && <p>{r.summary}</p>}
       {r.flows.length > 0 && (
-        <div><b>시나리오</b><ul>{r.flows.map((f) => <li key={f.key}><InLink href={f.link}>{f.name}</InLink> <span className="chip">{f.liveVersion ? `운영 v${f.liveVersion} · 초안 바뀜` : '초안(아직 공개 안 함)'}</span> <small>— 누르면 판 비교 창이 열립니다</small></li>)}</ul></div>
+        <div><b>시나리오</b><ul>{r.flows.map((f) => { const l = reportFlowLink(f); return <li key={f.key}><InLink href={l.href}>{f.name}</InLink> <span className="chip">{f.liveVersion ? `운영 v${f.liveVersion} · 초안 바뀜` : '초안(아직 공개 안 함)'}</span> <small>— {l.note}</small></li>; })}</ul></div>
       )}
       {r.docs.length > 0 && (
         <div><b>지식 문서</b><ul>{r.docs.map((d) => <li key={d.key}><InLink href={d.link}>{d.title}</InLink> <span className={'chip' + (d.live ? ' ok' : '')}>{d.live ? '고객에게 보임' : '초안'}</span></li>)}</ul></div>
@@ -60,7 +60,7 @@ function ReportCard({ r, run }: { r: AbReport; run: AbRun }) {
       {r.entities.length > 0 && <p><b>엔터티</b> {r.entities.join(', ')}</p>}
       {ev ? (
         <div className="ab-eval">
-          <p><b>평가</b> {ev.correct} / {ev.total} 맞음 <b className={ev.rate >= 0.9 ? 'tag-ok' : ev.rate >= 0.7 ? 'tag-warn' : 'tag-err'}>{Math.round(ev.rate * 100)}%</b></p>
+          {(() => { const e = evalLine(ev); return <p><b>평가</b> <span className={e.tone ? `tag-${e.tone}` : undefined}>{e.text}</span></p>; })()}
           {ev.wrong.length > 0 && <ul className="ab-wrong">{ev.wrong.map((w, i) => <li key={i}>「{w.q}」 → 기대 {w.expect}, 실제 {w.got || '못 찾음'}</li>)}</ul>}
         </div>
       ) : <p className="help">평가는 돌리지 않았습니다.</p>}
