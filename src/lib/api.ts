@@ -5,6 +5,7 @@ import { normalizeGraph } from './graph';
 import type { ConversationDetail, ConversationStats, ConversationSummary } from './conversations';
 import type { KnowledgeChunk, KnowledgeDoc, ProbeResult } from './knowledge';
 import type { AiBuilderStatus, AiMode } from './aiKeys';
+import type { AbMaterial, AbRun, AbRunSummary, AbStarted } from './aiBuilder';
 import type { ClassifyResult, PreviewInput, PreviewView, ViewMessage } from './preview';
 import type { BotSettings } from './settings';
 import type { RegStart, RegStep, RegTest } from './regression';
@@ -136,6 +137,15 @@ export const api = {
   aiBuilderSettings: () => request<AiBuilderStatus>('GET', '/ai-builder/settings'),
   saveAiBuilderSettings: (patch: { key?: string; mode?: AiMode }) => request<AiBuilderStatus>('PUT', '/ai-builder/settings', patch),
   deleteAiBuilderKey: () => request<AiBuilderStatus>('DELETE', '/ai-builder/key'),
+  /** AI 봇 만들기 대화 창(AIB-D) — 자료 넣기 · 실행 시작 · 진행 보기 · 확인 · 이어 말하기 · 멈추기 · 최근 실행 */
+  abMaterialFile: (botId: string, file: File) => { const f = new FormData(); f.append('file', file); return request<AbMaterial>('POST', `/bots/${botId}/ai-builder/materials`, f); },
+  abMaterial: (botId: string, m: { type: 'url'; url: string } | { type: 'text'; title: string; body: string }) => request<AbMaterial>('POST', `/bots/${botId}/ai-builder/materials`, m),
+  abStart: (botId: string, prompt: string, materials: string[]) => request<AbStarted>('POST', `/bots/${botId}/ai-builder/runs`, materials.length ? { prompt, materials } : { prompt }),
+  abRun: (botId: string, id: string, after?: number) => request<AbRun>('GET', `/bots/${botId}/ai-builder/runs/${id}${after ? `?after=${after}` : ''}`),
+  abConfirm: (botId: string, id: string) => request<AbRun>('POST', `/bots/${botId}/ai-builder/runs/${id}/confirm`),
+  abMessage: (botId: string, id: string, text: string, materials: string[]) => request<AbRun>('POST', `/bots/${botId}/ai-builder/runs/${id}/messages`, materials.length ? { text, materials } : { text }),
+  abStop: (botId: string, id: string) => request<{ stopping: boolean }>('POST', `/bots/${botId}/ai-builder/runs/${id}/stop`),
+  abRuns: (botId: string) => request<AbRunSummary[]>('GET', `/bots/${botId}/ai-builder/runs`),
   knowledge: (botId: string) => request<KnowledgeDoc[]>('GET', `/bots/${botId}/knowledge`),
   createKnowledge: (botId: string, doc: { title: string; body: string }) => request<KnowledgeDoc>('POST', `/bots/${botId}/knowledge`, doc),
   uploadKnowledge: (botId: string, file: File) => { const form = new FormData(); form.append('file', file); return request<KnowledgeDoc>('POST', `/bots/${botId}/knowledge/upload`, form); },
