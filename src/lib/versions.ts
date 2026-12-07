@@ -59,6 +59,17 @@ export function currentNameChange(): { before: string; after: string } | { unkno
   return customerNameChange(VS.names[VS.ver], f.customerName, f.name);
 }
 
+/**
+ * 고른 판과 지금 초안이 같은가 — 그래프와 고객용 이름. 판의 고객용 이름이 null · 없음(판에 남기기 전 옛 판)이면
+ * 되돌려도 이름은 그대로이므로 그래프만 본다. 판 그래프를 아직 못 받았으면 null
+ */
+export function currentSame(): boolean | null {
+  const d = currentDiff();
+  if (!d) return null;
+  const known = VS.ver !== null && VS.names[VS.ver] != null;
+  return d.same && !(known && currentNameChange());
+}
+
 /** 고른 판 → 지금 초안의 차이. 판 그래프를 아직 못 받았으면 null */
 export function currentDiff(): GraphDiff | null {
   const f = flowById(VS.flowId);

@@ -10,6 +10,7 @@ import { S, curBot, curFlow, emit, flowById, toast, type ModalState } from '@/li
 import type { Flow, GNode } from '@/lib/types';
 import { ErrLine } from './Chat';
 import { channelLabel } from '@/lib/links';
+import { customerNameChange, customerNameToSave } from '@/lib/customerName';
 
 const close = () => { S.modal = null; emit(); };
 const setM = (patch: Record<string, unknown>) => { if (S.modal) { Object.assign(S.modal, patch); emit(); } };
@@ -167,6 +168,8 @@ function publish(m: NonNullable<ModalState>) {
   const rate = !bot.evals.length ? null : res ? Math.round((res.filter(Boolean).length / res.length) * 100) : undefined;
   const names = (xs: GNode[]) => xs.map((n) => n.title).join(', ') || '-';
   const callers = f.kind === '모듈' ? moduleUsers(bot, f.id) : [];
+  // 고객용 이름도 공개된다 — 운영 판 값을 알면 바뀐 것만, 처음 공개면 넣은 값을 보인다
+  const nameChange = f.live ? customerNameChange(f.live.customerName, f.customerName, f.name) : customerNameToSave(f.customerName) ? { before: '', after: customerNameToSave(f.customerName) } : null;
   return {
     head: <><h2>「{f.name}」 v{ver} 공개</h2><p>{f.live ? `운영 중인 v${f.live.ver}를 바꿉니다` : '처음 공개합니다'}. 공개하면 고객 대화에 바로 쓰입니다</p></>,
     body: (
@@ -177,6 +180,7 @@ function publish(m: NonNullable<ModalState>) {
           <div><b>{d.removed.length}</b>지운 노드 · {f.live ? `연결 변경 ${d.edges}` : `연결 ${f.graph.edges.length}개(처음 공개라 견줄 것이 없음)`}<br /><small>{names(d.removed)}</small></div>
         </div>
         <table className="out"><tbody>
+          {nameChange && <tr><td>고객용 이름</td><td>{nameChange.before ? <>{nameChange.before} → </> : null}<b>{nameChange.after}</b></td></tr>}
           <tr><td>검사 오류</td><td>{errs.length ? <><span className="tag-err">{errs.length}건 — 고쳐야 공개할 수 있습니다</span><br /><small>{errs.slice(0, 3).map((p) => p.text).join(' / ')}</small></> : <span className="tag-ok">0건</span>}</td></tr>
           <tr><td>확인</td><td>{warns.length ? <><span className="tag-warn">{warns.length}건</span> <small>공개는 되지만 그 자리에서 대화가 끝날 수 있습니다</small></> : <span className="tag-ok">0건</span>}</td></tr>
           <tr><td>평가 세트</td><td>{rate === null ? <small>평가 세트 없음</small> : rate === undefined ? (evalError ? <span className="tag-warn">확인하지 못함 — {evalError}</span> : <small>확인하는 중…</small>) : <><span className={rate >= 90 ? 'tag-ok' : 'tag-warn'}>정답률 {rate}%</span> <small>({bot.evals.length}문장 · 기준 90%)</small></>}</td></tr>

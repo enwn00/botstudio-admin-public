@@ -7,7 +7,7 @@ import './versions.css';
 import type { GraphDiff, NodeChange } from '@/lib/graphDiff';
 import { emit, flowById, useStudio } from '@/lib/store';
 import { eulreul, euro } from '@/lib/josa';
-import { VS, closeVersions, currentDiff, currentNameChange, pickVersion, restoreVersion } from '@/lib/versions';
+import { VS, closeVersions, currentDiff, currentNameChange, currentSame, pickVersion, restoreVersion } from '@/lib/versions';
 
 function NodeList({ title, tone, rows, fields }: { title: string; tone: 'ok' | 'err' | 'warn'; rows: NodeChange[]; fields?: boolean }) {
   if (!rows.length) return null;
@@ -30,8 +30,9 @@ function NodeList({ title, tone, rows, fields }: { title: string; tone: 'ok' | '
   );
 }
 
-function DiffView({ d, base }: { d: GraphDiff; base: string }) {
-  if (d.same) return <p className="help">{base}과 지금 초안이 같습니다.</p>;
+function DiffView({ d, base, same }: { d: GraphDiff; base: string; same: boolean }) {
+  if (same) return <p className="help">{base}과 지금 초안이 같습니다.</p>;
+  if (d.same) return <p className="help">노드 · 연결은 {base}과 같습니다.</p>;
   return (
     <>
       <div className="diff">
@@ -69,6 +70,7 @@ export default function VersionModal() {
   if (!VS.open || !f) return null;
   const d = currentDiff();
   const nc = currentNameChange();
+  const same = currentSame();
   const picked = VS.list.find((v) => v.ver === VS.ver);
   const base = picked ? `v${picked.ver}${picked.live ? '(운영)' : ''}` : f.live ? `v${f.live.ver}(운영)` : '';
   const confirming = VS.confirm !== null;
@@ -95,7 +97,7 @@ export default function VersionModal() {
             {VS.error && <p className="tag-err" role="alert">{VS.error}</p>}
             {f.dirty && <p className="notice warn">저장하지 않은 고침도 초안으로 함께 견줍니다.</p>}
             {VS.ver === null ? <p className="help">아직 운영 판이 없어 견줄 것이 없습니다.</p>
-              : d ? <><h3 className="vd-head">{base} → 지금 초안</h3><DiffView d={d} base={base} /></>
+              : d ? <><h3 className="vd-head">{base} → 지금 초안</h3><DiffView d={d} base={base} same={!!same} /></>
                 : !VS.error && <p className="help">판을 불러오는 중…</p>}
             {nc && (
               <section className="vd-sec">
@@ -119,7 +121,7 @@ export default function VersionModal() {
           ) : (
             <>
               <button className="btn ghost" onClick={closeVersions}>닫기</button>
-              <button className="btn" disabled={!picked || !picked.hasGraph || !d || d.same} title={d?.same ? '지금 초안과 같아 되돌릴 것이 없습니다' : undefined}
+              <button className="btn" disabled={!picked || !picked.hasGraph || !d || !!same} title={same ? '지금 초안과 같아 되돌릴 것이 없습니다' : undefined}
                 onClick={() => { if (picked) { VS.confirm = picked.ver; emit(); } }}>{picked ? `v${picked.ver}${eulreul(picked.ver)} 초안으로 되돌리기` : '판을 고르세요'}</button>
             </>
           )}
