@@ -7,7 +7,8 @@ import { addExample, addIntent, go, removeExample, removeIntent, saveEntities, s
 import { startIntent } from '@/lib/graph';
 import { eulreul } from '@/lib/josa';
 import { KIND_NAME } from '@/lib/labels';
-import { SYSTEM_ENTITIES, entityName, extractEntities, refuseError } from '@/lib/nlu';
+import { SYSTEM_ENTITIES, entityName, extractEntities } from '@/lib/nlu';
+import { refuseError } from '@/lib/intentRefuse';
 import { classified } from '@/lib/preview';
 import { S, curBot, emit } from '@/lib/store';
 import type { Bot, Entity, Intent, Slot } from '@/lib/types';
