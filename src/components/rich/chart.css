@@ -1,12 +1,9 @@
 /* 차트 — botstudio-chat 과 botstudio-admin 에 같은 사본이 있다(check-shared-code.sh).
    다섯 색은 이름(c-blue …)으로 오고 실제 색은 여기서 정한다 — 밝은 · 어두운 바탕 모두 바탕과 3:1 이상. 채팅 화면이 --chart-* 로 바꿀 수 있다 */
-.cht { --chart-blue: #2563eb; --chart-orange: #c2410c; --chart-green: #15803d; --chart-purple: #7c3aed; --chart-red: #dc2626;
-  --chart-grid: #e4e7ec; --chart-axis: #667085; --chart-hover: rgba(16, 24, 40, 0.06);
+/* 색은 화면의 color-scheme 을 따른다(light-dark) — 챗봇은 늘 밝게, 관리자는 고른 테마대로. 기기 설정(prefers-color-scheme)만 보면 밝은 챗봇에 어두운 색이 나온다 */
+.cht { --chart-blue: light-dark(#2563eb, #60a5fa); --chart-orange: light-dark(#c2410c, #fb923c); --chart-green: light-dark(#15803d, #4ade80); --chart-purple: light-dark(#7c3aed, #c084fc); --chart-red: light-dark(#dc2626, #f87171);
+  --chart-grid: light-dark(#e4e7ec, #344054); --chart-axis: light-dark(#667085, #98a2b3); --chart-hover: light-dark(rgba(16, 24, 40, 0.06), rgba(255, 255, 255, 0.08));
   display: grid; gap: 6px; width: 100%; min-width: 0; }
-@media (prefers-color-scheme: dark) {
-  .cht { --chart-blue: #60a5fa; --chart-orange: #fb923c; --chart-green: #4ade80; --chart-purple: #c084fc; --chart-red: #f87171;
-    --chart-grid: #344054; --chart-axis: #98a2b3; --chart-hover: rgba(255, 255, 255, 0.08); }
-}
 .cht .c-blue { --c: var(--chart-blue); }
 .cht .c-orange { --c: var(--chart-orange); }
 .cht .c-green { --c: var(--chart-green); }
