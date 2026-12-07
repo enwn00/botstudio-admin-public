@@ -1,79 +1,150 @@
-/* 챗봇 대화 화면의 모양 — botstudio-chat 과 botstudio-admin 에 같은 사본이 있다(check-shared-code.sh).
-   .cs 안에서만 쓴다. 관리자 봇 테스트 창이 이 사본과 그 봇의 스킨 변수(--brand 등)로 고객 화면과 같게 그린다.
+/* 챗봇 대화 화면의 모양(v3) — botstudio-chat 과 botstudio-admin 에 같은 사본이 있다(check-shared-code.sh).
+   .cs 안에서만 쓴다. 관리자 봇 테스트 창도 이 사본으로 고객 화면과 같게 그린다.
+   봇마다 바뀌는 값은 강조색(--acc)과 그 자동 값(accent.ts 의 accentVars), 글자 크기(--fs)뿐. 나머지는 고정이다.
    아래 값은 스킨이 없을 때의 기본값 — 실제 값은 바깥(style)에서 덮어쓴다 */
 .cs {
-  --brand: #0A78C2; --header-bg: #BCD7E4; --header-fg: #2F4A5A; --sheet-bg: #FFFFFF;
-  --bot-bg: #F4F4F5; --bot-fg: #18181B; --me-bg: #0A78C2; --me-fg: #FFFFFF;
-  --radius: 12px; --fs: 15px;
-  --ink: #18181B; --sub: #52525B; --faint: #6B6B74; --line: #8E8E96; --line-soft: #E4E4E7;
-  --ok: #0E7340; --error: #B42A18; --error-bg: #FDECEA;
-  --font: "Noto Sans KR Variable", "Noto Sans KR", -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-  color: var(--ink); font-family: var(--font); font-size: var(--fs); line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere;
+  --acc: #0A78C2; --acc-ink: #FFFFFF; --acc-text: #0A6BAD; --acc-edge: transparent; --ai-fg: #FFFFFF;
+  --acc-soft: color-mix(in srgb, var(--acc) 22%, transparent);
+  --acc-glow: color-mix(in srgb, var(--acc) 38%, #FFFFFF);
+  --page: #FAFAF7; --card: #FFFFFF; --t1: #191919; --t2: #5E5E5A; --hair: #E6E4DC; --well: #F1EFE8;
+  --shadow: 0 6px 18px rgb(40 35 10 / 7%);
+  --fs: 15px; --radius: 20px;
+  /* 입력 폼 · 목록 · 웹 콘텐츠가 쓰는 이름 — v3 값에 잇는다. --brand 는 바탕 위 글자로도 쓰이므로 4.5:1 을 맞춘 --acc-text */
+  --brand: var(--acc-text); --sheet-bg: var(--card); --bot-bg: var(--card); --bot-fg: var(--t1); --me-bg: #191919; --me-fg: #FFFFFF;
+  --ink: var(--t1); --sub: var(--t2); --faint: #6B6B66; --line: #C9C6BA; --line-soft: var(--hair);
+  --ok: #14633A; --ok-bg: #E3F5EA; --error: #A3271A; --error-bg: #FDE8E4; --live: #1B7F4B;
+  --font: "Pretendard Variable", "Pretendard", "Noto Sans KR Variable", "Noto Sans KR", -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  color: var(--t1); font-family: var(--font); font-size: var(--fs); line-height: 1.5; letter-spacing: -.01em; word-break: keep-all; overflow-wrap: anywhere;
 }
 .cs button, .cs input { font: inherit; color: inherit; }
 .cs p { margin: 0; }
-.cs .band { height: 44px; padding: 0 12px 6px 18px; display: flex; align-items: center; justify-content: space-between; color: var(--header-fg); }
-.cs .band .word { font-weight: 700; font-size: 15px; letter-spacing: -.01em; }
-.cs .band button { width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: inherit; display: grid; place-items: center; opacity: .8; }
-.cs .band button:hover { background: rgb(255 255 255 / 40%); opacity: 1; }
-.cs .sheet { min-height: 0; background: var(--sheet-bg); border-radius: 22px 22px 0 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
-.cs .scroll { overflow-y: auto; padding: 14px 18px 18px; display: grid; grid-auto-rows: max-content; gap: 14px; align-content: start; scroll-behavior: smooth; }
-.cs .datechip { justify-self: center; padding: 3px 14px; border-radius: 999px; background: #EEF1F4; color: var(--sub); font-size: 12.5px; font-variant-numeric: tabular-nums; }
-/* 말 */
-.cs .row { display: grid; }
-.cs .row.me { grid-template-columns: 1fr auto; align-items: end; justify-items: end; column-gap: 8px; }
-.cs .row.me .time { color: var(--faint); font-size: 13px; font-variant-numeric: tabular-nums; padding-bottom: 5px; }
-.cs .row.me .bubble { max-width: 300px; padding: 7px 15px; border-radius: 18px 6px 18px 18px; background: var(--me-bg); color: var(--me-fg); font-weight: 600; overflow-wrap: anywhere; }
+
+/* 머리글 — 띠 없이 바탕 하나. 왼쪽 뒤로 가기(처음으로) · 로고 · 이름, 오른쪽 상담사 연결 */
+.cs .head { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 16px; }
+.cs .head.line { border-bottom: 1px solid var(--hair); }
+.cs .head .back { width: 36px; height: 44px; margin-left: -8px; border: 0; background: none; display: grid; place-items: center; border-radius: 10px; flex: none; }
+.cs .head .back:hover { background: var(--well); }
+.cs .logo { height: 26px; width: auto; max-width: 84px; object-fit: contain; border-radius: 5px; display: block; flex: none; }
+.cs .head .id { flex: 1; min-width: 0; display: grid; line-height: 1.3; }
+.cs .head .id b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs .round { width: 44px; height: 44px; border-radius: 22px; border: 1px solid var(--hair); background: var(--card); box-shadow: var(--shadow); display: grid; place-items: center; flex: none; }
+.cs .round:hover:not(:disabled) { border-color: var(--t1); }
+
+/* 봇 얼굴(구슬) — 강조색 그러데이션, 눈은 --acc-ink */
+.cs .orb { --s: 28px; width: var(--s); height: var(--s); border-radius: 50%; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: calc(var(--s) * .18);
+  background: radial-gradient(circle at 30% 24%, color-mix(in srgb, var(--acc) 40%, #FFFFFF) 0%, var(--acc) 45%, color-mix(in srgb, var(--acc) 88%, #000000) 100%); }
+.cs .orb::before, .cs .orb::after { content: ""; width: calc(var(--s) * .108); height: calc(var(--s) * .243); border-radius: 99px; background: var(--acc-ink); }
+.cs .orb.big { box-shadow: 0 0 0 10px var(--acc-soft), 0 0 64px color-mix(in srgb, var(--acc) 55%, transparent); }
+
+.cs .sheet { min-height: 0; background: var(--page); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+.cs .scroll { overflow-y: auto; padding: 14px 16px 18px; display: grid; grid-auto-rows: max-content; gap: 10px; align-content: start; scroll-behavior: smooth; }
+/* 지금 누구와 말하는지 — 날짜 칩 자리 */
+.cs .notice { justify-self: center; padding: 5px 14px; border-radius: 16px; background: var(--acc-soft); color: var(--acc-text); font-size: 12px; }
+
+/* 고객 말 — 검정 말풍선, 시각은 아래 */
+.cs .row { display: grid; min-width: 0; }
+.cs .row.me { justify-items: end; row-gap: 4px; margin-top: 4px; }
+.cs .row.me .time { grid-row: 2; color: var(--t2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.cs .row.me .bubble { max-width: 78%; padding: 9px 15px; border-radius: 22px 22px 6px 22px; background: var(--me-bg); color: var(--me-fg); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* 봇 차례 — 첫머리에 한 번 얼굴 · 이름 · AI, 내용은 36px 들여쓴다 */
 .cs .row.bot { gap: 8px; justify-items: start; }
-/* 봇 답은 말풍선 없이 폭 전체(답변 문서형) — 차례마다 이름 줄로 고객 말과 가른다 */
-.cs .b-id { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--bot-fg); }
-.cs .row.bot .bubble { width: 100%; padding: 0 2px; line-height: 1.7; background: none; color: var(--bot-fg); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cs .b-id { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; }
+.cs .b-id b { font-weight: 700; }
+.cs .b-id .ai { padding: 1px 6px; border-radius: 6px; background: #191919; color: var(--ai-fg); font-size: 11px; font-weight: 700; line-height: 1.5; }
+.cs .row.bot.cont .b-id { display: none; }
+.cs .row.bot > :not(.b-id), .cs .row.list, .cs .row.web, .cs .row.chart, .cs .row.form { margin-left: 36px; max-width: calc(100% - 36px); }
+.cs .row.bot .bubble { padding: 11px 14px; border-radius: 6px 20px 20px 20px; border: 1px solid var(--hair); background: var(--card); box-shadow: var(--shadow); color: var(--t1); white-space: pre-wrap; overflow-wrap: anywhere; }
 .cs .demo-notice { position: sticky; top: 0; z-index: 2; margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; background: #FFF4D6; color: #5C4300; border: 1px solid #F0D58A; font-size: 13px; line-height: 1.45; }
 /* 답 기다림 — 점 세 개가 차례로 뛰고, 몇 초 지나면 문구가 바뀌며 지난 초가 붙는다 */
-.cs .row.bot.bubbled .bubble { padding: 14px 18px; border-radius: var(--radius); background: var(--bot-bg); line-height: 1.55; }
-.cs .row.bot .bubble.waiting { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 2px; color: var(--sub); white-space: normal; }
-.cs .waiting .dots { display: inline-flex; gap: 4px; }
-.cs .waiting .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--brand); animation: waiting 1.2s ease-in-out infinite; }
-.cs .waiting .dots i:nth-child(2) { animation-delay: .2s; }
-.cs .waiting .dots i:nth-child(3) { animation-delay: .4s; }
-.cs .waiting .elapsed { margin-left: auto; color: var(--faint); font-size: 12.5px; font-variant-numeric: tabular-nums; }
-@keyframes waiting { 0%, 80%, 100% { opacity: .3; transform: none; } 40% { opacity: 1; transform: translateY(-3px); } }
-@media (prefers-reduced-motion: reduce) { .cs .waiting .dots i { animation: none; opacity: .6; } }
-.cs .row.bot .src { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgb(22 25 29 / 10%); color: var(--sub); font-size: 13px; }
-.cs .replies { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 2px; }
-.cs .sysline { justify-self: center; text-align: center; color: var(--sub); font-size: 13px; padding: 2px 10px; }
-.cs .sysline.warn, .cs .sysline.err { color: var(--error); }
+.cs .row.bot .bubble.waiting { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 2px; color: var(--t2); white-space: normal; font-size: 13px; }
+.cs .waiting .dots, .cs .sysline .dots { display: inline-flex; gap: 5px; }
+.cs .waiting .dots i, .cs .sysline .dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--t2); animation: waiting 1.2s ease-in-out infinite; }
+.cs .dots i:nth-child(2) { animation-delay: .2s; }
+.cs .dots i:nth-child(3) { animation-delay: .4s; }
+.cs .waiting .elapsed { margin-left: auto; color: var(--t2); font-size: 12px; font-variant-numeric: tabular-nums; }
+@keyframes waiting { 0%, 60%, 100% { opacity: .3; } 30% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cs .dots i { animation: none !important; opacity: .6; } }
+.cs .row.bot .src { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--well); color: var(--t2); font-size: 13px; }
+.cs .sysline { justify-self: center; text-align: center; color: var(--t2); font-size: 13px; padding: 2px 10px; }
+.cs .sysline.warn, .cs .sysline.err { padding: 6px 12px; border-radius: 12px; background: var(--error-bg); color: var(--error); }
 
-/* 버튼 */
-.cs .obtn { min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--sheet-bg); font-size: 15px; }
-.cs .obtn:hover { border-color: var(--brand); color: var(--brand); }
+/* 버튼 — 보기의 첫 단추가 주 버튼(강조색 채움), 나머지는 흰 보조 버튼 */
+.cs .replies { display: flex; flex-wrap: wrap; gap: 8px; }
+.cs .obtn { min-height: 42px; padding: 0 14px; border: 1px solid var(--hair); border-radius: 21px; background: var(--card); box-shadow: var(--shadow); font-size: 14px; font-weight: 500; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.cs .obtn:hover:not(:disabled) { border-color: var(--t1); }
+.cs .replies:not(.past) .obtn:first-child, .cs .obtn.pri { background: var(--acc); color: var(--acc-ink); border-color: var(--acc-edge); box-shadow: none; font-weight: 700; font-size: 15px; }
+.cs .replies:not(.past) .obtn:first-child:hover:not(:disabled), .cs .obtn.pri:hover { filter: brightness(.95); border-color: var(--acc-edge); }
 /* 버려진 제안 · 지난 보기 — 회색으로 남고 눌리지 않는다 */
-.cs .replies.past .obtn { background: var(--line-soft); color: var(--faint); border-color: var(--line-soft); cursor: default; }
-.cs .replies.past .obtn:hover { border-color: var(--line-soft); color: var(--faint); }
-.cs .links { width: 100%; display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
-.cs .lbtn { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 8px 14px; border: 1px solid var(--brand); border-radius: 10px; background: var(--sheet-bg); color: var(--brand); font-size: 15px; font-weight: 600; text-decoration: none; }
-.cs .lbtn:hover { background: var(--brand); color: #fff; }
-.cs .lbtn svg { transform: rotate(-90deg); }
-.cs .pbtn { min-height: 44px; padding: 8px 12px; border: 1px solid var(--me-bg); border-radius: 10px; background: var(--me-bg); color: var(--me-fg); font-weight: 700; }
-.cs .pbtn:hover { filter: brightness(.94); }
-.cs .dock { padding: 8px 14px calc(12px + env(safe-area-inset-bottom, 0px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; border-top: 1px solid var(--line-soft); background: var(--sheet-bg); }
-.cs .quick { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.cs .replies.past .obtn { background: var(--well); color: var(--faint); border-color: var(--well); box-shadow: none; cursor: default; }
+.cs .links { display: flex; flex-direction: column; gap: 8px; align-self: stretch; }
+.cs .lbtn { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 8px 14px; border: 1px solid var(--hair); border-radius: 16px; background: var(--card); box-shadow: var(--shadow); color: var(--t1); font-size: 15px; font-weight: 600; text-decoration: none; }
+.cs .lbtn:hover { border-color: var(--t1); }
+.cs .lbtn svg { transform: rotate(-90deg); color: var(--t2); }
+.cs .pbtn { min-height: 44px; padding: 8px 12px; border: 1px solid var(--acc-edge); border-radius: 22px; background: var(--acc); color: var(--acc-ink); font-weight: 700; }
+.cs .pbtn:hover { filter: brightness(.95); }
+
+/* 첫 화면 — 인사 · 가운데 큰 얼굴 · 2열 바로가기 */
+.cs .intro { display: grid; gap: 18px; padding: 4px 0 0; }
+.cs .hi { display: grid; gap: 6px; }
+.cs .hi .big { font-size: 25px; line-height: 1.35; font-weight: 700; letter-spacing: -.3px; }
+.cs .hi .big em { font-style: normal; color: var(--acc-text); }
+.cs .hi .sub { font-size: 14px; color: var(--t2); }
+.cs .stage { display: grid; place-items: center; padding: 22px 0 18px; }
+.cs .menus { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cs .menus button { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 8px 12px; border: 1px solid var(--hair); border-radius: 18px; background: var(--card); box-shadow: var(--shadow); text-align: left; font-size: 15px; font-weight: 600; }
+.cs .menus button:hover:not(:disabled) { border-color: var(--t1); }
+.cs .menus .mi { flex: none; width: 34px; height: 34px; border-radius: 17px; background: var(--acc-soft); color: var(--t1); display: grid; place-items: center; }
+.cs .menus em { font-style: normal; display: grid; line-height: 1.35; min-width: 0; }
+.cs .menus small { font-size: 12px; font-weight: 400; color: var(--t2); }
+/* 예시 문장 한 줄 — 누르면 보낸다 */
+.cs .example { height: 42px; padding: 0 14px; border: 0; border-radius: 21px; background: var(--acc-soft); color: var(--acc-text); font-size: 14px; display: flex; align-items: center; gap: 8px; text-align: left; }
+.cs .example span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs .example:hover:not(:disabled) { filter: brightness(.97); }
+
+/* 카드 바깥 상자(입력 폼 · 웹 콘텐츠) — 흰 바탕 · 20px 둥글기 · 옅은 그림자 */
+.cs .fv-card, .cs .webbox { border-color: var(--hair); border-radius: 20px; background: var(--card); box-shadow: var(--shadow); }
+.cs .webbox.is-entry { overflow: hidden; }
+
+/* 입력 폼 안쪽 — form.css 의 --fv-* 를 v3 값에 잇는다. 주 버튼은 강조색 채움, 고른 보기는 검은 테두리 + 옅은 강조색 */
+.cs .fv { --fv-ink: var(--t1); --fv-sub: var(--t2); --fv-line: var(--line); --fv-soft: var(--well); --fv-bg: var(--card); --fv-brand: var(--acc-text);
+  --fv-pri: var(--acc); --fv-pri-fg: var(--acc-ink); --fv-error: var(--error); --fv-ok: var(--ok); --fv-radius: 20px; }
+.cs .fv input:not([type='checkbox']), .cs .fv select, .cs .fv-select-btn, .cs .fv-opts button { border-radius: 12px; background: var(--card); }
+.cs .fv input[readonly] { background: var(--well); }
+.cs .fv-opts button.on { border-color: var(--t1); background: var(--acc-soft); color: var(--t1); box-shadow: inset 0 0 0 1px var(--t1); }
+.cs .fv-btn { border-color: var(--hair); border-radius: 22px; background: var(--card); }
+.cs .fv-btn:hover:not(:disabled) { border-color: var(--t1); color: var(--t1); }
+.cs .fv-btn.pri { border-color: var(--acc-edge); background: var(--acc); color: var(--acc-ink); }
+.cs .fv-btn.pri:hover:not(:disabled) { border-color: var(--acc-edge); color: var(--acc-ink); }
+.cs .fv-list, .cs .fv-cal { border-color: var(--hair); border-radius: 16px; background: var(--card); box-shadow: 0 8px 24px rgb(40 35 10 / 12%); }
+.cs .fv-cal.is-inline { box-shadow: none; }
+.cs .fv-cal-grid button.on { background: var(--acc); color: var(--acc-ink); box-shadow: inset 0 0 0 1px var(--acc-edge); }
+
+/* 목록 · 웹 콘텐츠 안쪽 — 고른 표시 · 더 보기 · 버튼을 v3 값으로. 카드 자체의 모양은 봇마다 관리자가 정한 CSS 를 따른다 */
+.cs .lst-check { background: var(--acc); color: var(--acc-ink); box-shadow: 0 0 0 1px var(--acc-edge); }
+.cs .lst-li.is-picked .lst-card { outline-color: var(--t1); }
+.cs .lst-more, .cs .web-btn { border-color: var(--hair); border-radius: 21px; background: var(--card); color: var(--t1); box-shadow: var(--shadow); }
+.cs .lst-carousel .lst-nav { border-color: var(--hair); background: var(--card); box-shadow: var(--shadow); }
+.cs .web-btn.pri { border-color: var(--acc-edge); background: var(--acc); color: var(--acc-ink); box-shadow: none; }
+.cs .web-wrap { --web-fg: var(--t1); --web-sub: var(--t2); --web-line: var(--hair); --web-bg: var(--card); }
+
+/* 아래쪽 — 입력창 한 층과 맨 아래 안내 한 줄 */
+.cs .dock { padding: 6px 16px calc(12px + env(safe-area-inset-bottom, 0px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; background: transparent; }
 .cs .menusheet { max-height: 40vh; overflow-y: auto; padding: 4px 0 2px; }
-.cs .qbtn { height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--sheet-bg); font-size: 14px; display: inline-flex; align-items: center; gap: 5px; }
-.cs .qbtn.brand { color: var(--brand); }
-.cs .qbtn:hover { border-color: var(--brand); }
-.cs .inputbar { display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 8px 0 6px; border: 1px solid var(--line); border-radius: 20px; background: #fff; box-shadow: 0 2px 8px rgb(0 0 0 / 5%); }
-.cs .inputbar:focus-within { border-color: var(--brand); }
-.cs .inputbar input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; font-size: 15px; }
-.cs .inputbar input::placeholder { color: var(--faint); }
-.cs .menubtn { flex: none; width: 46px; height: 42px; border: 0; border-radius: 999px; background: none; display: grid; justify-items: center; align-content: center; color: var(--ink); }
-.cs .menubtn span { font-size: 11.5px; line-height: 1; margin-top: -1px; color: var(--sub); }
-.cs .send { flex: none; width: 42px; height: 42px; border: 0; border-radius: 50%; background: none; color: var(--faint); display: grid; place-items: center; }
-.cs .inputbar:focus-within .send { color: var(--brand); }
-.cs .menubtn:hover, .cs .send:hover { background: #F1F3F5; }
-.cs .row.list { display: block; max-width: 100%; }
+.cs .inputbar { display: flex; align-items: center; gap: 8px; height: 54px; padding: 5px; border: 1px solid var(--hair); border-radius: 27px; background: var(--card); box-shadow: var(--shadow); }
+.cs .inputbar:focus-within { border-color: var(--t2); }
+.cs .inputbar input { flex: 1; min-width: 0; height: 100%; padding: 0 4px 0 12px; border: 0; background: none; outline: none; font-size: 15px; }
+.cs .inputbar input::placeholder { color: var(--t2); }
+.cs .menubtn { flex: none; width: 44px; height: 44px; border: 0; border-radius: 22px; background: var(--well); color: var(--t1); display: grid; place-items: center; }
+.cs .menubtn[aria-expanded="true"] { background: #191919; color: #FFFFFF; }
+.cs .send { flex: none; width: 44px; height: 44px; border: 0; border-radius: 22px; background: #191919; color: #FFFFFF; display: grid; place-items: center; }
+.cs .send:disabled { opacity: .45; }
+.cs .menubtn:hover:not([aria-expanded="true"]) { background: var(--hair); }
+.cs .foot { text-align: center; font-size: 12px; color: var(--t2); }
+
+.cs .row.list { display: block; }
 .cs .row.list .lst-wrap { max-width: 340px; }
 .cs .row.list .lst-wrap:has(.lst-carousel) { max-width: 100%; }
-.cs .row.web { display: block; max-width: 100%; }
-.cs .row.chart { display: block; max-width: 100%; min-width: 0; }
+.cs .row.web { display: block; }
+.cs .row.chart { display: block; min-width: 0; }
 .cs .row.web .web-wrap { max-width: 360px; }

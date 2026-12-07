@@ -4,11 +4,10 @@
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { addExample, chat, go, settingsView } from '@/lib/actions';
 import { BT, BT_INPUT, BT_LIMITS, closeBotTest, startBotTest } from '@/lib/botTest';
-import { isDocStyle } from '@/lib/settings';
 import { curBot, emit, toast } from '@/lib/store';
 import type { TestSession, ViewMessage } from '@/lib/preview';
 import { MsgView } from './Chat';
-import { BotFace } from './icons';
+import { accentVars } from './rich/accent';
 import { RegressionSave } from './Regression';
 import './rich/chatskin.css';
 
@@ -53,12 +52,13 @@ export function BotTestWindow() {
   if (!BT.open || !t) return null;
 
   const st = settingsView(), skin = st?.skin;
-  const vars = skin ? {
-    '--brand': skin.brand, '--header-bg': skin.headerBg, '--header-fg': skin.headerFg, '--sheet-bg': skin.sheetBg, '--bot-bg': skin.botBg, '--bot-fg': skin.botFg,
-    '--me-bg': skin.meBg, '--me-fg': skin.meFg, '--radius': skin.radius + 'px', '--fs': ({ sm: 14, md: 15, lg: 16.5 } as Record<string, number>)[skin.fontSize] + 'px',
-  } as React.CSSProperties : {};
-  const bubbled = skin ? !isDocStyle(skin) : false;
+  // 고객 화면(v3)과 같은 규칙 — 색은 강조색 하나에서 만들고, 글자 크기만 스킨을 따른다
+  const vars = skin ? { ...accentVars(skin.brand), '--fs': ({ sm: 14, md: 15, lg: 16.5 } as Record<string, number>)[skin.fontSize] + 'px' } as React.CSSProperties : {};
   const name = skin?.title || curBot().name;
+  // 봇 차례 첫머리(고객 말 · 안내 줄 다음의 봇 쪽 메시지)에만 얼굴 · 이름 · AI 를 붙인다
+  const msgs = t.view?.messages ?? [];
+  const people = (m?: ViewMessage) => !m || m.type === 'user' || m.type === 'notice';
+  const who = <div className="b-id"><span className="orb" aria-hidden="true" /><b>{name}</b><span className="ai">AI</span></div>;
 
   const down = (e: RPointerEvent<HTMLElement>) => {
     if ((e.target as HTMLElement).closest('button')) return;
@@ -87,8 +87,8 @@ export function BotTestWindow() {
         <div className="cs bt-chat" style={vars}>
           <div className="sheet">
             <div className="scroll" ref={scroll}>
-              {(t.view?.messages ?? []).map((m) => <Line key={m.index} t={t} m={m} bubbled={bubbled} name={name} brand={skin?.brand || '#0A78C2'} />)}
-              {t.busy && <div className="row bot"><div className="b-id"><BotFace size={22} color={skin?.brand || '#0A78C2'} /></div><div className="bubble waiting"><span className="dots" aria-hidden="true"><i /><i /><i /></span>답을 준비하고 있어요</div></div>}
+              {msgs.map((m, at) => <Line key={m.index} t={t} m={m} who={who} first={!people(m) && people(msgs[at - 1])} />)}
+              {t.busy && <div className="row bot">{people(msgs[msgs.length - 1]) && who}<div className="bubble waiting"><span className="dots" aria-hidden="true"><i /><i /><i /></span>답을 준비하고 있어요</div></div>}
               {t.view?.ended && <p className="sysline">대화가 끝났습니다. ↻ 로 새 대화를 엽니다.</p>}
               {t.error && <p className="sysline err" role="alert">{t.error}</p>}
             </div>
@@ -103,22 +103,22 @@ export function BotTestWindow() {
 
 }
 
-function Line({ t, m, bubbled, name, brand }: { t: TestSession; m: ViewMessage; bubbled: boolean; name: string; brand: string }) {
+function Line({ t, m, who, first }: { t: TestSession; m: ViewMessage; who: React.ReactNode; first: boolean }) {
   const w = t!.view?.wait;
   if (m.type === 'user') return <div className="row me"><div className="bubble">{m.text}</div></div>;
   if (m.type === 'notice') return <p className={'sysline ' + (m.tone || '')}>{m.text}</p>;
   if (m.type === 'bot') {
     const live = !!m.replies && !!w && w.index === m.index && (w.type === 'choice' || w.type === 'confirm');
     return (
-      <div className={'row bot' + (bubbled ? ' bubbled' : '')}>
-        <div className="b-id"><BotFace size={22} color={brand} /><b>{name}</b></div>
+      <div className={'row bot' + (first ? '' : ' cont')}>
+        {who}
         <div className="bubble">{m.text}{m.source && <span className="src">참고 · {(m.sources?.length ? m.sources : [m.source]).join(' · ')}</span>}</div>
         {m.replies && <div className={'replies' + (live ? '' : ' past')}>{m.replies.map((r) => <button key={r} type="button" className="obtn" disabled={!live || t!.busy} onClick={() => chat.choose(t!, r)}>{r}</button>)}</div>}
       </div>
     );
   }
   // 폼 · 목록 · 웹 콘텐츠 · 차트는 챗봇과 같은 공유 부품(MsgView 가 form · rich 사본으로 그린다)
-  return <div className="row list"><MsgView t={t!} m={m} /></div>;
+  return <>{first && <div className="row bot">{who}</div>}<div className="row list"><MsgView t={t!} m={m} /></div></>;
 }
 
 function ChatBar({ t }: { t: TestSession }) {

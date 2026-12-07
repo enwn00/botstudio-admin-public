@@ -19,6 +19,8 @@ const PATHS: Record<string, React.ReactNode> = {
   swap: <><path d="M7 4 3 8l4 4" /><path d="M3 8h14" /><path d="m17 12 4 4-4 4" /><path d="M21 16H7" /></>,
   external: <><path d="M14 4h6v6" /><path d="M20 4 11 13" /><path d="M18 14v6H4V6h6" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
+  back: <path d="m15 5-7 7 7 7" />,
+  send: <path d="M21 3 10 14M21 3l-7 18-4-7-7-4 18-7z" />,
   up: <path d="m6 14 6-6 6 6" />,
   down: <path d="m6 10 6 6 6-6" />,
   trash: <><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13" /></>,
