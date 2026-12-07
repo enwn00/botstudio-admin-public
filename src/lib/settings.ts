@@ -23,7 +23,17 @@ export interface IntroMenu { icon: string; label: string; say: string }
 export interface IntroGuide { use: boolean; title: string; flow: string; ask: string; resume: string }
 export interface Intro { use: boolean; greeting: string; highlight: string; sub: string; menus: IntroMenu[]; guide?: IntroGuide }
 /** 스킨 · 인트로와 관리자가 등록한 API 도구(API 도구 화면에서 따로 저장) */
-export interface BotSettings { skin: Skin; intro: Intro; tools?: ApiTool[] }
+/** handoff.message — 상담사 연결 노드에 문구가 없을 때 쓰는 봇의 문구(엔진 E-7). 비면 일반 문구 */
+export interface BotSettings { skin: Skin; intro: Intro; tools?: ApiTool[]; handoff?: { message: string } }
+
+/* ── 상담사 연결 문구(엔진 E-7) — 서버 BotSettings · 엔진 handoffText 와 같은 규칙 ── */
+export const HANDOFF_MAX = 300;
+/** 봇 문구도 비었을 때 엔진이 쓰는 일반 문구(runtime engine.ts HANDOFF_DEFAULT) */
+export const HANDOFF_DEFAULT = '상담사에게 연결할게요. 잠시만 기다려 주세요.';
+/** 고객에게 나갈 문구 — 노드 문구 → 봇 문구 → 일반 문구 차례 */
+export const handoffText = (nodeMessage: string | undefined, botMessage: string | undefined): string => (nodeMessage ?? '').trim() || (botMessage ?? '').trim() || HANDOFF_DEFAULT;
+/** 칸 검사 — 서버 문장과 같게 */
+export const handoffError = (v: string): string => (v.trim().length > HANDOFF_MAX ? `상담사 연결 문구는 ${HANDOFF_MAX}자까지 넣을 수 있습니다.` : '');
 
 export type ColorKey = 'brand' | 'headerBg' | 'headerFg' | 'sheetBg' | 'botBg' | 'botFg' | 'meBg' | 'meFg';
 

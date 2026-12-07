@@ -13,6 +13,7 @@ import { ancestors, edgeFrom, setEdge, startOf } from '@/lib/graph';
 import { iga } from '@/lib/josa';
 import { OPS_BY_TYPE, allVars, opName, branchSentence, isRegistered, moduleUsers, noValue, type Branch, type CondRow } from '@/lib/rules';
 import { clearChoices } from '@/lib/setLines';
+import { CUSTOMER_NAME_MAX, customerNameHelp, customerNameToSave } from '@/lib/customerName';
 import { EntryClear, SetLinesEditor } from './SetLines';
 import { ED, curBot, curFlow, emit, selNode, toast } from '@/lib/store';
 import type { Flow, GNode, VarInfo } from '@/lib/types';
@@ -59,6 +60,12 @@ export default function Inspector() {
         <div className="rsec">
           <h4>{f.kind === '모듈' ? '모듈 설정' : '시나리오 설정'}</h4>
           <label className="f">이름<input className="ctl" value={f.name} onChange={(e) => { f.name = e.target.value; markDirty(); emit(); }} /></label>
+          {f.kind === '일반' && (
+            <label className="f">고객용 이름 <small className="help">{customerNameToSave(f.customerName).length} / {CUSTOMER_NAME_MAX}</small>
+              <input className="ctl" value={f.customerName ?? ''} maxLength={CUSTOMER_NAME_MAX} placeholder={f.name} aria-label="고객용 이름" onChange={(e) => { f.customerName = e.target.value; markDirty(); emit(); }} />
+              <span className="help">{customerNameHelp(f.name, f.customerName)}</span>
+            </label>
+          )}
           {f.kind === '일반' ? (
             <label className="f">시작 인텐트
               <select className="ctl" value={st?.cfg.intent || ''} onChange={(e) => mutate(() => { if (st) st.cfg.intent = e.target.value; })}>

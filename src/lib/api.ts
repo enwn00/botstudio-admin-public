@@ -8,6 +8,7 @@ import type { AiBuilderStatus, AiMode } from './aiKeys';
 import type { AbMaterial, AbRun, AbRunSummary, AbStarted } from './aiBuilder';
 import type { ClassifyResult, PreviewInput, PreviewView, ViewMessage } from './preview';
 import type { BotSettings } from './settings';
+import { customerNameToSave } from './customerName';
 import type { RegStart, RegStep, RegTest } from './regression';
 import type { Bot, ContextDef, Flow, FlowKind, GNode, Graph, PublishHistory } from './types';
 
@@ -29,7 +30,7 @@ export interface OptionsProbe {
 
 const BASE = '/api/v1';
 
-export interface ApiFlow { id: string; name: string; kind: FlowKind; active: boolean; archived?: boolean; graph: Graph; live: { ver: number; graph: Graph; at: string } | null; updated: string; rev?: string }
+export interface ApiFlow { id: string; name: string; customerName?: string | null; kind: FlowKind; active: boolean; archived?: boolean; graph: Graph; live: { ver: number; graph: Graph; at: string } | null; updated: string; rev?: string }
 /** 릴리스(공개 스냅샷)가 대화 실행 서비스에 반영됐는지 — number 는 마지막 릴리스, pending 은 아직 못 보낸 수 */
 export interface ReleaseStatus { number: number | null; deliveredAt: string; pending: number; error: string }
 /** nluRev · contextsRev 는 인텐트 · 엔터티와 변수 목록의 판(저장할 때 nluBaseRev · contextsBaseRev 로 돌려보낸다) */
@@ -109,7 +110,7 @@ export const api = {
   /** [학습] — 지금 있는 예시 문장을 모두 추론에 쓰도록 한다 */
   trainBot: (botId: string) => request<ApiBot>('POST', `/bots/${botId}/train`),
   createFlow: (botId: string, flow: { id: string; name: string; kind: FlowKind; active: boolean; graph: Graph }) => request<ApiFlow>('POST', `/bots/${botId}/flows`, flow),
-  saveFlow: (botId: string, flowId: string, patch: { name?: string; active?: boolean; archived?: boolean; graph?: Graph; baseRev?: string }) => request<ApiFlow>('PUT', `/bots/${botId}/flows/${flowId}`, patch),
+  saveFlow: (botId: string, flowId: string, patch: { name?: string; customerName?: string; active?: boolean; archived?: boolean; graph?: Graph; baseRev?: string }) => request<ApiFlow>('PUT', `/bots/${botId}/flows/${flowId}`, patch),
   /** 등록 변수마다 쓰는 곳이 있는지 — 서버는 늘 「지우지 않는 쪽」으로 판정한다(글 속 같은 낱말도 쓰는 곳으로 본다) */
   contextUsage: (botId: string) => request<ContextUsage[]>('GET', `/bots/${botId}/contexts/usage`),
   /** 쓰지 않는 변수 지우기 — 쓰는 곳이 있으면 409(message 에 까닭), 목록에 없으면 404 */
@@ -118,7 +119,7 @@ export const api = {
   publishFlow: (botId: string, flowId: string, body: { graph: Graph; memo: string }) => request<{ flow: ApiFlow; publish: PublishHistory }>('POST', `/bots/${botId}/flows/${flowId}/publish`, body),
   /** 공개 판 — 새 판부터. hasGraph 가 false 면(판을 남기기 전에 공개) 견주거나 되돌리지 못한다 */
   flowVersions: (botId: string, flowId: string) => request<FlowVersion[]>('GET', `/bots/${botId}/flows/${flowId}/versions`),
-  flowVersion: (botId: string, flowId: string, ver: number) => request<{ ver: number; graph: Graph }>('GET', `/bots/${botId}/flows/${flowId}/versions/${ver}`),
+  flowVersion: (botId: string, flowId: string, ver: number) => request<{ ver: number; graph: Graph; customerName?: string | null }>('GET', `/bots/${botId}/flows/${flowId}/versions/${ver}`),
   /** 이전 판을 초안으로 — 운영 버전은 그대로, 다시 공개해야 나간다 */
   restoreFlowVersion: (botId: string, flowId: string, ver: number) => request<ApiFlow>('POST', `/bots/${botId}/flows/${flowId}/versions/${ver}/restore`),
   /** 대화 단위 회귀 시험 — 봇 테스트에서 저장한 대화(견주는 일은 화면이 미리보기로 한다) */
@@ -183,7 +184,7 @@ export const normalizeFlowGraph = (g: Graph): Graph => normalizeGraph(g);
 
 export function toClientFlow(f: ApiFlow): Flow {
   const graph = normalizeGraph(f.graph);
-  return { ...f, archived: !!f.archived, graph, saved: clone(graph), savedName: f.name, live: f.live ? { ...f.live, graph: normalizeGraph(f.live.graph) } : null, dirty: false };
+  return { ...f, archived: !!f.archived, graph, saved: clone(graph), savedName: f.name, savedCustomerName: customerNameToSave(f.customerName), live: f.live ? { ...f.live, graph: normalizeGraph(f.live.graph) } : null, dirty: false };
 }
 
 /** 화면이 쓰는 봇 모양으로 바꾼다. 스킨 · 인트로(settings)는 봇에 넣지 않고 store 의 SETTINGS 에 따로 둔다. */

@@ -7,7 +7,7 @@ import './versions.css';
 import type { GraphDiff, NodeChange } from '@/lib/graphDiff';
 import { emit, flowById, useStudio } from '@/lib/store';
 import { eulreul, euro } from '@/lib/josa';
-import { VS, closeVersions, currentDiff, pickVersion, restoreVersion } from '@/lib/versions';
+import { VS, closeVersions, currentDiff, currentNameChange, pickVersion, restoreVersion } from '@/lib/versions';
 
 function NodeList({ title, tone, rows, fields }: { title: string; tone: 'ok' | 'err' | 'warn'; rows: NodeChange[]; fields?: boolean }) {
   if (!rows.length) return null;
@@ -68,6 +68,7 @@ export default function VersionModal() {
   const f = VS.open ? flowById(VS.flowId) : undefined;
   if (!VS.open || !f) return null;
   const d = currentDiff();
+  const nc = currentNameChange();
   const picked = VS.list.find((v) => v.ver === VS.ver);
   const base = picked ? `v${picked.ver}${picked.live ? '(운영)' : ''}` : f.live ? `v${f.live.ver}(운영)` : '';
   const confirming = VS.confirm !== null;
@@ -96,6 +97,16 @@ export default function VersionModal() {
             {VS.ver === null ? <p className="help">아직 운영 판이 없어 견줄 것이 없습니다.</p>
               : d ? <><h3 className="vd-head">{base} → 지금 초안</h3><DiffView d={d} base={base} /></>
                 : !VS.error && <p className="help">판을 불러오는 중…</p>}
+            {nc && (
+              <section className="vd-sec">
+                <h3><span className="tag-warn">시나리오 설정</span></h3>
+                <table className="out vd-fields"><tbody>
+                  {'unknown' in nc
+                    ? <tr><th scope="row">고객용 이름</th><td className="vd-before">(이 판의 값은 알 수 없음)</td><td aria-hidden="true">→</td><td className="vd-after">{nc.unknown}</td></tr>
+                    : <tr><th scope="row">고객용 이름</th><td className="vd-before">{nc.before}</td><td aria-hidden="true">→</td><td className="vd-after">{nc.after}</td></tr>}
+                </tbody></table>
+              </section>
+            )}
           </div>
         </div>
         <div className="modal-f">

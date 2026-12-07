@@ -11,6 +11,8 @@ import { FormView, type FormInput } from './form/FormView';
 import { WebView } from './rich/WebView';
 import { ChartView } from './rich/ChartView';
 import { ED, emit } from '@/lib/store';
+import { HANDOFF_SAY, RESTART_ASK, needsRestartAsk, quickBlocked } from '@/lib/quickButtons';
+import { Icon } from './icons';
 
 export const CheckIcon = () => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>;
 export const AlertIcon = () => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5h.01" /></svg>;
@@ -73,6 +75,24 @@ function FormCard({ t, m }: { t: TestSession; m: Extract<ViewMessage, { type: 'f
       {/* 치는 값은 고쳐 쓰는 객체라 그릴 때마다 사본으로 넘긴다 — 같은 객체면 폼 안에서 값이 바뀐 줄 모른다(보이는 조건 · 보기 조회) */}
       <FormView m={m} active={active} busy={t.busy} values={{ ...values }} codes={codes} send={send} loadOptions={(field, v) => chat.options(t, field, v)} searchAddress={(field, q) => chat.address(t, field, q)} autoKey={t.id ? `${t.id}:${m.index}` : undefined}
         onValue={(key, v) => { values[key] = v; emit(); }} onCode={(key, c) => { t.codes[`${m.index}:${key}`] = c; emit(); }} />
+    </div>
+  );
+}
+
+/** 빠른 단추 [상담사 연결] · [처음으로] — 고객 화면과 같은 규칙(quickButtons.ts). skin 이면 고객 화면 모양(.quick · .qbtn), 아니면 작은 단추 */
+export function QuickButtons({ t, onRestart, skin }: { t: TestSession; onRestart: () => void; skin?: boolean }) {
+  const blocked = quickBlocked(t);
+  const restart = () => { if (!needsRestartAsk(t.view?.messages) || window.confirm(RESTART_ASK)) onRestart(); };
+  if (skin) return (
+    <div className="quick">
+      <button type="button" className="qbtn brand" disabled={blocked.handoff} onClick={() => chat.say(t, HANDOFF_SAY)}><Icon name="headset" size={16} />상담사 연결</button>
+      <button type="button" className="qbtn" disabled={blocked.restart} onClick={restart}><Icon name="home" size={16} />처음으로</button>
+    </div>
+  );
+  return (
+    <div className="rowline" style={{ justifyContent: 'flex-end', padding: '6px 8px 0' }}>
+      <button type="button" className="btn xs" disabled={blocked.handoff} onClick={() => chat.say(t, HANDOFF_SAY)}>상담사 연결</button>
+      <button type="button" className="btn xs" disabled={blocked.restart} onClick={restart}>처음으로</button>
     </div>
   );
 }

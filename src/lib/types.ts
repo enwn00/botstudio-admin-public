@@ -28,7 +28,8 @@ export interface Graph { nodes: GNode[]; edges: GEdge[] }
 /** 일반 = 인텐트로 시작하는 시나리오, 모듈 = 다른 시나리오가 불러 쓰는 흐름, 나머지 = 봇이 정해진 때 부르는 기본 흐름 */
 export type FlowKind = '일반' | '모듈' | '시작' | '폴백' | '상담사' | '이벤트';
 
-export interface LiveVersion { ver: number; graph: Graph; at: string }
+/** customerName — 공개본의 고객용 이름. 서버가 줄 때만(undefined 면 모름) */
+export interface LiveVersion { ver: number; graph: Graph; at: string; customerName?: string | null }
 
 export interface Flow {
   id: string;
@@ -44,6 +45,8 @@ export interface Flow {
   saved: Graph;
   /** 마지막으로 저장한 이름 — 이름만 바꿔도 「저장 안 됨」으로 본다 */
   savedName: string;
+  /** 마지막으로 저장한 고객용 이름(앞뒤 빈칸 지운 글, 없으면 '') — 이것만 바꿔도 「저장 안 됨」 */
+  savedCustomerName?: string;
   live: LiveVersion | null;
   updated: string;
   /** 서버가 준 판 — 저장할 때 baseRev 로 돌려보낸다(다른 곳에서 먼저 저장했으면 409) */

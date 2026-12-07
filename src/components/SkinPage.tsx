@@ -5,7 +5,7 @@
 import { changeLogo, editSettings, revertSettings, saveSettings, settingsDirty, settingsView } from '@/lib/actions';
 import { chatUrl } from '@/lib/links';
 import { classified, type ClassifyResult } from '@/lib/preview';
-import { COLOR_FIELDS, FONT_SIZES, GUIDE_DEFAULTS, GUIDE_LINES, GUIDE_MAX, MAX_MENUS, MENU_ICONS, PRESETS, contrastWarnings, guideLines, isHex, logoFileError, pickTryItems, type BotSettings, type ColorKey, type IntroGuide, type Skin } from '@/lib/settings';
+import { COLOR_FIELDS, FONT_SIZES, GUIDE_DEFAULTS, HANDOFF_DEFAULT, HANDOFF_MAX, GUIDE_LINES, GUIDE_MAX, MAX_MENUS, MENU_ICONS, PRESETS, contrastWarnings, guideLines, isHex, logoFileError, pickTryItems, type BotSettings, type ColorKey, type IntroGuide, type Skin } from '@/lib/settings';
 import { S, curBot } from '@/lib/store';
 import type { Bot } from '@/lib/types';
 import { useState } from 'react';
@@ -200,6 +200,19 @@ export default function SkinPage() {
                 </div>
               </div>
             )}
+          </section>
+
+          <section className="sgroup" aria-label="상담사 연결">
+            <h2>상담사 연결 <span className="help">고객이 상담사를 찾을 때 봇이 하는 말</span></h2>
+            <div className="srow">
+              <div className="sk">연결 문구<small>{(st.handoff?.message ?? '').trim().length} / {HANDOFF_MAX}</small></div>
+              <div className="sv">
+                <textarea className="ctl w-m" rows={2} maxLength={HANDOFF_MAX} value={st.handoff?.message ?? ''} placeholder={HANDOFF_DEFAULT} aria-label="상담사 연결 문구"
+                  onChange={(e) => editSettings((d) => { d.handoff = { message: e.target.value }; })} />
+                {!(st.handoff?.message ?? '').trim() && <p className="help">비우면 일반 문구 「{HANDOFF_DEFAULT}」를 보냅니다.</p>}
+                <p className="help">시나리오의 상담사 연결 노드에 문구를 넣었으면 그 노드 문구가 먼저 나갑니다.</p>
+              </div>
+            </div>
           </section>
         </div>
 
