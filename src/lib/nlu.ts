@@ -6,7 +6,15 @@ import type { Entity } from './types';
 
 /** 기본 엔터티 — 봇마다 만들지 않아도 쓸 수 있다. id 는 서버(BotNlu::SYSTEM_ENTITIES)와 같다. */
 export interface SystemEntity { id: string; name: string; desc: string; example: string; mask?: boolean; re: RegExp; value?: (m: RegExpExecArray) => string }
+/**
+ * 기간 엔터티(sys.period)의 값 — 기본은 말한 그대로. 대화 실행 서비스는 읽은 표시 글(「12/1(화)~12/7(월)」)로 바꾸고,
+ * 읽지 못한 기간(「7일~1일」 · 366일 넘음)은 빈 값으로 돌려 엔터티로 잡지 않는다(setPeriodValue). 관리자 화면은 칠하기만 하므로 그대로 둔다
+ */
+let periodValue = (text: string): string => text.trim();
+export const setPeriodValue = (read: (text: string) => string) => { periodValue = read; };
 export const SYSTEM_ENTITIES: SystemEntity[] = [
+  // 기간은 날짜보다 먼저 — 「12월 1일~7일」이 날짜 둘로 갈라지지 않게
+  { id: 'sys.period', name: '기간', desc: '어제 · 지난주 · 최근 7일 · 11월 · 12월 1일~7일 같은 조회 기간', example: '지난주, 최근 7일, 12월 1일~7일', re: /(?:(?:\d{1,2}월 ?)?\d{1,2}일|\d{1,2}\/\d{1,2}) ?(?:~|-|부터) ?(?:(?:\d{1,2}월 ?)?\d{1,2}일|\d{1,2}\/\d{1,2})(?: ?까지)?|(?:최근|지난) ?\d{1,3} ?(?:일|주|개월|달)|(?:이번|지난|지지난) ?주(?! ?[월화수목금토일]요일)|(?:이번|지난) ?달(?! ?\d)|(?<!\d)\d{1,2}월(?! ?\d)|올해|작년|지난해|(?:오늘|어제|그저께|그제)(?! ?[월화수목금토일]요일)/g, value: (m) => periodValue(m[0]) },
   { id: 'sys.date', name: '날짜', desc: '오늘 · 내일 · 요일 · 월일 같은 날짜 표현', example: '내일, 다음 주 금요일, 11월 20일', re: /(오늘|내일|모레|어제|이번 ?주|다음 ?주)?\s?(월|화|수|목|금|토|일)요일|오늘|내일|모레|글피|어제|\d{1,2}월 ?\d{1,2}일|(이번|다음) ?달 ?\d{1,2}일|\d{1,2}\/\d{1,2}/g },
   // 시각만 잡는다 — 「2시간」 · 「한 시간」은 걸리는 시간이라 「시」 뒤가 「간」이면 뺀다. 한글로 쓴 시(「열한시」 · 「두 시 반」)는 앞이 한글이면 뺀다(「가능한 시…」).
   { id: 'sys.time', name: '시간', desc: '시각과 시간대', example: '오후 2시, 14:00, 10시 반', re: /(오전|오후|아침|저녁|밤|새벽|낮)\s?(\d{1,2}시|(열두|열한|열|아홉|여덟|일곱|여섯|다섯|네|세|두|한) ?시)(?![간각])( ?\d{1,2}분| ?반)?|\d{1,2}시(?![간각])( ?\d{1,2}분| ?반)?|(?<![가-힣])(열두|열한|열|아홉|여덟|일곱|여섯|다섯|네|세|두|한) ?시(?![간각기점설])( ?\d{1,2}분| ?반)?|\d{1,2}:\d{2}|(?<![가-힣])(정오|자정)/g },
@@ -40,7 +48,9 @@ export function extractEntities(text: string, entities: Entity[]): Found[] {
   let flat = '';
   for (let i = 0; i < t.length; i++) if (!/\s/.test(t[i])) { at.push(i); flat += t[i]; }
   const take = (s: number, e: number, entity: string, value: string) => {
-    if (e <= s || found.some((f) => s < f.e && e > f.s)) return;
+    // 기간과 날짜는 같은 자리(「어제」)를 함께 잡을 수 있다 — 슬롯이 받는 엔터티에 따라 날짜로도 기간으로도 쓴다
+    const both = (f: Found) => f.s === s && f.e === e && ((f.entity === 'sys.period' && entity === 'sys.date') || (f.entity === 'sys.date' && entity === 'sys.period'));
+    if (e <= s || !value || found.some((f) => s < f.e && e > f.s && !both(f))) return;
     found.push({ s, e, entity, value, text: t.slice(s, e) });
   };
   const scan = (re: RegExp, entity: string, value?: (m: RegExpExecArray) => string) => {
