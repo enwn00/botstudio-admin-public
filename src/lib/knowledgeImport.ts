@@ -34,7 +34,11 @@ export const truncatedNote = (body: string) => (body.length >= IMPORT_LIMITS.bod
 async function busy(work: () => Promise<void>, failText: string) {
   if (KNOW.busy) return;
   KNOW.busy = true; emit();
-  try { await work(); } catch (e) { toast(`${failText}: ${e instanceof Error ? e.message : String(e)}`); }
+  try { await work(); } catch (e) {
+    // 서버 문장이 이미 「…가져오지 못했습니다: 까닭」이면 앞말을 겹쳐 붙이지 않는다
+    const msg = e instanceof Error ? e.message : String(e);
+    toast(msg.includes(failText) ? msg : `${failText}: ${msg}`);
+  }
   KNOW.busy = false; emit();
 }
 

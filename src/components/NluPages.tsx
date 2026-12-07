@@ -111,7 +111,7 @@ function IntentDetail({ bot, intent }: { bot: Bot; intent: Intent }) {
       <h3>#{intent.name}
         <span className="sp" style={{ flex: 1 }} />
         <button className="btn xs danger" disabled={!!flow} title={flow ? `시나리오 「${flow.name}」의 시작 인텐트라 지울 수 없습니다` : undefined}
-          onClick={() => { if (window.confirm(`「${intent.name}」 인텐트와 예시 문장 ${intent.examples.length}개를 지웁니다. 되돌릴 수 없습니다. 지울까요?`)) void removeIntent(intent.name).then((ok) => { if (ok) { S.intentOpen = ''; emit(); } }); }}>인텐트 지우기</button>
+          onClick={() => { if (window.confirm(intentDeleteText(bot, intent))) void removeIntent(intent.name).then((ok) => { if (ok) { S.intentOpen = ''; emit(); } }); }}>인텐트 지우기</button>
       </h3>
       <label className="f">설명
         <span className="rowline" style={{ flexWrap: 'nowrap' }}>
@@ -317,7 +317,7 @@ function EntityEditor({ bot, entity, usedBy }: { bot: Bot; entity: Entity | null
     if (await saveEntities(next, `「${built.name}」 엔터티를 저장했습니다`)) close();
   };
   const remove = async () => {
-    if (!entity || !window.confirm(`「${entity.name}」 엔터티를 지웁니다. 되돌릴 수 없습니다. 지울까요?`)) return;
+    if (!entity || !window.confirm(entityDeleteText(bot, entity))) return;
     if (await saveEntities(bot.entities.filter((e) => e.id !== entity.id), `「${entity.name}」 엔터티를 지웠습니다`)) close();
   };
 
@@ -360,4 +360,28 @@ function EntityEditor({ bot, entity, usedBy }: { bot: Bot; entity: Entity | null
       </div>
     </div>
   );
+}
+
+/** 시나리오 그래프 안에서 그 이름(인텐트 이름 · 엔터티 id)을 쓰는 시나리오 — 인텐트 분기 · 보기의 엔터티 연결 */
+const flowsMentioning = (bot: Bot, needle: string) => bot.flows.filter((f) => !f.archived && JSON.stringify(f.graph).includes(needle)).map((f) => `「${f.name}」`);
+const names = (list: string[]) => (list.length > 3 ? `${list.slice(0, 3).join(' · ')} 외 ${list.length - 3}개` : list.join(' · '));
+
+/** 인텐트 지우기 확인 문장 — 무엇이 사라지고 어디에 영향이 가는지(시작 인텐트인 시나리오가 있으면 단추가 막혀 여기 오지 않는다) */
+export function intentDeleteText(bot: Bot, intent: Intent): string {
+  const used = flowsMentioning(bot, JSON.stringify(intent.name));
+  return `「${intent.name}」 인텐트와 예시 문장 ${intent.examples.length}개를 지웁니다. 이 인텐트로 알아듣던 말은 더는 이 인텐트로 잡히지 않습니다.`
+    + (intent.answer.trim() ? " 이 인텐트에 붙은 간편 답변도 나가지 않습니다." : "")
+    + (used.length ? ` 시나리오 ${names(used)}의 인텐트 분기에서 이 인텐트를 쓰고 있어 그 분기로 가지 않게 됩니다.` : '')
+    + ' 되돌릴 수 없습니다. 지울까요?';
+}
+
+/** 엔터티 지우기 확인 문장 — 그 엔터티를 쓰는 슬롯 · 보기를 알린다 */
+export function entityDeleteText(bot: Bot, entity: Entity): string {
+  const slots = bot.intents.flatMap((it) => it.slots.filter((s) => s.entity === entity.id).map((s) => `#${it.name}.${s.name}`));
+  const options = flowsMentioning(bot, `"entity":{"id":${JSON.stringify(entity.id)}`);
+  return `「${entity.name}」 엔터티를 지웁니다.`
+    + (slots.length ? ` 이 엔터티를 쓰는 슬롯 ${slots.length}개(${names(slots)})는 말에서 값을 뽑지 못하게 됩니다.` : '')
+    + (options.length ? ` 시나리오 ${names(options)}의 보기에 이어 둔 엔터티 연결도 끊깁니다.` : '')
+    + (!slots.length && !options.length ? ' 이 엔터티를 쓰는 슬롯 · 보기는 없습니다.' : '')
+    + ' 되돌릴 수 없습니다. 지울까요?';
 }

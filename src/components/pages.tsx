@@ -418,7 +418,7 @@ function KnowledgePage() {
               {doc && <KnowledgeSourceLine doc={doc} />}
               <label className="f">제목<input className="ctl" maxLength={80} value={KNOW.draft.title} onChange={(e) => { KNOW.draft.title = e.target.value; emit(); }} /></label>
               <label className="f">본문(마크다운)<textarea className="ctl mono" rows={16} value={KNOW.draft.body} onChange={(e) => { KNOW.draft.body = e.target.value; emit(); }} /></label>
-              <p className="help">#, ##, ### 제목마다 한 조각이 되고, 근거는 「{KNOW.draft.title || '제목'} › 소제목」으로 보입니다. 저장한 초안은 테스트 탭과 검색 시험에서 바로 쓰이고, 고객에게는 [공개]해야 나갑니다.</p>
+              <p className="help">{doc?.source?.kind === 'pdf' ? <>PDF 는 쪽마다 「## N쪽」 제목이 붙어 한 조각이 되고, 근거는 「{KNOW.draft.title || '제목'} › 2쪽」처럼 쪽 번호로 보입니다.</> : <>#, ##, ### 제목마다 한 조각이 되고, 근거는 「{KNOW.draft.title || '제목'} › 소제목」으로 보입니다.</>} 저장한 초안은 테스트 탭과 검색 시험에서 바로 쓰이고, 고객에게는 [공개]해야 나갑니다.</p>
               <div className="rowline">
                 <button className="btn" disabled={KNOW.busy || !draftChanged()} title={!KNOW.busy && !draftChanged() ? '바뀐 것이 없습니다' : undefined} onClick={() => void saveDoc()}>저장</button>
                 <button className="btn pri" disabled={KNOW.busy || (!!doc?.live && !doc.dirty && !draftChanged())} title={!KNOW.busy && !!doc?.live && !doc.dirty && !draftChanged() ? '공개본과 같아 공개할 것이 없습니다' : undefined} onClick={() => void publishDoc()}>{KNOW.busy ? '처리 중…' : '공개'}</button>

@@ -21,7 +21,8 @@ export const AI_MODES: { value: AiMode; label: string; help: string }[] = [
   { value: 'mock', label: '흉내', help: '모델을 부르지 않고 정해 둔 대본만 돌립니다(시험용)' },
 ];
 
-export const AIK = { open: false, status: null as AiBuilderStatus | null, loading: false, busy: false, error: '', keyInput: '' };
+/** confirmDel 은 [지우기]를 눌러 확인을 묻는 중인지 — 창을 닫으면 풀린다 */
+export const AIK = { open: false, status: null as AiBuilderStatus | null, loading: false, busy: false, error: '', keyInput: '', confirmDel: false };
 
 /** 키 칸 검사 — 서버와 같은 규칙. 맞으면 빈 글 */
 export function keyInputProblem(raw: string): string {
@@ -45,7 +46,7 @@ export async function openAiKeys() {
   try { AIK.status = await api.aiBuilderSettings(); } catch (e) { AIK.error = message(e); }
   AIK.loading = false; emit();
 }
-export const closeAiKeys = () => { AIK.open = false; AIK.keyInput = ''; emit(); };
+export const closeAiKeys = () => { AIK.open = false; AIK.keyInput = ''; AIK.confirmDel = false; emit(); };
 
 async function change(work: () => Promise<AiBuilderStatus>, done: string) {
   if (AIK.busy) return;

@@ -261,6 +261,7 @@ function MenuRow({ i, last, menu, moveMenu }: { i: number; last: boolean; menu: 
 function LogoRow({ skin }: { skin: Skin }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [confirmDel, setConfirmDel] = useState(false);
   const run = async (file: File | null) => {
     if (file) { const bad = logoFileError(file); if (bad) { setError(bad); return; } }
     setBusy(true); setError('');
@@ -279,9 +280,15 @@ function LogoRow({ skin }: { skin: Skin }) {
             <Icon name="plus" size={16} />{busy ? '올리는 중…' : logo ? '바꾸기' : '올리기'}
             <input type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void run(f); }} aria-label="로고 그림 고르기" />
           </label>
-          {logo && <button type="button" className="btn sm ghost" disabled={busy} onClick={() => void run(null)}><Icon name="trash" size={16} />지우기</button>}
+          {logo && !confirmDel && <button type="button" className="btn sm ghost" disabled={busy} onClick={() => setConfirmDel(true)}><Icon name="trash" size={16} />지우기</button>}
           {logo && <span className="help">{logo.width}×{logo.height}px · {Math.ceil(logo.bytes / 1024)}KB</span>}
         </div>
+        {logo && confirmDel && (
+          <div className="notice warn" role="alertdialog" aria-label="로고 지우기 확인">
+            <span>로고를 지울까요? 바로 저장되어 챗봇 머리글에는 봇 이름만 보입니다. 되돌릴 수 없고, 다시 쓰려면 그림을 새로 올려야 합니다.</span>
+            <span className="rowline"><button type="button" className="btn sm ghost" onClick={() => setConfirmDel(false)}>취소</button><button type="button" className="btn sm danger" disabled={busy} onClick={() => { setConfirmDel(false); void run(null); }}>로고 지우기</button></span>
+          </div>
+        )}
         {error ? <p className="tag-err" role="alert" style={{ fontWeight: 500 }}>{error}</p> : <p className="help">png · jpg · webp, 256KB 이하, 가로세로 16~1024px. 고르면 바로 저장됩니다.</p>}
       </div>
     </div>

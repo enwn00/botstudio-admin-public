@@ -196,7 +196,7 @@ function leaveView(m: NonNullable<ModalState>) {
   const busy = !!m.busy;
   return {
     head: <><h2>저장하지 않은 변경이 있어요</h2><p>저장하지 않고 나가면 고친 내용이 사라집니다</p></>,
-    body: <><p>{LEAVE_WHAT[m.what] ?? ''} 「{m.name}」에 저장하지 않은 변경이 있습니다.</p>{m.error && <p className="tag-err" role="alert">{m.error}</p>}</>,
+    body: <><p>{LEAVE_WHAT[m.what] && LEAVE_WHAT[m.what] !== m.name ? LEAVE_WHAT[m.what] + ' ' : ''}「{m.name}」에 저장하지 않은 변경이 있습니다.</p>{m.error && <p className="tag-err" role="alert">{m.error}</p>}</>,
     foot: <><button className="btn ghost" onClick={close} disabled={busy}>계속 편집</button><button className="btn danger" disabled={busy} onClick={() => void leave(false)}>버리고 나가기</button><button className="btn pri" disabled={busy} aria-busy={busy} onClick={() => void leave(true)}>{busy ? '저장 중…' : '저장하고 나가기'}</button></>,
   };
 }
@@ -205,7 +205,7 @@ function leaveView(m: NonNullable<ModalState>) {
 function conflictView(m: NonNullable<ModalState>) {
   return {
     head: <><h2>다른 곳에서 먼저 저장했어요</h2><p>{m.what} 「{m.name}」 — 이 화면을 연 뒤 다른 탭이나 다른 사람이 먼저 저장했습니다</p></>,
-    body: <><p>지금 저장하면 「{m.name}」에 그쪽에서 저장한 변경이 사라지고 이 화면의 내용으로 바뀝니다.</p><p className="help">그쪽 변경을 보려면 [취소]한 뒤 새로 고치세요(이 화면에서 고친 내용은 사라집니다).</p></>,
+    body: <><p>지금 저장하면 「{m.name}」에 그쪽에서 저장한 변경이 사라지고 이 화면의 내용으로 바뀝니다.</p><p className="help">그쪽 변경을 보려면 [취소]한 뒤 페이지를 새로 고침하세요(이 화면에서 고친 내용은 사라집니다).</p></>,
     foot: <><button className="btn ghost" onClick={close}>취소</button><button className="btn danger" onClick={() => { const then = m.then as () => void; S.modal = null; emit(); then(); }}>내 내용으로 덮어쓰기</button></>,
   };
 }

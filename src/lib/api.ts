@@ -31,7 +31,8 @@ const BASE = '/api/v1';
 export interface ApiFlow { id: string; name: string; kind: FlowKind; active: boolean; archived?: boolean; graph: Graph; live: { ver: number; graph: Graph; at: string } | null; updated: string; rev?: string }
 /** 릴리스(공개 스냅샷)가 대화 실행 서비스에 반영됐는지 — number 는 마지막 릴리스, pending 은 아직 못 보낸 수 */
 export interface ReleaseStatus { number: number | null; deliveredAt: string; pending: number; error: string }
-export interface ApiBot extends Omit<Bot, 'flows' | 'evalRun'> { flows: ApiFlow[]; settings: BotSettings; settingsRev?: string }
+/** nluRev · contextsRev 는 인텐트 · 엔터티와 변수 목록의 판(저장할 때 nluBaseRev · contextsBaseRev 로 돌려보낸다) */
+export interface ApiBot extends Omit<Bot, 'flows' | 'evalRun'> { flows: ApiFlow[]; settings: BotSettings; settingsRev?: string; nluRev?: string; contextsRev?: string }
 
 /** 로그인한 관리자 */
 export interface AdminUser { name: string; email: string }
@@ -44,6 +45,14 @@ export function xsrfTokenFrom(cookie: string): string {
   const found = cookie.split(';').map((part) => part.trim()).find((part) => part.startsWith('XSRF-TOKEN='));
   if (!found) return '';
   try { return decodeURIComponent(found.slice('XSRF-TOKEN='.length)); } catch { return ''; }
+}
+
+/** 서버 내부 원문(SQL · 예외 · 접속 정보)으로 보이는 표시 — 화면에 그대로 내지 않는다 */
+const RAW_SERVER = /SQLSTATE|Exception|Stack trace|\bselect\s+\*|\binsert\s+into\b|\bupdate\s+`|Host:|PDO|Illuminate\\|vendor\/|\.php\b/i;
+export const SERVER_TROUBLE = '서버에 잠시 문제가 있어 처리하지 못했습니다. 잠시 뒤 다시 해 주세요.';
+/** 서버가 준 오류 문장을 화면에 낼 문장으로 — 개발 설정에서 붙는 예외 원문(SQLSTATE · 세션 id 등)은 일반 문장으로 바꾼다 */
+export function plainServerError(text: string, debug = false): string {
+  return debug || RAW_SERVER.test(text) ? SERVER_TROUBLE : text;
 }
 
 let onUnauthorized: () => void = () => {};
@@ -70,7 +79,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (!res.ok) {
     const errors = json?.errors ? Object.values(json.errors as Record<string, string[]>).flat() : [];
     // 상태 코드를 붙여 던진다 — 부르는 쪽이 「키가 없어 쓸 수 없음(503)」 같은 경우를 가를 수 있게
-    throw Object.assign(new Error(errors.length ? errors.join(' / ') : json?.message || `요청 실패(${res.status})`), { status: res.status });
+    const text = errors.length ? errors.join(' / ') : json?.message || `요청 실패(${res.status})`;
+    throw Object.assign(new Error(plainServerError(text, !!json?.exception)), { status: res.status });
   }
   return json.data as T;
 }
@@ -91,7 +101,7 @@ export const api = {
   /** 봇 로고 올리기 · 지우기 — 스킨 저장과 같은 판(settingsBaseRev)으로 충돌을 막는다. 응답은 봇 전체(새 settingsRev) */
   uploadLogo: (botId: string, file: File, settingsBaseRev?: string) => { const f = new FormData(); f.append('file', file); if (settingsBaseRev) f.append('settingsBaseRev', settingsBaseRev); return request<ApiBot>('POST', `/bots/${botId}/logo`, f); },
   deleteLogo: (botId: string, settingsBaseRev?: string) => request<ApiBot>('DELETE', `/bots/${botId}/logo`, settingsBaseRev ? { settingsBaseRev } : {}),
-  patchBot: (botId: string, patch: Partial<Pick<Bot, 'name' | 'desc' | 'channels' | 'intents' | 'entities' | 'contexts' | 'evals'>> & { settings?: BotSettings; settingsBaseRev?: string; nlu?: { ok: number; ask: number } }) => request<ApiBot>('PATCH', `/bots/${botId}`, patch),
+  patchBot: (botId: string, patch: Partial<Pick<Bot, 'name' | 'desc' | 'channels' | 'intents' | 'entities' | 'contexts' | 'evals'>> & { settings?: BotSettings; settingsBaseRev?: string; nluBaseRev?: string; contextsBaseRev?: string; nlu?: { ok: number; ask: number } }) => request<ApiBot>('PATCH', `/bots/${botId}`, patch),
   release: (botId: string) => request<ReleaseStatus>('GET', `/bots/${botId}/release`),
   /** 못 보낸 릴리스를 대화 실행 서비스에 다시 보낸다 */
   deliverRelease: (botId: string) => request<ReleaseStatus>('POST', `/bots/${botId}/release/deliver`),
@@ -102,7 +112,7 @@ export const api = {
   /** 등록 변수마다 쓰는 곳이 있는지 — 서버는 늘 「지우지 않는 쪽」으로 판정한다(글 속 같은 낱말도 쓰는 곳으로 본다) */
   contextUsage: (botId: string) => request<ContextUsage[]>('GET', `/bots/${botId}/contexts/usage`),
   /** 쓰지 않는 변수 지우기 — 쓰는 곳이 있으면 409(message 에 까닭), 목록에 없으면 404 */
-  deleteContext: (botId: string, name: string) => request<{ contexts: ContextDef[] }>('DELETE', `/bots/${botId}/contexts/${encodeURIComponent(name)}`),
+  deleteContext: (botId: string, name: string) => request<{ contexts: ContextDef[]; contextsRev?: string }>('DELETE', `/bots/${botId}/contexts/${encodeURIComponent(name)}`),
   deleteFlow: (botId: string, flowId: string) => request<{ deleted: string }>('DELETE', `/bots/${botId}/flows/${flowId}`),
   publishFlow: (botId: string, flowId: string, body: { graph: Graph; memo: string }) => request<{ flow: ApiFlow; publish: PublishHistory }>('POST', `/bots/${botId}/flows/${flowId}/publish`, body),
   /** 공개 판 — 새 판부터. hasGraph 가 false 면(판을 남기기 전에 공개) 견주거나 되돌리지 못한다 */
