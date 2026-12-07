@@ -91,6 +91,10 @@ export default function Inspector() {
           </label>
           <p className="help">예시 문장: {(bot.intents.find((i) => i.name === c.intent)?.examples || []).slice(0, 4).map((e) => e.text).join(' · ') || '없음'}</p>
           {(bot.intents.find((i) => i.name === c.intent)?.slots || []).length > 0 && <p className="help">슬롯으로 받는 변수: {bot.intents.find((i) => i.name === c.intent)!.slots.map((x) => x.name).join(', ')}</p>}
+          <label className="f">시작 코드(선택)
+            <input className="ctl sm mono" placeholder="예: event_dec" maxLength={60} {...text(c.startCode, (v) => { if (v.trim()) c.startCode = v.trim(); else delete c.startCode; })} />
+            <span className="help">챗봇 주소에 ?start=코드 를 붙여 열면 이 시나리오부터 시작합니다. 맞는 시나리오가 없으면 기본 시작 인사로 시작합니다. 영문 · 숫자 · 밑줄 · 붙임표 40자까지</span>
+          </label>
         </>
       ) : f.kind === '모듈' ? <p className="help">다른 시나리오가 「모듈 호출」 노드로 부르면 여기서 시작합니다.</p> : <p className="help">{c.event} 시작합니다.</p>;
       break;
