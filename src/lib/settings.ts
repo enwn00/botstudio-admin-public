@@ -18,11 +18,10 @@ export interface Skin {
   /** 머리글 로고 — 서버가 올리기 · 지우기로만 바꾼다(스킨 저장에 실어 보내도 서버 값이 남는다). 없으면 봇 얼굴 + 이름 */
   logo?: BotLogo;
 }
-/** desc 는 첫 화면 바로가기의 한 줄 설명 */
-export interface IntroMenu { icon: string; label: string; say: string; desc?: string }
+export interface IntroMenu { icon: string; label: string; say: string }
 /** 첫 화면 안내 카드(챗봇 페이지의 「처음이라면 이렇게 해 보세요」) — 없으면 챗봇 페이지가 기본 문구를 보이고, 비운 줄은 숨긴다 */
 export interface IntroGuide { use: boolean; title: string; flow: string; ask: string; resume: string }
-export interface Intro { use: boolean; greeting: string; highlight: string; sub: string; menus: IntroMenu[]; guide?: IntroGuide; /** 첫 화면 입력창 위 예시 문장 한 줄 — 누르면 그대로 보낸다 */ example?: string }
+export interface Intro { use: boolean; greeting: string; highlight: string; sub: string; menus: IntroMenu[]; guide?: IntroGuide }
 /** 스킨 · 인트로와 관리자가 등록한 API 도구(API 도구 화면에서 따로 저장) */
 export interface BotSettings { skin: Skin; intro: Intro; tools?: ApiTool[] }
 
@@ -132,11 +131,6 @@ export function contrastWarnings(skin: Skin): string[] {
     .map((p) => `${p.name}: 글자와 배경의 대비가 ${p.ratio.toFixed(1)}:1 입니다. ${p.min}:1 이상이어야 읽기 편합니다.`);
 }
 
-/** 바로가기 설명 · 예시 문장의 글자 수 한도 */
-export const MENU_DESC_MAX = 16;
-export const EXAMPLE_MAX = 40;
-/** 예전 기본 입력창 안내 글 — 이 값이면 고객 화면은 「{봇 이름}에게 물어보세요」로 보인다 */
-export const OLD_PLACEHOLDER = '궁금하신 내용을 입력해 주세요';
 
 /** 로고 파일 한도 — 서버(BotLogoController)와 같은 값. 크기(16~1024px)는 서버가 본다 */
 export const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
