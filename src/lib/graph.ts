@@ -2,6 +2,7 @@
 import { defaultCfg, portsOf } from './catalog';
 import type { Cfg, Flow, FlowKind, GEdge, GNode, Graph, NodeType } from './types';
 import { clone, newId } from './util';
+import { customerNameToSave } from './customerName';
 
 /* 노드 카드 크기 — globals.css 의 .gnode 칸 높이와 맞춘다(엣지 좌표를 DOM 대신 계산으로 구한다). */
 export const NODE_W = 218;
@@ -89,9 +90,16 @@ export const startCodeOf = (g: Graph): string => String(startOf(g)?.cfg.startCod
 const sortKeys = (_k: string, v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : v);
 export const gkey = (g: Graph) => JSON.stringify(g, sortKeys);
 
+/**
+ * 초안이 운영 판과 같은가 — 그래프와 고객용 이름을 함께 본다. 서버가 운영 판의 고객용 이름을 주지 않은 옛 응답(undefined)은 그래프만 본다.
+ * 고객용 이름만 바꾼 초안도 공개할 것이 있다(머리 「초안」 · [공개] · 공개 대기 수)
+ */
+export const sameAsLive = (f: Flow): boolean =>
+  !!f.live && gkey(f.graph) === gkey(f.live.graph) && (f.live.customerName === undefined || customerNameToSave(f.customerName) === customerNameToSave(f.live.customerName));
+
 export function versionLabel(f: Flow): { text: string; tone: 'ok' | 'warn' | 'brand' } {
   if (!f.live) return { text: '초안 v1 · 공개 전', tone: 'warn' };
-  if (gkey(f.graph) === gkey(f.live.graph)) return { text: `운영 중 v${f.live.ver}`, tone: 'ok' };
+  if (sameAsLive(f)) return { text: `운영 중 v${f.live.ver}`, tone: 'ok' };
   return { text: `운영 중 v${f.live.ver} · 초안 v${f.live.ver + 1}`, tone: 'brand' };
 }
 

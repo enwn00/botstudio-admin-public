@@ -30,7 +30,7 @@ export interface OptionsProbe {
 
 const BASE = '/api/v1';
 
-export interface ApiFlow { id: string; name: string; customerName?: string | null; kind: FlowKind; active: boolean; archived?: boolean; graph: Graph; live: { ver: number; graph: Graph; at: string } | null; updated: string; rev?: string }
+export interface ApiFlow { id: string; name: string; customerName?: string | null; kind: FlowKind; active: boolean; archived?: boolean; graph: Graph; live: { ver: number; graph: Graph; at: string; customerName?: string | null } | null; updated: string; rev?: string }
 /** 릴리스(공개 스냅샷)가 대화 실행 서비스에 반영됐는지 — number 는 마지막 릴리스, pending 은 아직 못 보낸 수 */
 export interface ReleaseStatus { number: number | null; deliveredAt: string; pending: number; error: string }
 /** nluRev · contextsRev 는 인텐트 · 엔터티와 변수 목록의 판(저장할 때 nluBaseRev · contextsBaseRev 로 돌려보낸다) */

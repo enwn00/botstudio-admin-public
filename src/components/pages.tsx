@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { addExample, archiveFlow, copyFlow, deleteFlow, go, guardDoc, registerAllContexts, openReset, registerContext, runEval, saveTools, switchBot, toggleFlow, untrainedCount } from '@/lib/actions';
 import { BASIC_PARTS, PARTS, SAMPLE_TOOLS, toolPart } from '@/lib/catalog';
-import { gkey, startIntent, startOf, versionLabel } from '@/lib/graph';
+import { sameAsLive, startIntent, startOf, versionLabel } from '@/lib/graph';
 import { CONV, OUTCOME_LABEL, conversationStats, conversations, loadConversations, openConversation, shortTime } from '@/lib/conversations';
 import { KNOW, closeDoc, deleteDoc, draftChanged, knowledgeDocs, openDoc, openedDoc, probe, probeMode, publishDoc, saveDoc, uploadDoc } from '@/lib/knowledge';
 import { KIND_NAME, KIND_WHEN, isBasicFlow, isModule, kindLabel, kindTone } from '@/lib/labels';
@@ -48,7 +48,7 @@ const openNewFlow = () => { S.modal = { kind: 'newflow', how: 'blank' }; emit();
 const openNewBot = () => { S.modal = { kind: 'newbot', how: 'blank', ch: ['웹 채팅'] }; emit(); };
 const kindChip = (f: Flow) => <span className={'chip' + kindTone(f.kind)}>{kindLabel(f.kind)}</span>;
 /** 운영 버전과 초안이 다른 흐름 — 공개해야 고객에게 보인다 */
-const unpublished = (f: Flow) => !f.live || gkey(f.graph) !== gkey(f.live.graph);
+const unpublished = (f: Flow) => !sameAsLive(f);
 
 /* ── 봇 목록 ── */
 function BotsPage() {

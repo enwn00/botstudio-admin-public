@@ -1,7 +1,7 @@
 // 고칠 목록 AIB 화면 H — 공개 직후 고친 것이 없는데 「운영 중 v1 · 초안 v2」로 나오던 것
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { gkey, versionLabel } from '@/lib/graph';
+import { gkey, sameAsLive, versionLabel } from '@/lib/graph';
 import type { Flow, Graph } from '@/lib/types';
 
 // 화면에서 만든 그래프(키 순서: id, type, title, cfg …)
@@ -25,4 +25,15 @@ test('H. 값이 다르거나 배열 순서가 다르면 여전히 초안 v2', ()
   assert.equal(versionLabel({ graph: changed, live: { ver: 1, graph: fromServer, at: '' } } as unknown as Flow).text, '운영 중 v1 · 초안 v2');
   const swapped = { ...fromServer, nodes: [...fromServer.nodes].reverse() } as Graph;
   assert.notEqual(gkey(swapped), gkey(fromServer));
+});
+
+test('고객용 이름만 바꾼 초안도 공개할 것이 있다(운영 판 값을 받았을 때만)', () => {
+  const live = { ver: 1, graph: fromServer, at: '', customerName: null };
+  const f = { graph: local, customerName: '환불 신청', live } as unknown as Flow;
+  assert.equal(sameAsLive(f), false);
+  assert.equal(versionLabel(f).text, '운영 중 v1 · 초안 v2');
+  assert.equal(sameAsLive({ ...f, customerName: '  ' } as Flow), true, '빈칸만 넣은 것은 비운 것과 같다');
+  assert.equal(sameAsLive({ ...f, live: { ...live, customerName: '환불 신청' } } as Flow), true);
+  assert.equal(sameAsLive({ ...f, live: { ver: 1, graph: fromServer, at: '' } } as unknown as Flow), true, '옛 응답(값 없음)은 그래프만 본다');
+  assert.equal(sameAsLive({ ...f, live: null } as Flow), false);
 });
