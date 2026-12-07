@@ -259,7 +259,7 @@ export function EntitiesPage() {
               {bot.entities.length ? bot.entities.map((e) => (
                 <tr key={e.id} className={S.entityOpen === e.id ? 'on' : undefined}>
                   <td style={{ whiteSpace: 'nowrap' }}><button className="linkbtn" onClick={() => { S.entityOpen = S.entityOpen === e.id ? '' : e.id; emit(); }}>@{e.name}</button><br /><small><code>{e.id}</code></small></td>
-                  <td style={{ whiteSpace: 'nowrap' }}><span className="chip">{e.type === 'list' ? '목록' : '정규식'}</span></td>
+                  <td style={{ whiteSpace: 'nowrap' }}><span className="chip">{e.type === 'list' ? '목록' : '정규식'}</span>{e.echoHide && <> <span className="chip">말풍선 가림</span></>}</td>
                   <td>{e.type === 'list' ? <>{e.values.slice(0, 4).map((v) => v.value).join(', ')}{e.values.length > 4 && ` 외 ${e.values.length - 4}개`}</> : <code>{e.pattern}</code>}</td>
                   <td>{usedBy(e.id).map((n) => '#' + n).join(', ') || <small>없음</small>}</td>
                 </tr>
@@ -300,6 +300,7 @@ function EntityEditor({ bot, entity, usedBy }: { bot: Bot; entity: Entity | null
   const [type, setType] = useState<Entity['type']>(entity?.type ?? 'list');
   const [rows, setRows] = useState<ValueRow[]>(entity?.values.length ? entity.values.map((v) => ({ value: v.value, synonyms: v.synonyms.join(', ') })) : [{ value: '', synonyms: '' }]);
   const [pattern, setPattern] = useState(entity?.pattern ?? '');
+  const [echoHide, setEchoHide] = useState(entity?.echoHide === true);
   const [sample, setSample] = useState('');
   const close = () => { S.entityOpen = ''; emit(); };
   const setRow = (i: number, change: Partial<ValueRow>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...change } : r)));
@@ -311,6 +312,7 @@ function EntityEditor({ bot, entity, usedBy }: { bot: Bot; entity: Entity | null
     id: id.trim(), name: name.trim(), desc: desc.trim(), type,
     values: type === 'list' ? rows.filter((r) => r.value.trim()).map((r) => ({ value: r.value.trim(), synonyms: r.synonyms.split(',').map((w) => w.trim()).filter(Boolean) })) : [],
     pattern: type === 'regex' ? pattern : '',
+    ...(echoHide ? { echoHide: true } : {}),
   };
   const save = async () => {
     const next = entity ? bot.entities.map((e) => (e.id === entity.id ? built : e)) : [...bot.entities, built];
@@ -351,6 +353,8 @@ function EntityEditor({ bot, entity, usedBy }: { bot: Bot; entity: Entity | null
           {!patternOk ? <p className="tag-err" style={{ fontWeight: 500 }}>정규식을 읽을 수 없습니다.</p> : sample && <p className="help">{matched ? <>뽑힌 값: <b>{matched}</b></> : '맞는 부분이 없습니다.'}</p>}
         </>
       )}
+      <label className="chk"><input type="checkbox" checked={echoHide} onChange={(e) => setEchoHide(e.target.checked)} /> 말풍선에서 가림</label>
+      <p className="help">고객이 말로 친 이 값(휴대폰 뒤 4자리 · 매체 코드 같은)을 고객 말풍선과 대화 기록에서 ●●●● 로 가립니다. 슬롯 · 변수에는 값을 그대로 씁니다.</p>
       {usedBy.length > 0 && <p className="help">슬롯으로 쓰는 인텐트: {usedBy.map((n) => '#' + n).join(', ')} — 쓰는 동안은 지울 수 없습니다.</p>}
       <div className="rowline">
         <button className="btn pri" onClick={() => void save()} disabled={!built.name || !built.id || !patternOk}>저장</button>
