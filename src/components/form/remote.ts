@@ -53,6 +53,14 @@ export function isFresh(f: FormFieldView, r: RemoteView | undefined, values: Rec
   return (f.remoteInputs ?? []).every((k) => (r.for?.[k] ?? '') === (values[k] ?? ''));
 }
 
+/** 「을/를」 — 마지막 글자의 받침으로 고른다(숫자는 읽는 소리: 0·1·3·6·7·8 은 받침 있음). 두 사본이 같은 파일이라 조사 도우미를 가져오지 않고 여기 둔다 */
+export function eulReul(word: string): string {
+  const ch = word.replace(/[」』)\]\s]+$/, '').slice(-1);
+  if (/[0-9]/.test(ch)) return '013678'.includes(ch) ? '을' : '를';
+  const code = ch.charCodeAt(0);
+  return code >= 0xac00 && code <= 0xd7a3 && (code - 0xac00) % 28 !== 0 ? '을' : '를';
+}
+
 /**
  * API 항목을 어떻게 그릴지 — 쓰는 항목이 비었으면 「먼저 …」, 받은 결과가 없거나 낡았으면 불러오는 중(보낸 것이 실패했으면 오류),
  * 받은 결과가 지금 값의 것이면 그 상태대로
@@ -61,7 +69,7 @@ export function remoteShow(f: FormFieldView, m: Pick<FormMessage, 'remote' | 'fi
   const miss = missingInput(f, values);
   if (miss) {
     const label = m.fields.find((x) => x.key === miss)?.label || miss;
-    return { kind: 'wait', text: miss === f.parent ? `먼저 「${label}」을 골라 주세요.` : `먼저 「${label}」을 입력해 주세요.` };
+    return { kind: 'wait', text: miss === f.parent ? `먼저 「${label}」${eulReul(label)} 골라 주세요.` : `먼저 「${label}」${eulReul(label)} 입력해 주세요.` };
   }
   const r = m.remote?.[f.key];
   // 입력값이 없는 API 의 「기다림」은 아직 부르지 않은 것 — for {} 가 지금 값과 늘 같아 보여도 불러야 한다

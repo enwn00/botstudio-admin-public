@@ -1,7 +1,7 @@
 // 엔진 E E-2 — 인텐트 「거절 · 범위 밖」 체크: 서버와 같은 검사 문장, 켤 때만 refuse: true
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { refuseError, withRefuse } from '@/lib/nlu';
+import { refuseError, withRefuse } from '@/lib/intentRefuse';
 
 test('E-2. 간편 답변 없이 거절을 켜면 서버와 같은 문장으로 막는다', () => {
   assert.equal(refuseError('잡담', '  ', true), '「잡담」: 거절로 표시한 인텐트에는 간편 답변(거절할 때 할 말)을 넣어 주세요.');

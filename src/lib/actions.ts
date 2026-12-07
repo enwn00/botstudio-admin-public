@@ -13,7 +13,7 @@ import { ED, RELEASES, REV, S, SESS, SETTINGS, curBot, curFlow, emit, flowById, 
 import type { ApiTool, Bot, Entity, Flow, FlowKind, GNode, Graph, Intent, NodeType } from './types';
 import { clone, newId } from './util';
 import { customerNameDirty, customerNameToSave } from './customerName';
-import { withRefuse } from './nlu';
+import { withRefuse } from './intentRefuse';
 import { BT, closeBotTest } from './botTest';
 import { KNOW, closeDoc, hasUnsavedDraft, saveDoc } from './knowledge';
 import { openVersions } from './versions';

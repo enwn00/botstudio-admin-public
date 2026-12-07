@@ -85,3 +85,25 @@ export function slotLabel(slot: PathSlot): string {
   if (slot === 'sub') return '보조 표시(지번) 경로';
   return `함께 저장할 값 ${Number(slot.slice(5)) + 1}번째 경로`;
 }
+
+/* ── 검증 설정(제출 시 검증 · 단계 검증)의 경로 칸 — 모두 응답 전체 기준 경로 ── */
+/** 통과 경로 · 실패 문구 경로 · 받을 값 n번째 줄의 응답 경로 */
+export type CheckSlot = 'pass' | 'msg' | `map:${number}`;
+
+/** 검증 설정(check 객체)의 그 칸에 경로를 넣는다 — 화면의 setCheck 안에서 부른다. 목록 위치가 없으므로 경로를 그대로 쓴다 */
+export function putCheckPath(check: Record<string, unknown>, slot: CheckSlot, path: string) {
+  if (slot === 'pass') {
+    const pass = check.pass && typeof check.pass === 'object' && !Array.isArray(check.pass) ? (check.pass as Record<string, unknown>) : {};
+    check.pass = { ...pass, path };
+    return;
+  }
+  if (slot === 'msg') { check.messagePath = path; return; }
+  const i = Number(slot.slice(4));
+  const map = Array.isArray(check.map) ? (check.map as Record<string, unknown>[]) : [];
+  if (!map[i]) return;
+  map[i] = { ...map[i], path };
+  check.map = map;
+}
+
+/** 검증 칸 이름(화면 안내용) */
+export const checkSlotLabel = (slot: CheckSlot): string => (slot === 'pass' ? '통과 — 응답 경로' : slot === 'msg' ? '실패 문구 경로' : `받을 값 ${Number(slot.slice(4)) + 1}번째 응답 경로`);
