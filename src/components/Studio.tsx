@@ -20,6 +20,8 @@ import Toast from './Toast';
 import { CommandPalette } from './CommandPalette';
 import { BotTestWindow } from './BotTest';
 import AiKeyModal, { AiKeyButton } from './AiKeyModal';
+import AiBuilderPanel, { AiBuilderButton } from './AiBuilderPanel';
+import { AB } from '@/lib/aiBuilder';
 
 /** 본문으로 — 제목(h1)이 있으면 제목, 없으면(편집기) 본문 영역에 포커스 */
 function focusMain() {
@@ -71,7 +73,7 @@ export default function Studio() {
   const placed = useRef(false);
   useEffect(() => {
     if (!ready) return;
-    if (!placed.current) { placed.current = true; openPath(window.location.pathname, true); return; }
+    if (!placed.current) { placed.current = true; openPath(window.location.pathname, true, window.location.search); return; }
     const want = currentPath();
     if (want !== window.location.pathname) window.history.pushState(null, '', want);
   });
@@ -101,7 +103,7 @@ export default function Studio() {
   if (!signedIn()) return <><LoginPage onSignedIn={() => { const keep = AUTH.expired && S.bots.length > 0; AUTH.expired = false; if (keep) { S.loading = false; emit(); } else void loadBots(); }} /><BackendSwitch /></>;
 
   return (
-    <div className="shell">
+    <div className={'shell' + (inBot && AB.open ? ' ab-on' : '')}>
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); focusMain(); }}>본문으로 건너뛰기</a>
       <header className="gnb">
         <button type="button" className="logo" onClick={() => go('bots')} title="봇 목록으로"><span className="mk"><Icon name="bot" /></span><span>봇 스튜디오</span></button>
@@ -111,6 +113,7 @@ export default function Studio() {
           {inBot && bot && <a className="btn sm" href={chatUrl(bot.id)} target="_blank" rel="noreferrer" title="공개된 버전으로 대화하는 고객 화면을 새 창으로 엽니다"><Icon name="external" size={16} /><span className="txt">챗봇 페이지 열기</span></a>}
           {inBot && <button type="button" className="btn sm pri" onClick={() => go('release')} title="테스트 · 배포 화면으로 갑니다 — 시나리오별 공개는 거기서 합니다"><Icon name="rocket" size={16} /><span className="txt">테스트 · 배포</span></button>}
           <button type="button" className="iconbtn" onClick={() => go('refs')} aria-current={S.route === 'refs' ? 'page' : undefined} aria-label="만든 기준 · 동작 규칙" title="만든 기준 · 동작 규칙(봇과 상관없는 설명 자료)"><Icon name="help" /></button>
+          {inBot && <AiBuilderButton />}
           <AiKeyButton />
           <button type="button" className="iconbtn" onClick={toggleTheme} aria-label="밝게 · 어둡게 바꾸기" title="밝게 · 어둡게 바꾸기"><Icon name="sun" /></button>
           {AUTH.user && <span className="who" title={AUTH.user.email}>{AUTH.user.name}</span>}
@@ -132,6 +135,7 @@ export default function Studio() {
       <AiKeyModal />
       <Toast />
       <CommandPalette menus={NAV} hasBot={inBot} />
+      {inBot && <AiBuilderPanel />}
       {inBot && <BotTestWindow />}
       <BackendSwitch />
     </div>
