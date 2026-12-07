@@ -19,6 +19,13 @@ import Toast from './Toast';
 import { CommandPalette } from './CommandPalette';
 import { BotTestWindow } from './BotTest';
 
+/** 본문으로 — 제목(h1)이 있으면 제목, 없으면(편집기) 본문 영역에 포커스 */
+function focusMain() {
+  const main = document.getElementById('main');
+  const h1 = main?.querySelector<HTMLElement>('h1');
+  if (h1) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); } else main?.focus({ preventScroll: true });
+}
+
 /** 왼쪽 메뉴 — [묶음 이름, [화면, 이름, 아이콘][]] */
 const NAV: [string, [Route, string, string][]][] = [
   ['', [['home', '홈', 'home']]],
@@ -77,6 +84,13 @@ export default function Studio() {
     window.addEventListener('beforeunload', ask);
     return () => window.removeEventListener('beforeunload', ask);
   }, [unsaved]);
+  // 메뉴(왼쪽 메뉴 · 머리줄)로 화면을 바꾸면 포커스를 새 화면 제목으로 — 키보드로 메뉴를 다시 지나지 않게
+  const lastRoute = useRef(S.route);
+  useEffect(() => {
+    if (lastRoute.current === S.route) return;
+    lastRoute.current = S.route;
+    if (document.activeElement?.closest('.lnb, .gnb')) focusMain();
+  });
   // 봇 목록에서는 전에 고른 봇이 남아 있어도 봇 전용 메뉴 · 단추를 숨김
   const refs = S.route === 'refs', inBot = !!bot && S.route !== 'bots' && !refs;
   const noLnb = S.route === 'editor' || !inBot;
@@ -86,6 +100,7 @@ export default function Studio() {
 
   return (
     <div className="shell">
+      <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); focusMain(); }}>본문으로 건너뛰기</a>
       <header className="gnb">
         <button type="button" className="logo" onClick={() => go('bots')} title="봇 목록으로"><span className="mk"><Icon name="bot" /></span><span>봇 스튜디오</span></button>
         <span className="sp" />
@@ -102,7 +117,7 @@ export default function Studio() {
 
       <div className={'frame' + (noLnb ? ' nolnb' : '')}>
         {bot ? <Lnb /> : <aside className="lnb" />}
-        <main className="amain">
+        <main className="amain" id="main" tabIndex={-1}>
           {refs ? <RefsTab />
             : S.loading ? <div className="loading">불러오는 중…</div>
               : S.loadError ? <div className="loading err"><p>서버에서 봇을 불러오지 못했습니다: {S.loadError}</p><button className="btn" onClick={() => { S.loading = true; void loadBots(); }}>다시 시도</button></div>
