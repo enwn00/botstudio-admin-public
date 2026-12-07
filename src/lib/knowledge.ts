@@ -129,8 +129,17 @@ async function run(work: () => Promise<void>, failText: string) {
 }
 
 /** [저장] — 초안만 바뀐다(고객에게 나가는 공개본은 그대로) */
-export const saveDoc = () => run(async () => {
+export const saveDoc = (force = false) => run(async () => {
   const botId = S.botId;
+  // 이 화면이 불러온 뒤에 다른 탭 · 다른 사람이 같은 문서를 저장했으면 덮어쓰기 전에 묻는다(서버는 막지 않는다)
+  const mine = KNOW.open !== '+' ? (KNOW.docs[botId] ?? []).find((d) => d.id === KNOW.open) : undefined;
+  if (!force && mine) {
+    const remote = await api.knowledge(botId).then((list) => list.find((d) => d.id === mine.id)).catch(() => undefined);
+    if (remote && (remote.title !== mine.title || remote.body !== mine.body)) {
+      S.modal = { kind: 'conflict', what: '지식 문서', name: mine.title, then: () => void saveDoc(true) }; emit();
+      return;
+    }
+  }
   const doc = KNOW.open === '+'
     ? await api.createKnowledge(botId, KNOW.draft)
     : await api.saveKnowledge(botId, KNOW.open, KNOW.draft);

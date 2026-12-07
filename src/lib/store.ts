@@ -13,7 +13,7 @@ export type Selection = { kind: 'node' | 'edge'; id: string } | null;
 
 // 모달마다 칸이 달라 느슨하게 둔다(Modals.tsx 가 kind 별로 읽는다).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type ModalState = { kind: 'newbot' | 'newflow' | 'publish' | 'leave' | 'export' | 'reset'; [key: string]: any } | null;
+export type ModalState = { kind: 'newbot' | 'newflow' | 'publish' | 'leave' | 'export' | 'reset' | 'conflict'; [key: string]: any } | null;
 
 export const S = {
   bots: [] as Bot[],
