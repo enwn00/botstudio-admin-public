@@ -101,7 +101,9 @@ export const api = {
   resetPlan: () => request<{ examples: { id: string; name: string; now: string | null }[]; kept: { id: string; name: string }[] }>('GET', '/demo/reset'),
   resetDemo: () => request<{ reset: string[]; kept: number }>('POST', '/demo/reset'),
   /** 테스트 대화 시작 — 초안 흐름을 대화 실행 서비스의 엔진으로 돌린다(공개 · 릴리스와 상관없다) */
-  previewStart: (botId: string, body: { flows: PreviewFlow[]; from: string | null; toolResults: Record<string, string> }) => request<PreviewView & { sessionId: string }>('POST', `/bots/${botId}/preview/sessions`, body),
+  previewStart: (botId: string, body: { flows: PreviewFlow[]; from: string | null; toolResults: Record<string, string>; vars?: Record<string, string>; caller?: string; customerId?: string; startCode?: string }) => request<PreviewView & { sessionId: string }>('POST', `/bots/${botId}/preview/sessions`, body),
+  /** 봇 테스트 대화 끊기 — 이미 없어도 204 */
+  previewEnd: (botId: string, sessionId: string) => request<unknown>('DELETE', `/bots/${botId}/preview/sessions/${sessionId}`),
   previewInput: (botId: string, sessionId: string, body: { input: PreviewInput; toolResults: Record<string, string> }) => request<PreviewView>('POST', `/bots/${botId}/preview/sessions/${sessionId}/input`, body),
   /** 노드 하나의 미리보기(목록 설정 창) — 저장하기 전의 설정과 시험 값으로 고객에게 보일 메시지와 나간 출구 */
   previewNode: (botId: string, body: { flows: PreviewFlow[]; node: Pick<GNode, 'id' | 'type' | 'title' | 'cfg'>; vars: Record<string, unknown> }) => request<{ messages: ViewMessage[]; port: string | null; trace: { kind: string; text: string }[] }>('POST', `/bots/${botId}/preview/node`, body),
