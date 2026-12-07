@@ -20,6 +20,7 @@ import { ListView } from './rich/ListView';
 import { WebView } from './rich/WebView';
 import { ChartView } from './rich/ChartView';
 import { ReleaseLine } from './ReleaseLine';
+import { RegressionPanel } from './Regression';
 import { EntitiesPage, IntentsPage } from './NluPages';
 import FlowMapPage from './FlowMap';
 import { PageHead } from './PageHead';
@@ -490,6 +491,7 @@ function ReleasePage() {
           })}
         </tbody>
       </table></div>
+      <RegressionPanel />
       <div className="grid2">
         <div className="card">
           <h3>평가 세트 <span className="chip">{bot.evals.length}문장</span>{rate !== null && <span className={'chip ' + (rate >= 90 ? 'ok' : 'warn')}>정답률 {rate}%</span>}</h3>

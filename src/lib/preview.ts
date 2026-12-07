@@ -142,7 +142,7 @@ export function startTest(from: string | null, toolResults: Record<string, strin
 }
 
 /** 테스트 탭 밖의 대화(봇 테스트)가 응답을 받을 때 — 그 대화의 것이면 true(응답을 반영한다). 응답이 null 이면 실패 */
-let turnHook: ((t: TestSession, v: PreviewView | null) => boolean) | null = null;
+let turnHook: ((t: TestSession, v: PreviewView | null, input?: PreviewInput) => boolean) | null = null;
 export const onTestTurn = (fn: typeof turnHook) => { turnHook = fn; };
 
 /** 입력 하나를 보낸다. 앞의 입력을 처리하는 동안에는 받지 않는다 */
@@ -153,7 +153,7 @@ export async function sendTest(t: TestSession, input: PreviewInput, toolResults:
     // 보기 조회가 오가는 중이면 그것이 끝난 뒤 보낸다
     const id = t.id;
     const next = await t.queue.run(() => api.previewInput(t.botId, id, { input, toolResults }));
-    if (SESS.test === t || turnHook?.(t, next)) t.view = next;
+    if (SESS.test === t || turnHook?.(t, next, input)) t.view = next;
   } catch (e) {
     // 지난 대화에 적혀도 그리지 않으므로 해가 없다
     t.error = errorText(e);

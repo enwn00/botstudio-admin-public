@@ -1,0 +1,19 @@
+/* 대화 단위 회귀 시험(Regression.tsx) — 봇 테스트의 저장 칸, 테스트 · 배포의 시험 목록 */
+.rg-save { display: flex; gap: 6px; margin: 0 0 8px; }
+.rg-save .ctl { flex: 1 1 auto; min-width: 0; }
+.rg-card { margin: 16px 0; }
+.rg-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
+.rg-list > li { border: 1px solid var(--line); border-radius: var(--r-card); padding: 8px 10px; background: var(--surface); }
+.rg-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rg-row small { color: var(--ink-2); }
+.rg-row .sp { flex: 1; }
+.rg-row button.chip { cursor: pointer; font: inherit; font-size: 12px; }
+.rg-detail { margin-top: 8px; display: grid; gap: 8px; justify-items: start; }
+.rg-turns { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; width: 100%; }
+.rg-cmp { display: grid; grid-template-columns: 76px 1fr 1fr; gap: 8px; margin-top: 4px; }
+.rg-cmp > span { color: var(--ink-2); font-size: 12px; }
+.rg-cmp small { color: var(--ink-2); font-size: 11.5px; }
+.rg-cmp p { margin: 2px 0 0; word-break: break-all; }
+.rg-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rg-foot small { color: var(--ink-2); }
+@media (max-width: 720px) { .rg-cmp { grid-template-columns: 1fr; } }

@@ -3,6 +3,7 @@
 import { api } from './api';
 import { createQueue } from '@/components/form/remote';
 import { draftFlows, onTestTurn, type TestContext, type TestSession, type TestTurn } from './preview';
+import { recordReset, recordStart, recordTurn } from './regression';
 import { S, curBot, emit } from './store';
 
 /** 위쪽 막대의 테스트 입력값 — 발신 번호 · 고객 식별값 · 시작 코드, 그리고 시작 변수(이름=값 한 줄씩) */
@@ -73,15 +74,16 @@ export async function startBotTest(fromMap = BT.fromMap) {
   Object.assign(BT, { open: true, t, turns: [], flowsSeen: [], context: null, error: '', fromMap });
   emit();
   const { vars } = parseStartVars(BT_INPUT.vars);
+  // JSON 몸통으로 넘겨 따로 URL 인코딩하지 않는다(서버가 글 그대로 받는다)
+  const start = { vars, caller: BT_INPUT.caller.trim(), customerId: BT_INPUT.customerId.trim(), startCode: BT_INPUT.startCode.trim() };
+  recordReset();
   try {
-    const started = await api.previewStart(t.botId, {
-      flows: draftFlows(curBot()), from: null, toolResults: {}, vars,
-      // JSON 몸통으로 넘겨 따로 URL 인코딩하지 않는다(서버가 글 그대로 받는다)
-      caller: BT_INPUT.caller.trim(), customerId: BT_INPUT.customerId.trim(), startCode: BT_INPUT.startCode.trim(),
-    });
+    const started = await api.previewStart(t.botId, { flows: draftFlows(curBot()), from: null, toolResults: {}, ...start });
     if (BT.t !== t) return;
     t.id = started.sessionId; t.view = started;
     noteTurn(BT, started);
+    // 회귀 시험으로 저장할 수 있게 입력 · 응답을 기록한다(regression.ts)
+    recordStart(start, started);
   } catch (e) {
     if (BT.t === t) { t.error = BT.error = e instanceof Error ? e.message : '대화 실행 서비스에 닿지 못했습니다.'; }
   } finally {
@@ -90,9 +92,9 @@ export async function startBotTest(fromMap = BT.fromMap) {
 }
 
 // 입력은 테스트 탭과 같은 길(chat.* → sendTest)로 보내고, 응답이 오면 여기서 기록 · 컨텍스트를 갱신한다(B11)
-onTestTurn((t, v) => {
+onTestTurn((t, v, input) => {
   if (t !== BT.t) return false;
-  if (v) { BT.error = ''; noteTurn(BT, v); } else BT.error = t.error || '대화 실행 서비스에 닿지 못했습니다.';
+  if (v) { BT.error = ''; noteTurn(BT, v); if (input) recordTurn(input, v); } else BT.error = t.error || '대화 실행 서비스에 닿지 못했습니다.';
   return true;
 });
 
