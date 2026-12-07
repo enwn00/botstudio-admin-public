@@ -78,7 +78,7 @@ export default function Studio() {
     return () => window.removeEventListener('beforeunload', ask);
   }, [unsaved]);
   // 봇 목록에서는 전에 고른 봇이 남아 있어도 봇 전용 메뉴 · 단추를 숨김
-  const refs = S.route === 'refs', inBot = !!bot && S.route !== 'bots';
+  const refs = S.route === 'refs', inBot = !!bot && S.route !== 'bots' && !refs;
   const noLnb = S.route === 'editor' || !inBot;
 
   if (!AUTH.checked) return <div className="shell"><div className="loading">불러오는 중…</div><BackendSwitch /></div>;
@@ -93,6 +93,7 @@ export default function Studio() {
         <div className="gnb-tools">
           {inBot && bot && <a className="btn sm" href={chatUrl(bot.id)} target="_blank" rel="noreferrer" title="공개된 버전으로 대화하는 고객 화면을 새 창으로 엽니다"><Icon name="external" size={16} /><span className="txt">챗봇 페이지 열기</span></a>}
           {inBot && <button type="button" className="btn sm pri" onClick={() => go('release')} title="테스트 · 배포 화면으로 갑니다 — 시나리오별 공개는 거기서 합니다"><Icon name="rocket" size={16} /><span className="txt">테스트 · 배포</span></button>}
+          <button type="button" className="iconbtn" onClick={() => go('refs')} aria-current={S.route === 'refs' ? 'page' : undefined} aria-label="만든 기준 · 동작 규칙" title="만든 기준 · 동작 규칙(봇과 상관없는 설명 자료)"><Icon name="help" /></button>
           <button type="button" className="iconbtn" onClick={toggleTheme} aria-label="밝게 · 어둡게 바꾸기" title="밝게 · 어둡게 바꾸기"><Icon name="sun" /></button>
           {AUTH.user && <span className="who" title={AUTH.user.email}>{AUTH.user.name}</span>}
           {AUTH.user && <button type="button" className="btn sm ghost" onClick={() => guardLeave(() => void logout())}>로그아웃</button>}
@@ -143,9 +144,6 @@ function Lnb() {
           ))}
         </div>
       ))}
-      <div className="foot">
-        <button type="button" className="litm" aria-current={S.route === 'refs' ? 'page' : undefined} onClick={() => go('refs')}><Icon name="info" /><span>규칙 · 참고</span></button>
-      </div>
     </aside>
   );
 }

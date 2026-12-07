@@ -9,6 +9,7 @@ import { moduleUsers, problems } from '@/lib/rules';
 import { S, curBot, curFlow, emit, flowById, toast, type ModalState } from '@/lib/store';
 import type { Flow, GNode } from '@/lib/types';
 import { ErrLine } from './Chat';
+import { channelLabel } from '@/lib/links';
 
 const close = () => { S.modal = null; emit(); };
 const setM = (patch: Record<string, unknown>) => { if (S.modal) { Object.assign(S.modal, patch); emit(); } };
@@ -78,7 +79,7 @@ function newBot(m: NonNullable<ModalState>) {
           <label className="f">설명<input className="ctl" value={m.desc || ''} placeholder="무엇을 도와주는 봇인가요" onChange={(e) => setM({ desc: e.target.value })} /></label>
         </div>
         <div><span className="help" style={{ fontWeight: 600 }}>채널</span>
-          <div className="checks">{['웹 채팅', '카카오톡', 'MS Teams', '콜봇(음성)'].map((c) => <label key={c}><input type="checkbox" checked={ch.includes(c)} onChange={(e) => setM({ ch: e.target.checked ? [...ch, c] : ch.filter((x) => x !== c) })} /> {c}</label>)}</div>
+          <div className="checks">{['웹 채팅', '카카오톡', 'MS Teams', '콜봇(음성)'].map((c) => <label key={c}><input type="checkbox" checked={ch.includes(c)} onChange={(e) => setM({ ch: e.target.checked ? [...ch, c] : ch.filter((x) => x !== c) })} /> {channelLabel(c)}</label>)}</div>
         </div>
         <ErrLine text={m.err} />
       </>

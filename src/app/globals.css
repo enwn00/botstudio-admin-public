@@ -425,3 +425,7 @@ mark.ent i { margin-left: 5px; font-style: normal; font-size: 12px; font-weight:
 tr.fm-lit td { background: color-mix(in srgb, var(--ok) 12%, transparent); }
 .linkish { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; text-align: left; }
 .linkish:hover { text-decoration: underline; }
+
+/* 연동이 없는 채널 · 개발용 줄(UIUX 전수조사 A9 · A15) */
+.chip.dim { opacity: .7; border-style: dashed; }
+.devline { margin-top: 24px; color: var(--ink-2); font-size: 13px; }

@@ -7,7 +7,7 @@ import { gkey, startIntent, startOf, versionLabel } from '@/lib/graph';
 import { CONV, OUTCOME_LABEL, conversationStats, conversations, loadConversations, openConversation, shortTime } from '@/lib/conversations';
 import { KNOW, closeDoc, deleteDoc, draftChanged, knowledgeDocs, openDoc, openedDoc, probe, probeMode, publishDoc, saveDoc, uploadDoc } from '@/lib/knowledge';
 import { KIND_NAME, KIND_WHEN, isBasicFlow, isModule, kindLabel, kindTone } from '@/lib/labels';
-import { chatUrl } from '@/lib/links';
+import { LIVE_CHANNELS, channelLabel, chatUrl } from '@/lib/links';
 import type { ViewMessage } from '@/lib/preview';
 import { CX, askDeleteContext, cancelDeleteContext, contextUsage, deleteContext, loadContextUsage } from '@/lib/contextsEdit';
 import { SYS_VARS, botVarUsage, errCount, isRegistered, moduleUsers, warnCount } from '@/lib/rules';
@@ -52,7 +52,6 @@ function BotsPage() {
   return (
     <div className="pg">
       <PageHead title="봇 목록" inBot={false} desc="봇을 고르면 그 봇의 홈으로 들어갑니다. 시나리오 · 인텐트 · 변수 · 스킨은 봇마다 따로 있습니다.">
-        {S.resettable && <button className="btn ghost" onClick={() => void openReset()} title="개발용 — 예시 봇을 처음 데이터로 되돌립니다(다른 봇은 남습니다)">처음 데이터로 되돌리기</button>}
         <button className="btn pri" onClick={openNewBot}><Icon name="plus" size={16} />새 봇 만들기</button>
       </PageHead>
       <p className="count">총 <b>{S.bots.length}</b>개</p>
@@ -62,7 +61,7 @@ function BotsPage() {
           return (
             <div key={b.id} className="botcard">
               <header><div><h3>{b.name}</h3><p>{b.desc || '설명 없음'}</p></div>{b.id === S.botId && <span className="chip brand">지금 봇</span>}</header>
-              <div className="meta">{b.channels.map((c) => <span key={c} className="chip">{c}</span>)}</div>
+              <div className="meta">{b.channels.map((c) => <span key={c} className={'chip' + (LIVE_CHANNELS.includes(c) ? '' : ' dim')} title={LIVE_CHANNELS.includes(c) ? undefined : '봇에 적어 둔 채널입니다. 지금은 웹 채팅만 연동되어 있습니다'}>{channelLabel(c)}</span>)}</div>
               <p>시나리오 {b.flows.length}개 · 공개 {live}개{errs > 0 && <> · <span className="tag-err">오류 {errs}건</span></>}</p>
               <div className="acts">
                 <button className="btn pri" onClick={() => { switchBot(b.id); go('home'); }}>열기</button>
@@ -74,6 +73,8 @@ function BotsPage() {
         })}
         <button className="botcard add" onClick={openNewBot}><Icon name="plus" size={22} />새 봇 만들기</button>
       </div>
+      {/* 로컬 개발 환경에서만 — 운영자가 쓰는 단추가 아니라서 목록 아래 작게 둔다 */}
+      {S.resettable && <p className="devline"><span className="chip">개발용</span> <button className="btn xs ghost" onClick={() => void openReset()} title="예시 봇만 처음 데이터로 되돌립니다(다른 봇은 남습니다)">예시 봇을 처음 데이터로 되돌리기</button></p>}
     </div>
   );
 }
@@ -93,7 +94,7 @@ function HomePage() {
   const examples = bot.intents.reduce((a, i) => a + i.examples.length, 0), pending = untrainedCount(bot.intents);
   return (
     <div className="pg">
-      <PageHead title={bot.name} desc={<>{bot.desc || '설명 없음'} · 채널 {bot.channels.join(', ')}</>}>
+      <PageHead title={bot.name} desc={<>{bot.desc || '설명 없음'} · 채널 {bot.channels.map(channelLabel).join(', ')}</>}>
         <button className="btn" onClick={() => go('flows')}>시나리오 목록</button>
         <button className="btn pri" onClick={() => { go('flows'); openNewFlow(); }}><Icon name="plus" size={16} />새 시나리오</button>
       </PageHead>
