@@ -13,6 +13,7 @@ import Editor from './editor/Editor';
 import { Icon } from './icons';
 import LoginPage from './LoginPage';
 import Modals from './Modals';
+import VersionModal from './VersionModal';
 import { Page } from './pages';
 import RefsTab from './RefsTab';
 import Toast from './Toast';
@@ -125,6 +126,7 @@ export default function Studio() {
         </main>
       </div>
       <Modals />
+      <VersionModal />
       <Toast />
       <CommandPalette menus={NAV} hasBot={inBot} />
       {inBot && <BotTestWindow />}

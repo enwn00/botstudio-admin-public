@@ -1,0 +1,23 @@
+/* 공개 판 비교 창(VersionModal) — 왼쪽 판 목록, 오른쪽 차이 */
+.vd-body { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; max-height: 62vh; }
+.vd-vers { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; padding-right: 4px; }
+.vd-ver { display: grid; gap: 2px; text-align: left; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); color: var(--ink); cursor: pointer; font: inherit; }
+.vd-ver.on { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand) inset; }
+.vd-ver:disabled { opacity: .55; cursor: not-allowed; }
+.vd-ver small, .vd-memo { color: var(--ink-2); font-size: 12px; }
+.vd-memo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vd-main { overflow-y: auto; display: grid; gap: 12px; align-content: start; }
+.vd-head { margin: 0; font-size: 14px; }
+.vd-sec h3 { margin: 4px 0 6px; font-size: 13.5px; }
+.vd-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13.5px; }
+.vd-fields { margin-top: 4px; font-size: 12.5px; }
+.vd-fields th { white-space: nowrap; color: var(--ink-2); font-weight: 500; }
+.vd-before { text-decoration: line-through; color: var(--ink-2); word-break: break-all; }
+.vd-after { word-break: break-all; }
+.vd-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+.vd-confirm p { flex: 1 1 260px; margin: 0; font-size: 13.5px; }
+@media (max-width: 720px) { .vd-body { grid-template-columns: 1fr; max-height: none; } .vd-vers { flex-direction: row; overflow-x: auto; } .vd-ver { min-width: 140px; } }
+.vd-ver .chip { justify-self: start; }
+.vd-fields { width: 100%; table-layout: fixed; }
+.vd-fields th { width: 88px; }
+.vd-fields td[aria-hidden] { width: 18px; text-align: center; }

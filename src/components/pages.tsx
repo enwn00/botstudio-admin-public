@@ -12,6 +12,7 @@ import type { ViewMessage } from '@/lib/preview';
 import { CX, askDeleteContext, cancelDeleteContext, contextUsage, deleteContext, loadContextUsage } from '@/lib/contextsEdit';
 import { SYS_VARS, botVarUsage, errCount, isRegistered, moduleUsers, warnCount } from '@/lib/rules';
 import { ED, S, curBot, emit } from '@/lib/store';
+import { openVersions } from '@/lib/versions';
 import type { ApiTool, Flow } from '@/lib/types';
 import { eulreul } from '@/lib/josa';
 import { Icon } from './icons';
@@ -483,7 +484,7 @@ function ReleasePage() {
                 <td>{f.live ? <>v{f.live.ver} <small>{f.live.at}</small></> : <small>없음</small>}</td>
                 <td><span className="rowline">{changed ? <span className="chip brand">v{f.live ? f.live.ver + 1 : 1}</span> : <small>운영과 같음</small>}{f.dirty && <span className="chip warn">저장 안 됨</span>}</span></td>
                 <td className="num">{e ? <span className="tag-err">{e}</span> : '0'}</td>
-                <td className="num" style={{ whiteSpace: 'nowrap' }}><button className="btn xs" onClick={() => go('editor', f.id)}>열기</button> <button className="btn xs pri" disabled={!changed} title={changed ? undefined : '운영 중인 버전과 같아 공개할 것이 없습니다'} onClick={() => { S.modal = { kind: 'publish', flow: f.id, memo: '' }; emit(); }}>공개</button></td>
+                <td className="num" style={{ whiteSpace: 'nowrap' }}><button className="btn xs" onClick={() => go('editor', f.id)}>열기</button> <button className="btn xs" disabled={!f.live} title={f.live ? '공개한 판과 지금 초안을 견줍니다' : '아직 공개한 판이 없습니다'} onClick={() => void openVersions(f.id)}>판 비교</button> <button className="btn xs pri" disabled={!changed} title={changed ? undefined : '운영 중인 버전과 같아 공개할 것이 없습니다'} onClick={() => { S.modal = { kind: 'publish', flow: f.id, memo: '' }; emit(); }}>공개</button></td>
               </tr>
             );
           })}

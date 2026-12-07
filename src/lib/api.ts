@@ -76,6 +76,9 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 /** 등록 변수 하나의 쓰임 — where 는 쓰는 곳(예: 「흐름 회의실 예약」) */
 export interface ContextUsage { name: string; used: boolean; where: string[] }
 
+/** 시나리오의 공개 판 하나(공개 판 비교 창) */
+export interface FlowVersion { ver: number; at: string; memo: string; live: boolean; hasGraph: boolean }
+
 export const api = {
   /** 지금 누구로 들어와 있는지와, 로그인이 필요한 곳인지(읽기 전용 데모는 필요 없다) */
   me: () => request<{ user: AdminUser | null; loginRequired: boolean }>('GET', '/auth/me'),
@@ -97,6 +100,11 @@ export const api = {
   deleteContext: (botId: string, name: string) => request<{ contexts: ContextDef[] }>('DELETE', `/bots/${botId}/contexts/${encodeURIComponent(name)}`),
   deleteFlow: (botId: string, flowId: string) => request<{ deleted: string }>('DELETE', `/bots/${botId}/flows/${flowId}`),
   publishFlow: (botId: string, flowId: string, body: { graph: Graph; memo: string }) => request<{ flow: ApiFlow; publish: PublishHistory }>('POST', `/bots/${botId}/flows/${flowId}/publish`, body),
+  /** 공개 판 — 새 판부터. hasGraph 가 false 면(판을 남기기 전에 공개) 견주거나 되돌리지 못한다 */
+  flowVersions: (botId: string, flowId: string) => request<FlowVersion[]>('GET', `/bots/${botId}/flows/${flowId}/versions`),
+  flowVersion: (botId: string, flowId: string, ver: number) => request<{ ver: number; graph: Graph }>('GET', `/bots/${botId}/flows/${flowId}/versions/${ver}`),
+  /** 이전 판을 초안으로 — 운영 버전은 그대로, 다시 공개해야 나간다 */
+  restoreFlowVersion: (botId: string, flowId: string, ver: number) => request<ApiFlow>('POST', `/bots/${botId}/flows/${flowId}/versions/${ver}/restore`),
   /** 되돌리면 다시 넣을 예시 봇(now 는 지금 이름 · 지웠으면 null)과 그대로 남는 봇 */
   resetPlan: () => request<{ examples: { id: string; name: string; now: string | null }[]; kept: { id: string; name: string }[] }>('GET', '/demo/reset'),
   resetDemo: () => request<{ reset: string[]; kept: number }>('POST', '/demo/reset'),
@@ -134,6 +142,9 @@ export const api = {
 };
 
 type PreviewFlow = Pick<Flow, 'id' | 'name' | 'kind' | 'active' | 'graph'>;
+
+/** 서버가 준 판 그래프를 화면 모양으로(빠진 칸 채우기) */
+export const normalizeFlowGraph = (g: Graph): Graph => normalizeGraph(g);
 
 export function toClientFlow(f: ApiFlow): Flow {
   const graph = normalizeGraph(f.graph);
