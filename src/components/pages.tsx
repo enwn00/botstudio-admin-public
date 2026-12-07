@@ -1,13 +1,13 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { addExample, archiveFlow, copyFlow, deleteFlow, go, registerAllContexts, openReset, registerContext, runEval, saveTools, switchBot, toggleFlow, untrainedCount } from '@/lib/actions';
+import { addExample, archiveFlow, copyFlow, deleteFlow, go, guardDoc, registerAllContexts, openReset, registerContext, runEval, saveTools, switchBot, toggleFlow, untrainedCount } from '@/lib/actions';
 import { BASIC_PARTS, PARTS, SAMPLE_TOOLS, toolPart } from '@/lib/catalog';
 import { gkey, startIntent, startOf, versionLabel } from '@/lib/graph';
 import { CONV, OUTCOME_LABEL, conversationStats, conversations, loadConversations, openConversation, shortTime } from '@/lib/conversations';
-import { KNOW, closeDoc, deleteDoc, draftChanged, hasUnsavedDraft, knowledgeDocs, openDoc, openedDoc, probe, probeMode, publishDoc, saveDoc, uploadDoc } from '@/lib/knowledge';
+import { KNOW, closeDoc, deleteDoc, draftChanged, knowledgeDocs, openDoc, openedDoc, probe, probeMode, publishDoc, saveDoc, uploadDoc } from '@/lib/knowledge';
 import { KIND_NAME, KIND_WHEN, isBasicFlow, isModule, kindLabel, kindTone } from '@/lib/labels';
-import { chatUrl } from '@/lib/links';
+import { LIVE_CHANNELS, channelLabel, chatUrl } from '@/lib/links';
 import type { ViewMessage } from '@/lib/preview';
 import { CX, askDeleteContext, cancelDeleteContext, contextUsage, deleteContext, loadContextUsage } from '@/lib/contextsEdit';
 import { SYS_VARS, botVarUsage, errCount, isRegistered, moduleUsers, warnCount } from '@/lib/rules';
@@ -52,7 +52,6 @@ function BotsPage() {
   return (
     <div className="pg">
       <PageHead title="봇 목록" inBot={false} desc="봇을 고르면 그 봇의 홈으로 들어갑니다. 시나리오 · 인텐트 · 변수 · 스킨은 봇마다 따로 있습니다.">
-        {S.resettable && <button className="btn ghost" onClick={() => void openReset()} title="개발용 — 예시 봇을 처음 데이터로 되돌립니다(다른 봇은 남습니다)">처음 데이터로 되돌리기</button>}
         <button className="btn pri" onClick={openNewBot}><Icon name="plus" size={16} />새 봇 만들기</button>
       </PageHead>
       <p className="count">총 <b>{S.bots.length}</b>개</p>
@@ -62,7 +61,7 @@ function BotsPage() {
           return (
             <div key={b.id} className="botcard">
               <header><div><h3>{b.name}</h3><p>{b.desc || '설명 없음'}</p></div>{b.id === S.botId && <span className="chip brand">지금 봇</span>}</header>
-              <div className="meta">{b.channels.map((c) => <span key={c} className="chip">{c}</span>)}</div>
+              <div className="meta">{b.channels.map((c) => <span key={c} className={'chip' + (LIVE_CHANNELS.includes(c) ? '' : ' dim')} title={LIVE_CHANNELS.includes(c) ? undefined : '봇에 적어 둔 채널입니다. 지금은 웹 채팅만 연동되어 있습니다'}>{channelLabel(c)}</span>)}</div>
               <p>시나리오 {b.flows.length}개 · 공개 {live}개{errs > 0 && <> · <span className="tag-err">오류 {errs}건</span></>}</p>
               <div className="acts">
                 <button className="btn pri" onClick={() => { switchBot(b.id); go('home'); }}>열기</button>
@@ -74,6 +73,8 @@ function BotsPage() {
         })}
         <button className="botcard add" onClick={openNewBot}><Icon name="plus" size={22} />새 봇 만들기</button>
       </div>
+      {/* 로컬 개발 환경에서만 — 운영자가 쓰는 단추가 아니라서 목록 아래 작게 둔다 */}
+      {S.resettable && <p className="devline"><span className="chip">개발용</span> <button className="btn xs ghost" onClick={() => void openReset()} title="예시 봇만 처음 데이터로 되돌립니다(다른 봇은 남습니다)">예시 봇을 처음 데이터로 되돌리기</button></p>}
     </div>
   );
 }
@@ -93,7 +94,7 @@ function HomePage() {
   const examples = bot.intents.reduce((a, i) => a + i.examples.length, 0), pending = untrainedCount(bot.intents);
   return (
     <div className="pg">
-      <PageHead title={bot.name} desc={<>{bot.desc || '설명 없음'} · 채널 {bot.channels.join(', ')}</>}>
+      <PageHead title={bot.name} desc={<>{bot.desc || '설명 없음'} · 채널 {bot.channels.map(channelLabel).join(', ')}</>}>
         <button className="btn" onClick={() => go('flows')}>시나리오 목록</button>
         <button className="btn pri" onClick={() => { go('flows'); openNewFlow(); }}><Icon name="plus" size={16} />새 시나리오</button>
       </PageHead>
@@ -384,7 +385,7 @@ function KnowledgePage() {
       <PageHead title="지식(문서)" group="만들기" desc={<>시나리오가 받지 못한 질문과 시나리오 중간의 질문은 여기의 <b>공개된 문서</b>에서 근거를 찾아 답합니다(「{KIND_NAME['폴백']}」 흐름의 문서 검색 노드). 낱말과 뜻으로 함께 찾고, 언어 모델이 찾은 조각만으로 답하며 근거를 붙입니다. 근거가 약하거나 답에 인용이 없으면 답하지 않습니다.</>}>
         <input ref={fileRef} type="file" accept=".md,.txt,text/markdown,text/plain" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void uploadDoc(f); }} />
         <button className="btn" disabled={KNOW.busy} onClick={() => fileRef.current?.click()} title=".md · .txt 파일(UTF-8, 200KB 까지)">파일 올리기</button>
-        <button className="btn pri" disabled={KNOW.busy} onClick={() => { if (leaveDraftOk()) openDoc('+'); }}><Icon name="plus" size={16} />새 문서</button>
+        <button className="btn pri" disabled={KNOW.busy} onClick={() => guardDoc(() => openDoc('+'))}><Icon name="plus" size={16} />새 문서</button>
       </PageHead>
       <div className="grid2">
         <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
@@ -396,7 +397,7 @@ function KnowledgePage() {
                 <thead><tr><th>문서</th><th className="num">조각</th><th>상태</th><th>수정</th></tr></thead>
                 <tbody>{docs.map((d) => (
                   <tr key={d.id} className={d.id === open ? 'on' : ''}>
-                    <td><button className="linkbtn" onClick={() => { if (d.id === KNOW.open || leaveDraftOk()) openDoc(d.id); }}><b>{d.title}</b></button><br /><small className="mono">{d.id}</small></td>
+                    <td><button className="linkbtn" onClick={() => { if (d.id !== KNOW.open) guardDoc(() => openDoc(d.id)); }}><b>{d.title}</b></button><br /><small className="mono">{d.id}</small></td>
                     <td className="num">{d.live ? d.live.chunks : d.chunks}</td>
                     <td>{d.live ? <span className="chip ok">공개 v{d.live.ver}</span> : <span className="chip">공개 전</span>}{d.live && d.dirty && <> <span className="chip warn">고친 초안 있음</span></>}</td>
                     <td><small>{d.updated}</small></td>
@@ -413,9 +414,9 @@ function KnowledgePage() {
               <label className="f">본문(마크다운)<textarea className="ctl mono" rows={16} value={KNOW.draft.body} onChange={(e) => { KNOW.draft.body = e.target.value; emit(); }} /></label>
               <p className="help">#, ##, ### 제목마다 한 조각이 되고, 근거는 「{KNOW.draft.title || '제목'} › 소제목」으로 보입니다. 저장한 초안은 테스트 탭과 검색 시험에서 바로 쓰이고, 고객에게는 [공개]해야 나갑니다.</p>
               <div className="rowline">
-                <button className="btn" disabled={KNOW.busy || !draftChanged()} onClick={() => void saveDoc()}>저장</button>
-                <button className="btn pri" disabled={KNOW.busy || (!!doc?.live && !doc.dirty && !draftChanged())} onClick={() => void publishDoc()}>{KNOW.busy ? '처리 중…' : '공개'}</button>
-                <button className="btn ghost" onClick={() => { if (leaveDraftOk()) closeDoc(); }}>닫기</button>
+                <button className="btn" disabled={KNOW.busy || !draftChanged()} title={!KNOW.busy && !draftChanged() ? '바뀐 것이 없습니다' : undefined} onClick={() => void saveDoc()}>저장</button>
+                <button className="btn pri" disabled={KNOW.busy || (!!doc?.live && !doc.dirty && !draftChanged())} title={!KNOW.busy && !!doc?.live && !doc.dirty && !draftChanged() ? '공개본과 같아 공개할 것이 없습니다' : undefined} onClick={() => void publishDoc()}>{KNOW.busy ? '처리 중…' : '공개'}</button>
+                <button className="btn ghost" onClick={() => guardDoc(closeDoc)}>닫기</button>
                 <span className="sp" />
                 {open !== '+' && <button className="btn danger" disabled={KNOW.busy} onClick={() => { if (deleteDocOk()) void deleteDoc(); }}>지우기</button>}
               </div>
@@ -469,7 +470,7 @@ function ReleasePage() {
   const rate = res && res.length ? Math.round((res.filter((x) => x.ok).length / res.length) * 100) : null;
   return (
     <div className="pg">
-      <PageHead title="테스트 · 배포" group="분석" desc={<>시나리오는 <b>초안</b>을 고치고, 검사와 평가를 통과하면 <b>공개</b>해 운영 버전이 됩니다. 초안을 고쳐도 운영 중인 버전은 그대로입니다.</>} />
+      <PageHead title="테스트 · 배포" group="운영" desc={<>시나리오는 <b>초안</b>을 고치고, 검사와 평가를 통과하면 <b>공개</b>해 운영 버전이 됩니다. 초안을 고쳐도 운영 중인 버전은 그대로입니다.</>} />
       <ReleaseLine />
       <div className="table-wrap"><table className="out">
         <thead><tr><th>시나리오</th><th>운영</th><th>초안</th><th className="num">오류</th><th /></tr></thead>
@@ -482,7 +483,7 @@ function ReleasePage() {
                 <td>{f.live ? <>v{f.live.ver} <small>{f.live.at}</small></> : <small>없음</small>}</td>
                 <td><span className="rowline">{changed ? <span className="chip brand">v{f.live ? f.live.ver + 1 : 1}</span> : <small>운영과 같음</small>}{f.dirty && <span className="chip warn">저장 안 됨</span>}</span></td>
                 <td className="num">{e ? <span className="tag-err">{e}</span> : '0'}</td>
-                <td className="num" style={{ whiteSpace: 'nowrap' }}><button className="btn xs" onClick={() => go('editor', f.id)}>열기</button> <button className="btn xs pri" disabled={!changed} onClick={() => { S.modal = { kind: 'publish', flow: f.id, memo: '' }; emit(); }}>공개</button></td>
+                <td className="num" style={{ whiteSpace: 'nowrap' }}><button className="btn xs" onClick={() => go('editor', f.id)}>열기</button> <button className="btn xs pri" disabled={!changed} title={changed ? undefined : '운영 중인 버전과 같아 공개할 것이 없습니다'} onClick={() => { S.modal = { kind: 'publish', flow: f.id, memo: '' }; emit(); }}>공개</button></td>
               </tr>
             );
           })}
@@ -492,7 +493,7 @@ function ReleasePage() {
         <div className="card">
           <h3>평가 세트 <span className="chip">{bot.evals.length}문장</span>{rate !== null && <span className={'chip ' + (rate >= 90 ? 'ok' : 'warn')}>정답률 {rate}%</span>}</h3>
           <p>고객 문장이 기대한 곳(인텐트 · 문서 · 상담사 · 근거 없음)으로 가는지 봅니다. 공개 조건: 오류 0건, 정답률 90% 이상.</p>
-          <div><button className="btn pri" onClick={() => void runEval().then((ok) => { if (ok) { S.toast = { text: '평가를 돌렸습니다', key: Date.now() }; emit(); } })}>평가 실행</button></div>
+          <div className="rowline"><button className="btn pri" disabled={!bot.evals.length} title={bot.evals.length ? undefined : '평가 문장이 없어 돌릴 것이 없습니다'} onClick={() => void runEval().then((ok) => { if (ok) { S.toast = { text: '평가를 돌렸습니다', key: Date.now() }; emit(); } })}>평가 실행</button>{!bot.evals.length && <small className="help">평가 문장을 먼저 넣으세요.</small>}</div>
           {res && (
             <table className="out"><thead><tr><th>문장</th><th>기대</th><th>결과</th></tr></thead><tbody>
               {res.map((x) => (
@@ -503,15 +504,13 @@ function ReleasePage() {
         </div>
         <div className="card">
           <h3>공개 이력</h3>
-          {bot.history.length ? <ul>{bot.history.map((h, i) => <li key={i}><b>{h.flow} v{h.ver}</b> · {h.at}<br />{h.memo || '메모 없음'}</li>)}</ul> : <p>공개 이력이 없습니다.</p>}
+          {bot.history.length ? <ul>{bot.history.map((h, i) => <li key={i}><b>{h.flow} v{h.ver}</b> · {h.at}<br />{h.memo || '메모 없음'}</li>)}</ul> : bot.flows.some((f) => f.live) ? <p>이 화면에서 공개한 이력이 없습니다. 운영 중인 시나리오 {bot.flows.filter((f) => f.live).length}개는 처음 데이터로 들어온 공개본입니다.</p> : <p>공개 이력이 없습니다.</p>}
         </div>
       </div>
     </div>
   );
 }
 
-/** 고치던 문서를 닫아도 되는가 — 저장하지 않은 내용이 있으면 묻는다 */
-const leaveDraftOk = () => !hasUnsavedDraft() || window.confirm('저장하지 않은 내용이 있습니다. 버리고 닫을까요?');
 /** 문서를 지워도 되는가 — 공개된 문서는 고객 답의 근거에서도 사라지므로 그렇게 알리고 묻는다 */
 const deleteDocOk = () => {
   const doc = openedDoc();
@@ -626,7 +625,7 @@ function LogsPage() {
   const detail = CONV.detail;
   return (
     <div className="pg">
-      <PageHead title="대화 기록" group="분석" desc="고객과 실제로 나눈 대화입니다. 어느 시나리오를 지나갔고 어떻게 끝났는지 보여 줍니다.">
+      <PageHead title="대화 기록" group="운영" desc="고객과 실제로 나눈 대화입니다. 어느 시나리오를 지나갔고 어떻게 끝났는지 보여 줍니다.">
         <button className="btn" disabled={loading} onClick={() => void loadConversations()}>{loading ? '불러오는 중…' : '새로 고침'}</button>
       </PageHead>
       <p className="help">대화 실행 서비스가 가진 대화 가운데 고객이 한 번이라도 입력한 것을 최근 순으로 50개까지 보여 줍니다. 휴대폰 번호 · 사업자등록번호는 가려서 저장되고, 고객이 직접 친 문장은 그대로 보입니다. 오래된 대화는 설정한 시간이 지나면 지워집니다.</p>

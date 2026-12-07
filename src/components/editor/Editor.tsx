@@ -4,7 +4,7 @@ import { Fragment, useEffect } from 'react';
 import { addNodeAtCenter, applyRename, deleteSel, dismissRename, go, markDirty, redo, saveFlow, undo, layout } from '@/lib/actions';
 import { currentRename, resetRenameTrack } from '@/lib/renameRefs';
 import { PALETTE, TYPES } from '@/lib/catalog';
-import { versionLabel } from '@/lib/graph';
+import { gkey, versionLabel } from '@/lib/graph';
 import { kindLabel, kindTone } from '@/lib/labels';
 import { errCount, warnCount } from '@/lib/rules';
 import { ED, S, curBot, curFlow, emit, type RightTab } from '@/lib/store';
@@ -48,6 +48,8 @@ export default function Editor() {
   const v = versionLabel(f), e = errCount(f, bot), w = warnCount(f, bot);
   const rename = currentRename(f, bot);
   const tab = (t: RightTab) => { ED.tab = t; emit(); };
+  // 운영 중인 버전과 그래프가 같고 저장 안 한 변경도 없으면 공개할 것이 없다
+  const same = !!f.live && !f.dirty && gkey(f.graph) === gkey(f.live.graph);
   const tabs: [RightTab, React.ReactNode][] = [['props', '설정'], ['test', '테스트'], ['problems', <Fragment key="problems">문제{e > 0 && <span className="chip err">{e}</span>}</Fragment>], ['vars', '변수'], ['ai', <span key="ai" className="chip new">AI</span>]];
 
   return (
@@ -60,14 +62,14 @@ export default function Editor() {
         </div>
         <span><span className={'chip ' + v.tone}>{v.text}</span> {f.dirty ? <span className="chip warn">저장 안 됨</span> : <span className="chip">저장됨</span>} <button className={'btn xs' + (e ? ' danger' : '')} onClick={() => tab('problems')}>오류 {e} · 확인 {w}</button></span>
         <span className="sp" />
-        <button className="btn sm" onClick={undo} title="되돌리기 (⌘/Ctrl+Z)" aria-label="되돌리기">↶</button>
-        <button className="btn sm" onClick={redo} title="다시 하기 (⇧⌘/Ctrl+Z)" aria-label="다시 하기">↷</button>
+        <button className="btn sm" onClick={undo} disabled={!ED.undo.length} title={ED.undo.length ? '되돌리기 (⌘/Ctrl+Z)' : '되돌릴 것이 없습니다'} aria-label="되돌리기">↶</button>
+        <button className="btn sm" onClick={redo} disabled={!ED.redo.length} title={ED.redo.length ? '다시 하기 (⇧⌘/Ctrl+Z)' : '다시 할 것이 없습니다'} aria-label="다시 하기">↷</button>
         <button className="btn sm" onClick={() => void layout()} disabled={ED.layoutBusy} aria-busy={ED.layoutBusy}>{ED.layoutBusy ? '정렬 중…' : '자동 정렬'}</button>
         <button className="btn sm mark" onClick={() => tab('ai')} title="문장으로 시나리오를 만들거나 고칩니다">말로 만들기</button>
         <button className="btn sm" onClick={() => { S.modal = { kind: 'export' }; emit(); }} title="이 시나리오를 JSON으로 내보냅니다">내보내기</button>
         <button className="btn sm" onClick={() => tab('test')}>테스트</button>
-        <button className="btn sm" onClick={() => void saveFlow()} disabled={S.saving}>{S.saving ? '저장 중…' : '저장'}</button>
-        <button className="btn sm pri" onClick={() => { S.modal = { kind: 'publish', flow: f.id, memo: '' }; emit(); }}>공개</button>
+        <button className="btn sm" onClick={() => void saveFlow()} disabled={S.saving || !f.dirty} title={f.dirty ? undefined : '저장된 그대로라 저장할 것이 없습니다'}>{S.saving ? '저장 중…' : '저장'}</button>
+        <button className="btn sm pri" disabled={same} title={same ? '운영 중인 버전과 같아 공개할 것이 없습니다' : '이 시나리오를 공개합니다'} onClick={() => { S.modal = { kind: 'publish', flow: f.id, memo: '' }; emit(); }}>공개</button>
       </div>
       <BotTestBar />
       {rename && (

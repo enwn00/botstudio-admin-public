@@ -9,7 +9,7 @@ import { curBot } from '@/lib/store';
  */
 export function PageHead({ title, group, inBot = true, desc, children }: {
   title: React.ReactNode;
-  /** 왼쪽 메뉴의 묶음 이름(만들기 · 언어 이해 · 분석 · 챗봇 화면) */
+  /** 왼쪽 메뉴의 묶음 이름(만들기 · 언어 이해 · 운영 · 챗봇 화면) */
   group?: string;
   /** 봇 안의 화면인지 — 봇 목록처럼 봇 밖의 화면은 false */
   inBot?: boolean;
@@ -18,6 +18,8 @@ export function PageHead({ title, group, inBot = true, desc, children }: {
   children?: React.ReactNode;
 }) {
   const bot = inBot ? curBot() : undefined;
+  // 이동 경로의 끝은 지금 화면 이름 — 봇 홈은 제목이 봇 이름이라 「홈」으로 쓴다
+  const here = typeof title === 'string' ? (bot && title === bot.name ? '홈' : title) : undefined;
   return (
     <header className="ph">
       <div className="ph-top">
@@ -26,7 +28,8 @@ export function PageHead({ title, group, inBot = true, desc, children }: {
           <nav className="crumbs" aria-label="지금 위치">
             <button type="button" onClick={() => go('bots')}>챗봇 관리</button>
             {bot && <><i>›</i><button type="button" onClick={() => go('home')}>{bot.name}</button></>}
-            {group && <><i>›</i><span>{group}</span></>}
+            {group && <><i>›</i><span className="grp">{group}</span></>}
+            {here && <><i>›</i><span aria-current="page">{here}</span></>}
           </nav>
         </div>
         {children && <div className="ph-act">{children}</div>}

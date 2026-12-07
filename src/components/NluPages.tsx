@@ -46,7 +46,7 @@ export function IntentsPage() {
       <PageHead title="인텐트" group="언어 이해" desc="고객이 하려는 일입니다. 고객 말이 예시 문장과 얼마나 닮았는지로 인텐트를 고르고, 연결된 시나리오를 시작합니다. 새로 넣은 예시는 [학습]을 눌러야 반영됩니다.">
         {bot.nlu.trainedAt && <span className="help">마지막 학습 {bot.nlu.trainedAt}</span>}
         <button className="btn" onClick={() => setAdding(true)}><Icon name="plus" size={16} />인텐트 추가</button>
-        <button className={'btn' + (pending ? ' pri' : '')} onClick={() => void trainBot()} disabled={S.saving}>{S.saving ? '학습 중…' : pending ? `학습 (${pending})` : '학습'}</button>
+        <button className={'btn' + (pending ? ' pri' : '')} onClick={() => void trainBot()} disabled={S.saving || !bot.intents.length} title={bot.intents.length ? undefined : '인텐트가 없어 학습할 것이 없습니다 — [인텐트 추가]부터 하세요'}>{S.saving ? '학습 중…' : pending ? `학습 (${pending})` : '학습'}</button>
       </PageHead>
 
       {pending > 0 && <div className="notice warn"><Icon name="alert" /><span><b>학습 전 예시가 {pending}개 있습니다.</b> [학습]을 눌러야 테스트와 챗봇 페이지에 반영됩니다.</span></div>}
@@ -116,7 +116,7 @@ function IntentDetail({ bot, intent }: { bot: Bot; intent: Intent }) {
       <label className="f">설명
         <span className="rowline" style={{ flexWrap: 'nowrap' }}>
           <input className="ctl" value={desc} maxLength={200} onChange={(e) => setDesc(e.target.value)} />
-          <button className="btn sm" disabled={desc === intent.desc} onClick={() => void updateIntent(intent.name, { desc }, '설명을 저장했습니다')}>저장</button>
+          <button className="btn sm" disabled={desc === intent.desc} title={desc === intent.desc ? '바뀐 것이 없습니다' : undefined} onClick={() => void updateIntent(intent.name, { desc }, '설명을 저장했습니다')}>저장</button>
         </span>
       </label>
 
@@ -156,7 +156,7 @@ function IntentDetail({ bot, intent }: { bot: Bot; intent: Intent }) {
         <>
           {flow && <p className="help">시나리오 「{flow.name}」이 {flow.live ? '꺼져 있어' : '아직 공개 전이라'}, 고객에게는 이 간편 답변이 나갑니다. 시나리오를 공개하고 켜면 시나리오가 대신 시작됩니다.</p>}
           <textarea className="ctl" rows={3} value={answer} maxLength={500} placeholder="비워 두면 답하지 않고 「못 알아들었을 때」 흐름으로 갑니다" onChange={(e) => setAnswer(e.target.value)} aria-label="간편 답변" />
-          <div><button className="btn sm" disabled={answer === intent.answer} onClick={() => void updateIntent(intent.name, { answer }, '간편 답변을 저장했습니다')}>저장</button></div>
+          <div><button className="btn sm" disabled={answer === intent.answer} title={answer === intent.answer ? '바뀐 것이 없습니다' : undefined} onClick={() => void updateIntent(intent.name, { answer }, '간편 답변을 저장했습니다')}>저장</button></div>
         </>
       )}
     </div>
@@ -228,7 +228,7 @@ function Thresholds({ bot }: { bot: Bot }) {
         <label className="f">되묻기 기준<input className="ctl" type="number" min={0.05} max={0.95} step={0.05} value={ask} onChange={(e) => setAsk(e.target.value)} /></label>
       </div>
       {!valid && <p className="tag-err" style={{ fontWeight: 500 }}>되묻기 기준은 0보다 크고 확신 기준보다 낮아야 합니다.</p>}
-      <div><button className="btn sm" disabled={!valid || !changed} onClick={() => void saveThresholds(o, a)}>저장</button></div>
+      <div><button className="btn sm" disabled={!valid || !changed} title={!valid ? '값이 올바르지 않습니다' : !changed ? '바뀐 것이 없습니다' : undefined} onClick={() => void saveThresholds(o, a)}>저장</button></div>
     </div>
   );
 }

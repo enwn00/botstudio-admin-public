@@ -425,3 +425,12 @@ mark.ent i { margin-left: 5px; font-style: normal; font-size: 12px; font-weight:
 tr.fm-lit td { background: color-mix(in srgb, var(--ok) 12%, transparent); }
 .linkish { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; text-align: left; }
 .linkish:hover { text-decoration: underline; }
+
+/* 연동이 없는 채널 · 개발용 줄(UIUX 전수조사 A9 · A15) */
+.chip.dim { opacity: .7; border-style: dashed; }
+.devline { margin-top: 24px; color: var(--ink-2); font-size: 13px; }
+
+/* 본문으로 건너뛰기(UIUX 전수조사 A16) — 키보드 포커스가 오면 왼쪽 위에 보인다 */
+.skip { position: absolute; left: 8px; top: -48px; z-index: 100; padding: 8px 12px; border-radius: 8px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+.skip:focus { top: 8px; }
+.amain:focus, .amain h1:focus { outline: none; }

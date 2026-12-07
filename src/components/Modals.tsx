@@ -9,6 +9,7 @@ import { moduleUsers, problems } from '@/lib/rules';
 import { S, curBot, curFlow, emit, flowById, toast, type ModalState } from '@/lib/store';
 import type { Flow, GNode } from '@/lib/types';
 import { ErrLine } from './Chat';
+import { channelLabel } from '@/lib/links';
 
 const close = () => { S.modal = null; emit(); };
 const setM = (patch: Record<string, unknown>) => { if (S.modal) { Object.assign(S.modal, patch); emit(); } };
@@ -27,6 +28,26 @@ function diffOf(f: Flow) {
 
 export default function Modals() {
   const m = S.modal;
+  const box = useRef<HTMLDivElement>(null);
+  const kind = m?.kind;
+  // 창이 열리면 포커스를 창 안으로(입력 칸이 있으면 첫 칸, 아니면 아래 단추 줄의 첫 단추 — 「계속 편집」 · 「취소」), 닫히면 연 단추로 돌려 놓는다
+  useEffect(() => {
+    if (!kind) return;
+    const back = document.activeElement as HTMLElement | null;
+    const el = box.current;
+    const first = el?.querySelector<HTMLElement>('.modal-b input:not([disabled]), .modal-b textarea:not([disabled]), .modal-b select:not([disabled])') ?? el?.querySelector<HTMLElement>('.modal-f button:not([disabled])') ?? el?.querySelector<HTMLElement>('button');
+    first?.focus();
+    return () => { if (back && document.contains(back)) back.focus(); };
+  }, [kind]);
+  /** Tab 은 창 안에서만 돈다 */
+  const trap = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Tab' || !box.current) return;
+    const items = [...box.current.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex="0"]')];
+    if (!items.length) return;
+    const i = items.indexOf(document.activeElement as HTMLElement), last = items.length - 1;
+    if (e.shiftKey && i <= 0) { e.preventDefault(); items[last].focus(); }
+    else if (!e.shiftKey && i === last) { e.preventDefault(); items[0].focus(); }
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && S.modal && !S.modal.busy) { e.stopImmediatePropagation(); close(); } };
     document.addEventListener('keydown', onKey, true);
@@ -38,15 +59,15 @@ export default function Modals() {
   if (m.kind === 'newbot') view = newBot(m);
   else if (m.kind === 'newflow') view = newFlow(m);
   else if (m.kind === 'publish') view = publish(m);
-  else if (m.kind === 'leave') view = leaveView();
+  else if (m.kind === 'leave') view = leaveView(m);
   else if (m.kind === 'export') view = exportView();
   else if (m.kind === 'reset') view = resetView(m);
   if (!view) return null;
 
   return (
     <div className="modal-back" onMouseDown={(e) => { if (e.target === e.currentTarget && !m.busy) close(); }}>
-      <div className={'modal' + (view.wide ? ' wide' : '')} role="dialog" aria-modal="true">
-        <div className="modal-h"><div>{view.head}</div><button className="x" aria-label="닫기" onClick={close}>×</button></div>
+      <div ref={box} className={'modal' + (view.wide ? ' wide' : '')} role="dialog" aria-modal="true" aria-labelledby="modal-title" onKeyDown={trap}>
+        <div className="modal-h"><div id="modal-title">{view.head}</div><button className="x" aria-label="닫기" onClick={close}>×</button></div>
         <div className="modal-b">{view.body}</div>
         {view.foot && <div className="modal-f">{view.foot}</div>}
       </div>
@@ -78,7 +99,7 @@ function newBot(m: NonNullable<ModalState>) {
           <label className="f">설명<input className="ctl" value={m.desc || ''} placeholder="무엇을 도와주는 봇인가요" onChange={(e) => setM({ desc: e.target.value })} /></label>
         </div>
         <div><span className="help" style={{ fontWeight: 600 }}>채널</span>
-          <div className="checks">{['웹 채팅', '카카오톡', 'MS Teams', '콜봇(음성)'].map((c) => <label key={c}><input type="checkbox" checked={ch.includes(c)} onChange={(e) => setM({ ch: e.target.checked ? [...ch, c] : ch.filter((x) => x !== c) })} /> {c}</label>)}</div>
+          <div className="checks">{['웹 채팅', '카카오톡', 'MS Teams', '콜봇(음성)'].map((c) => <label key={c}><input type="checkbox" checked={ch.includes(c)} onChange={(e) => setM({ ch: e.target.checked ? [...ch, c] : ch.filter((x) => x !== c) })} /> {channelLabel(c)}</label>)}</div>
         </div>
         <ErrLine text={m.err} />
       </>
@@ -168,12 +189,14 @@ function publish(m: NonNullable<ModalState>) {
   };
 }
 
-function leaveView() {
-  const f = curFlow();
+/** 저장하지 않은 변경 — 편집기 · 스킨 · 지식 문서가 같은 창을 쓴다 */
+const LEAVE_WHAT: Record<string, string> = { flow: '시나리오', skin: '스킨 · 인트로', doc: '지식 문서' };
+function leaveView(m: NonNullable<ModalState>) {
+  const busy = !!m.busy;
   return {
     head: <><h2>저장하지 않은 변경이 있어요</h2><p>저장하지 않고 나가면 고친 내용이 사라집니다</p></>,
-    body: <p>「{f?.name}」에 저장하지 않은 변경이 있습니다.</p>,
-    foot: <><button className="btn ghost" onClick={close}>계속 편집</button><button className="btn danger" onClick={() => leave(false)}>버리고 나가기</button><button className="btn pri" onClick={() => leave(true)}>저장하고 나가기</button></>,
+    body: <><p>{LEAVE_WHAT[m.what] ?? ''} 「{m.name}」에 저장하지 않은 변경이 있습니다.</p>{m.error && <p className="tag-err" role="alert">{m.error}</p>}</>,
+    foot: <><button className="btn ghost" onClick={close} disabled={busy}>계속 편집</button><button className="btn danger" disabled={busy} onClick={() => void leave(false)}>버리고 나가기</button><button className="btn pri" disabled={busy} aria-busy={busy} onClick={() => void leave(true)}>{busy ? '저장 중…' : '저장하고 나가기'}</button></>,
   };
 }
 

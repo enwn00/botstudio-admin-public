@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect } from 'react';
-import { go, loadBots, settingsDirty, untrainedCount } from '@/lib/actions';
+import { useEffect, useRef } from 'react';
+import { currentPath, go, guardLeave, loadBots, openPath, settingsDirty, untrainedCount } from '@/lib/actions';
+import { hasUnsavedDraft } from '@/lib/knowledge';
 import { noteServedBy } from '@/lib/backend';
 import { AUTH, checkAuth, logout, signedIn } from '@/lib/auth';
 import { chatUrl } from '@/lib/links';
@@ -18,12 +19,19 @@ import Toast from './Toast';
 import { CommandPalette } from './CommandPalette';
 import { BotTestWindow } from './BotTest';
 
+/** 본문으로 — 제목(h1)이 있으면 제목, 없으면(편집기) 본문 영역에 포커스 */
+function focusMain() {
+  const main = document.getElementById('main');
+  const h1 = main?.querySelector<HTMLElement>('h1');
+  if (h1) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); } else main?.focus({ preventScroll: true });
+}
+
 /** 왼쪽 메뉴 — [묶음 이름, [화면, 이름, 아이콘][]] */
 const NAV: [string, [Route, string, string][]][] = [
   ['', [['home', '홈', 'home']]],
   ['만들기', [['flows', '시나리오', 'flow'], ['flowmap', '흐름 지도', 'swap'], ['knowledge', '지식(문서)', 'doc'], ['parts', 'API 도구', 'plug']]],
   ['언어 이해', [['intents', '인텐트', 'intent'], ['entities', '엔터티', 'tag'], ['contexts', '변수', 'variable']]],
-  ['분석', [['logs', '대화 기록', 'log'], ['release', '테스트 · 배포', 'rocket']]],
+  ['운영', [['release', '테스트 · 배포', 'rocket'], ['logs', '대화 기록', 'log']]],
   ['챗봇 화면', [['skin', '스킨 · 인트로', 'palette']]],
 ];
 const THEME_KEY = 'botstudio-admin-theme';
@@ -56,15 +64,35 @@ export default function Studio() {
 
   const ready = !S.loading && !S.loadError, bot = ready ? curBot() : undefined;
   // 저장하지 않은 변경(시나리오 · 스킨)이 있으면 새로 고침 · 탭 닫기 전에 브라우저가 한 번 묻게 한다. 화면 안 이동은 확인 창이 따로 막는다
-  const unsaved = ready && (S.bots.some((b) => b.flows.some((f) => f.dirty)) || settingsDirty());
+  const unsaved = ready && (S.bots.some((b) => b.flows.some((f) => f.dirty)) || settingsDirty() || hasUnsavedDraft());
+  // 주소 ↔ 화면 — 처음 열 때 주소대로 열고, 그 뒤로는 화면이 바뀔 때마다 주소를 쌓는다(뒤로 가기 · 새로 고침 · 링크 공유)
+  const placed = useRef(false);
+  useEffect(() => {
+    if (!ready) return;
+    if (!placed.current) { placed.current = true; openPath(window.location.pathname, true); return; }
+    const want = currentPath();
+    if (want !== window.location.pathname) window.history.pushState(null, '', want);
+  });
+  useEffect(() => {
+    const pop = () => { if (placed.current) openPath(window.location.pathname, false); };
+    window.addEventListener('popstate', pop);
+    return () => window.removeEventListener('popstate', pop);
+  }, []);
   useEffect(() => {
     if (!unsaved) return;
     const ask = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
     window.addEventListener('beforeunload', ask);
     return () => window.removeEventListener('beforeunload', ask);
   }, [unsaved]);
+  // 메뉴(왼쪽 메뉴 · 머리줄)로 화면을 바꾸면 포커스를 새 화면 제목으로 — 키보드로 메뉴를 다시 지나지 않게
+  const lastRoute = useRef(S.route);
+  useEffect(() => {
+    if (lastRoute.current === S.route) return;
+    lastRoute.current = S.route;
+    if (document.activeElement?.closest('.lnb, .gnb')) focusMain();
+  });
   // 봇 목록에서는 전에 고른 봇이 남아 있어도 봇 전용 메뉴 · 단추를 숨김
-  const refs = S.route === 'refs', inBot = !!bot && S.route !== 'bots';
+  const refs = S.route === 'refs', inBot = !!bot && S.route !== 'bots' && !refs;
   const noLnb = S.route === 'editor' || !inBot;
 
   if (!AUTH.checked) return <div className="shell"><div className="loading">불러오는 중…</div><BackendSwitch /></div>;
@@ -72,22 +100,24 @@ export default function Studio() {
 
   return (
     <div className="shell">
+      <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); focusMain(); }}>본문으로 건너뛰기</a>
       <header className="gnb">
         <button type="button" className="logo" onClick={() => go('bots')} title="봇 목록으로"><span className="mk"><Icon name="bot" /></span><span>봇 스튜디오</span></button>
         <span className="sp" />
         {readOnly && <span className="chip warn ro" role="status" title="둘러보기와 테스트 대화는 됩니다. 저장 · 공개 · 삭제는 서버가 받지 않습니다"><Icon name="info" size={14} />읽기 전용 데모<span className="more"> · 저장 · 공개는 되지 않습니다</span></span>}
         <div className="gnb-tools">
           {inBot && bot && <a className="btn sm" href={chatUrl(bot.id)} target="_blank" rel="noreferrer" title="공개된 버전으로 대화하는 고객 화면을 새 창으로 엽니다"><Icon name="external" size={16} /><span className="txt">챗봇 페이지 열기</span></a>}
-          {inBot && <button type="button" className="btn sm pri" onClick={() => go('release')} title="테스트 · 배포 화면에서 공개합니다">공개</button>}
+          {inBot && <button type="button" className="btn sm pri" onClick={() => go('release')} title="테스트 · 배포 화면으로 갑니다 — 시나리오별 공개는 거기서 합니다"><Icon name="rocket" size={16} /><span className="txt">테스트 · 배포</span></button>}
+          <button type="button" className="iconbtn" onClick={() => go('refs')} aria-current={S.route === 'refs' ? 'page' : undefined} aria-label="만든 기준 · 동작 규칙" title="만든 기준 · 동작 규칙(봇과 상관없는 설명 자료)"><Icon name="help" /></button>
           <button type="button" className="iconbtn" onClick={toggleTheme} aria-label="밝게 · 어둡게 바꾸기" title="밝게 · 어둡게 바꾸기"><Icon name="sun" /></button>
           {AUTH.user && <span className="who" title={AUTH.user.email}>{AUTH.user.name}</span>}
-          {AUTH.user && <button type="button" className="btn sm ghost" onClick={() => { if (!unsaved || window.confirm('저장하지 않은 변경이 있습니다. 버리고 로그아웃할까요?')) void logout(); }}>로그아웃</button>}
+          {AUTH.user && <button type="button" className="btn sm ghost" onClick={() => guardLeave(() => void logout())}>로그아웃</button>}
         </div>
       </header>
 
       <div className={'frame' + (noLnb ? ' nolnb' : '')}>
         {bot ? <Lnb /> : <aside className="lnb" />}
-        <main className="amain">
+        <main className="amain" id="main" tabIndex={-1}>
           {refs ? <RefsTab />
             : S.loading ? <div className="loading">불러오는 중…</div>
               : S.loadError ? <div className="loading err"><p>서버에서 봇을 불러오지 못했습니다: {S.loadError}</p><button className="btn" onClick={() => { S.loading = true; void loadBots(); }}>다시 시도</button></div>
@@ -105,6 +135,9 @@ export default function Studio() {
 
 function Lnb() {
   const bot = curBot();
+  // 좁은 화면(768px 이하)에서는 왼쪽 메뉴가 가로 띠가 된다 — 지금 메뉴가 띠 밖에 있으면 보이게 민다
+  const route = S.route;
+  useEffect(() => { document.querySelector<HTMLElement>('.lnb [aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [route]);
   const problems = bot.flows.filter((f) => !f.archived).reduce((a, f) => a + errCount(f, bot), 0), pending = untrainedCount(bot.intents);
   const badge = (k: Route) => {
     if (k === 'flows' && problems > 0) return <span className="chip err cnt" title="공개하기 전에 고쳐야 하는 오류">{problems}</span>;
@@ -129,9 +162,6 @@ function Lnb() {
           ))}
         </div>
       ))}
-      <div className="foot">
-        <button type="button" className="litm" aria-current={S.route === 'refs' ? 'page' : undefined} onClick={() => go('refs')}><Icon name="info" /><span>규칙 · 참고</span></button>
-      </div>
     </aside>
   );
 }

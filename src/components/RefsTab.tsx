@@ -42,7 +42,7 @@ const A = ({ href, children }: { href: string; children: React.ReactNode }) => <
 export default function RefsTab() {
   return (
     <div className="pg">
-    <PageHead title="규칙 · 참고" inBot={false} desc="무엇을 보고 만들었는지, 어떤 규칙으로 동작하는지, 아직 정하지 않은 것을 모아 둔 화면입니다." />
+    <PageHead title="만든 기준 · 동작 규칙" inBot={false} desc="봇 스튜디오를 만든 사람이 남긴 설명 자료입니다 — 무엇을 보고 만들었는지, 어떤 규칙으로 동작하는지, 아직 정하지 않은 것. 봇 설정과는 상관없습니다." />
     <section id="refs">
       <div className="sec">
         <div className="sec-h"><h3>화면별로 참고한 것</h3><p>단비AI는 공개 문서(doc.danbee.ai) 기준, 다른 빌더는 공개 문서·제품 소개 기준입니다</p></div>
