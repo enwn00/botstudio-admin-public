@@ -126,7 +126,10 @@
 .cs .lst-more, .cs .web-btn { border-color: var(--hair); border-radius: 21px; background: var(--card); color: var(--t1); box-shadow: var(--shadow); }
 .cs .lst-carousel .lst-nav { border-color: var(--hair); background: var(--card); box-shadow: var(--shadow); }
 .cs .web-btn.pri { border-color: var(--acc-edge); background: var(--acc); color: var(--acc-ink); box-shadow: none; }
-.cs .web-wrap { --web-fg: var(--t1); --web-sub: var(--t2); --web-line: var(--hair); --web-bg: var(--card); }
+.cs .web-wrap, .cs.web-sheet-back { --web-fg: var(--t1); --web-sub: var(--t2); --web-line: var(--hair); --web-bg: var(--card); }
+/* 전체 화면 시트(body 에 뜬다) — SheetFrame 이 여는 자리의 강조색을 옮기고 .cs 를 붙인다 */
+.cs.web-sheet-back { font-size: var(--fs); }
+.cs .web-sheet .fv-card { box-shadow: none; }
 
 /* 아래쪽 — 입력창 한 층과 맨 아래 안내 한 줄 */
 .cs .dock { padding: 6px 16px calc(12px + env(safe-area-inset-bottom, 0px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; background: transparent; }
