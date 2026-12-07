@@ -1,6 +1,8 @@
 // 그래프 두 개의 차이 — 공개 판 비교 창이 「운영(또는 이전 판) ↔ 초안」을 노드 · 연결 · 설정 단위로 보인다.
 // 노드는 id 로 짝짓는다. 자리(x · y)만 옮긴 것은 바뀐 것으로 치지 않는다(보는 사람에게 뜻이 없으므로).
 import { TYPES } from './catalog';
+import { clearBadge, clearText, setFullText } from './setLines';
+import { clearOf } from './rules';
 import type { GEdge, GNode, Graph } from './types';
 
 export interface FieldChange { key: string; before: string; after: string }
@@ -32,7 +34,14 @@ function fieldChanges(a: GNode, b: GNode): FieldChange[] {
   if (a.title !== b.title) out.push({ key: '이름', before: a.title, after: b.title });
   if (a.type !== b.type) out.push({ key: '종류', before: typeLabel(a), after: typeLabel(b) });
   const ca = (a.cfg ?? {}) as Record<string, unknown>, cb = (b.cfg ?? {}) as Record<string, unknown>;
+  // 값 설정 줄은 칸 하나로 — 옛 모양 { key, value } 와 줄 모양이 같은 내용이면 바뀐 것으로 치지 않는다(4-CTX)
+  const lined = a.type === 'set' && b.type === 'set';
+  if (lined) { const x = setFullText(ca), y = setFullText(cb); if (x !== y) out.push({ key: '값 설정 줄', before: valueText(x, 400), after: valueText(y, 400) }); }
+  // 들어갈 때 비우기(노드 칸, cfg 밖)
+  const clearLine = (n: GNode) => { const s = clearOf(n.clear); return n.clear === undefined ? '' : s ? clearText(s) : clearBadge(n.clear); };
+  if (clearLine(a) !== clearLine(b)) out.push({ key: '들어갈 때 비우기', before: valueText(clearLine(a)), after: valueText(clearLine(b)) });
   for (const key of [...new Set([...Object.keys(ca), ...Object.keys(cb)])].sort()) {
+    if (lined && (key === 'key' || key === 'value' || key === 'lines')) continue;
     const x = JSON.stringify(ca[key] ?? null), y = JSON.stringify(cb[key] ?? null);
     if (x !== y) out.push({ key, before: valueText(ca[key]), after: valueText(cb[key]) });
   }

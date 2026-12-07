@@ -79,8 +79,17 @@ const swapValues = (o: unknown, map: RenameMap) => {
   Object.keys(r).forEach((k) => { if (typeof r[k] === 'string' && map[r[k] as string]) r[k] = map[r[k] as string]; });
 };
 
+/** 비우기(줄 · 들어갈 때 비우기)에 고른 이름 · 남길 이름을 바꾼다 */
+const swapClear = (o: unknown, map: RenameMap) => {
+  if (!o || typeof o !== 'object') return;
+  const r = o as { keys?: unknown; keep?: unknown };
+  if (Array.isArray(r.keys)) r.keys = r.keys.map((k) => (typeof k === 'string' ? map[k] ?? k : k));
+  if (Array.isArray(r.keep)) r.keep = r.keep.map((k) => (typeof k === 'string' ? map[k] ?? k : k));
+};
+
 /** 노드 하나에서 바꿀 이름을 쓰는 곳을 바꾼다 — varsUsed 가 찾는 자리와 같은 곳 */
 export function renameUses(n: GNode, map: RenameMap) {
+  swapClear(n.clear, map);
   const c = n.cfg || {};
   switch (n.type) {
     case 'tool': swapValues(c.inputs, map); break;
@@ -108,6 +117,10 @@ export function renameUses(n: GNode, map: RenameMap) {
       break;
     case 'web': (['url', 'title', 'desc'] as const).forEach((k) => { c[k] = swapTokens(c[k], map); }); break;
     case 'message': case 'end': case 'choice': c.text = swapTokens(c.text, map); break;
-    case 'set': c.value = swapTokens(c.value, map); break;
+    case 'set':
+      // 옛 모양은 값 칸 하나, 새 모양(4-CTX)은 줄마다 — 값 넣기 줄의 {이름}, 비우기 줄의 고른 이름 · 남길 이름
+      if (Array.isArray(c.lines)) c.lines.forEach((l: Record<string, unknown>) => { if (l?.op === 'set') l.value = swapTokens(l.value, map); else swapClear(l, map); });
+      else c.value = swapTokens(c.value, map);
+      break;
   }
 }

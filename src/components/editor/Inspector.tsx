@@ -12,6 +12,8 @@ import { knowledgeDocs } from '@/lib/knowledge';
 import { ancestors, edgeFrom, setEdge, startOf } from '@/lib/graph';
 import { iga } from '@/lib/josa';
 import { OPS_BY_TYPE, allVars, opName, branchSentence, isRegistered, moduleUsers, noValue, type Branch, type CondRow } from '@/lib/rules';
+import { clearChoices } from '@/lib/setLines';
+import { EntryClear, SetLinesEditor } from './SetLines';
 import { ED, curBot, curFlow, emit, selNode, toast } from '@/lib/store';
 import type { Flow, GNode, VarInfo } from '@/lib/types';
 
@@ -80,6 +82,8 @@ export default function Inspector() {
   }
 
   const T = TYPES[n.type], c = n.cfg, vars = allVars(f);
+  /** 비우기에서 고를 수 있는 이름 — 이 봇 변수 목록과 이 흐름이 만드는 값(sys_ 빼고) */
+  const choices = clearChoices([...bot.contexts.map((x) => x.name), ...Object.keys(vars)]);
   let body: React.ReactNode = null;
 
   switch (n.type) {
@@ -284,7 +288,8 @@ export default function Inspector() {
       );
       break;
     case 'set':
-      body = <><label className="f">저장 이름<input className="ctl sm mono" placeholder="예: retry_count" {...text(c.key, (v) => { c.key = v.trim(); })} /></label><label className="f">값 ({'{'}변수{'}'} 사용 가능)<input className="ctl sm" {...text(c.value, (v) => { c.value = v; })} /></label></>;
+      // 줄 목록(4-CTX). 옛 모양 { key, value } 는 한 줄로 보이고, 고치는 순간 줄 모양으로 저장된다
+      body = <SetLinesEditor c={c} choices={choices} />;
       break;
     case 'jump':
       body = (
@@ -330,6 +335,7 @@ export default function Inspector() {
         {n.aiNote && <p className="help" style={{ color: 'var(--new)' }}>AI · {n.aiNote}</p>}
       </div>
       <div className="rsec"><h4>{T.label} 설정</h4>{body}</div>
+      {n.type !== 'start' && <EntryClear n={n} choices={choices} />}
       <div className="rsec">
         <h4>출구 {ports.length > 0 && <span className="help">캔버스에서 점을 끌어도 됩니다</span>}</h4>
         {ports.length ? ports.map((p) => {
