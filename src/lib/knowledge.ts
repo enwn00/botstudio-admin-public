@@ -8,6 +8,8 @@ export interface KnowledgeDoc {
   id: string;
   title: string;
   body: string;
+  /** 서버가 준 판 — 저장할 때 baseRev 로 돌려보낸다 */
+  rev?: string;
   /** 초안을 나눈 조각 수 */
   chunks: number;
   /** 초안이 공개본과 다른가 */
@@ -131,18 +133,17 @@ async function run(work: () => Promise<void>, failText: string) {
 /** [저장] — 초안만 바뀐다(고객에게 나가는 공개본은 그대로) */
 export const saveDoc = (force = false) => run(async () => {
   const botId = S.botId;
-  // 이 화면이 불러온 뒤에 다른 탭 · 다른 사람이 같은 문서를 저장했으면 덮어쓰기 전에 묻는다(서버는 막지 않는다)
+  // 불러온 판을 함께 보내, 그 사이 다른 탭 · 다른 사람이 저장했으면 서버가 409 로 막는다 — 그때는 덮어쓸지 묻는다
   const mine = KNOW.open !== '+' ? (KNOW.docs[botId] ?? []).find((d) => d.id === KNOW.open) : undefined;
-  if (!force && mine) {
-    const remote = await api.knowledge(botId).then((list) => list.find((d) => d.id === mine.id)).catch(() => undefined);
-    if (remote && (remote.title !== mine.title || remote.body !== mine.body)) {
-      S.modal = { kind: 'conflict', what: '지식 문서', name: mine.title, then: () => void saveDoc(true) }; emit();
-      return;
-    }
+  let doc: KnowledgeDoc;
+  try {
+    doc = KNOW.open === '+'
+      ? await api.createKnowledge(botId, KNOW.draft)
+      : await api.saveKnowledge(botId, KNOW.open, { ...KNOW.draft, ...(force || !mine?.rev ? {} : { baseRev: mine.rev }) });
+  } catch (e) {
+    if ((e as { status?: number }).status === 409 && mine) { S.modal = { kind: 'conflict', what: '지식 문서', name: mine.title, then: () => void saveDoc(true) }; emit(); return; }
+    throw e;
   }
-  const doc = KNOW.open === '+'
-    ? await api.createKnowledge(botId, KNOW.draft)
-    : await api.saveKnowledge(botId, KNOW.open, KNOW.draft);
   replaceDoc(botId, doc);
   KNOW.open = doc.id;
   await loadChunks(doc.id);
