@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { go, openLink } from '@/lib/actions';
 import {
   AB, KIND_LABEL, MATERIALS_MAX, PROMPT_MAX, addMaterial, closeAiBuilder, confirmPlan, countsLine, dropMaterial, isLivePlan,
-  evalLine, infoLine, isDone, reportTitle, newConversation, openAiBuilder, openReportFlow, reportFlowLink, sendText, stopRun, toggleAiBuilder, usageLine, type AbEvent, type AbPlan, type AbReport, type AbRun,
+  evalLine, infoLine, isDone, reportTitle, stopLine, newConversation, openAiBuilder, openReportFlow, reportFlowLink, sendText, stopRun, toggleAiBuilder, usageLine, type AbEvent, type AbPlan, type AbReport, type AbRun,
 } from '@/lib/aiBuilder';
 import { S, emit, useStudio } from '@/lib/store';
 import './ai-builder.css';
@@ -88,7 +88,7 @@ function Line({ e, run }: { e: AbEvent; run: AbRun }) {
     case 'plan': return <PlanCard plan={e.plan} live={isLivePlan(run, e.seq)} />;
     case 'tool': return <p className={'ab-tool' + (e.ok ? '' : ' bad')}><span aria-hidden="true">{e.ok ? '✓' : '✕'}</span> {e.line}</p>;
     case 'report': return <ReportCard r={e.report} run={run} />;
-    case 'stopped': return <p className="ab-stop" role="status">{e.stop.message || '멈췄습니다'}{e.stop.reason === 'cancelled' ? ' — 이미 저장한 초안은 남아 있습니다.' : ''}</p>;
+    case 'stopped': return <p className="ab-stop" role="status">{stopLine(e)}</p>;
     default: return null;
   }
 }
