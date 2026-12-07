@@ -123,7 +123,9 @@ export async function runRegression(bot: Bot, t: RegTest): Promise<RegResult> {
   const ranAt = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
   let sid: string | null = null;
   try {
-    const started = await api.previewStart(bot.id, { flows: draftFlows(bot), from: null, toolResults: {}, ...t.start });
+    // 예전에 빈 묶음이 []로 저장된 시험도 돌게 — 미리보기는 vars 를 이름과 값의 묶음으로만 받는다
+    const vars = t.start.vars && !Array.isArray(t.start.vars) ? t.start.vars : {};
+    const started = await api.previewStart(bot.id, { flows: draftFlows(bot), from: null, toolResults: {}, ...t.start, vars });
     sid = started.sessionId;
     let seen = nextSeen(started);
     turns.push(compareTurn(t.steps[0].expect, expectOf(started, 0)));
