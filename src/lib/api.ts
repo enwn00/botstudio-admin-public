@@ -4,6 +4,7 @@ import { clone } from './util';
 import { normalizeGraph } from './graph';
 import type { ConversationDetail, ConversationStats, ConversationSummary } from './conversations';
 import type { KnowledgeChunk, KnowledgeDoc, ProbeResult } from './knowledge';
+import type { AiBuilderStatus, AiMode } from './aiKeys';
 import type { ClassifyResult, PreviewInput, PreviewView, ViewMessage } from './preview';
 import type { BotSettings } from './settings';
 import type { RegStart, RegStep, RegTest } from './regression';
@@ -129,6 +130,9 @@ export const api = {
   /** 말로 만들기 — 언어 모델이 만들고 서버의 공개 검사로 본 초안 그래프(저장하지 않음) */
   aiDraft: (botId: string, body: { prompt: string; tools: unknown[] }) => request<{ name: string; intent: string; graph: Graph; log: [string, string][]; model: string }>('POST', `/bots/${botId}/ai/draft`, body),
   /** 지식 문서 — 초안을 고치고 [공개]하면 조각으로 나뉘어 릴리스에 실린다 */
+  aiBuilderSettings: () => request<AiBuilderStatus>('GET', '/ai-builder/settings'),
+  saveAiBuilderSettings: (patch: { key?: string; mode?: AiMode }) => request<AiBuilderStatus>('PUT', '/ai-builder/settings', patch),
+  deleteAiBuilderKey: () => request<AiBuilderStatus>('DELETE', '/ai-builder/key'),
   knowledge: (botId: string) => request<KnowledgeDoc[]>('GET', `/bots/${botId}/knowledge`),
   createKnowledge: (botId: string, doc: { title: string; body: string }) => request<KnowledgeDoc>('POST', `/bots/${botId}/knowledge`, doc),
   uploadKnowledge: (botId: string, file: File) => { const form = new FormData(); form.append('file', file); return request<KnowledgeDoc>('POST', `/bots/${botId}/knowledge/upload`, form); },

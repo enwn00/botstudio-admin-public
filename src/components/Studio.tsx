@@ -19,6 +19,7 @@ import RefsTab from './RefsTab';
 import Toast from './Toast';
 import { CommandPalette } from './CommandPalette';
 import { BotTestWindow } from './BotTest';
+import AiKeyModal, { AiKeyButton } from './AiKeyModal';
 
 /** 본문으로 — 제목(h1)이 있으면 제목, 없으면(편집기) 본문 영역에 포커스 */
 function focusMain() {
@@ -110,6 +111,7 @@ export default function Studio() {
           {inBot && bot && <a className="btn sm" href={chatUrl(bot.id)} target="_blank" rel="noreferrer" title="공개된 버전으로 대화하는 고객 화면을 새 창으로 엽니다"><Icon name="external" size={16} /><span className="txt">챗봇 페이지 열기</span></a>}
           {inBot && <button type="button" className="btn sm pri" onClick={() => go('release')} title="테스트 · 배포 화면으로 갑니다 — 시나리오별 공개는 거기서 합니다"><Icon name="rocket" size={16} /><span className="txt">테스트 · 배포</span></button>}
           <button type="button" className="iconbtn" onClick={() => go('refs')} aria-current={S.route === 'refs' ? 'page' : undefined} aria-label="만든 기준 · 동작 규칙" title="만든 기준 · 동작 규칙(봇과 상관없는 설명 자료)"><Icon name="help" /></button>
+          <AiKeyButton />
           <button type="button" className="iconbtn" onClick={toggleTheme} aria-label="밝게 · 어둡게 바꾸기" title="밝게 · 어둡게 바꾸기"><Icon name="sun" /></button>
           {AUTH.user && <span className="who" title={AUTH.user.email}>{AUTH.user.name}</span>}
           {AUTH.user && <button type="button" className="btn sm ghost" onClick={() => guardLeave(() => void logout())}>로그아웃</button>}
@@ -127,6 +129,7 @@ export default function Studio() {
       </div>
       <Modals />
       <VersionModal />
+      <AiKeyModal />
       <Toast />
       <CommandPalette menus={NAV} hasBot={inBot} />
       {inBot && <BotTestWindow />}

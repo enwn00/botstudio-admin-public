@@ -1,0 +1,15 @@
+/* AI 봇 만들기 설정 창(AiKeyModal) */
+.aik-body { display: grid; gap: 16px; }
+.aik-now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-card); }
+.aik-now > span { color: var(--ink-2); font-size: 13px; }
+.aik-now p { flex-basis: 100%; margin: 0; }
+.aik-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; border: 0; margin: 0; padding: 0; }
+.aik-modes legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
+.aik-mode { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-card); cursor: pointer; }
+.aik-mode.on { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand) inset; }
+.aik-mode span { display: grid; gap: 2px; }
+.aik-mode small { color: var(--ink-2); font-size: 12px; }
+.aik-key { display: grid; gap: 6px; }
+.aik-key label { font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.aik-key .rowline { display: flex; gap: 8px; flex-wrap: wrap; }
+.aik-key .rowline .ctl { flex: 1 1 240px; min-width: 0; }
