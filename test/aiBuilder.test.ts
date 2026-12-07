@@ -1,7 +1,7 @@
 // AI 봇 만들기 대화 창(lib/aiBuilder.ts) — 진행 줄 붙이기 · 계획 카드 단추 자리 · 수 한 줄.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { countsLine, isLivePlan, mergeEvents, mergeRun, type AbEvent, type AbRun } from '@/lib/aiBuilder';
+import { countsLine, isLivePlan, mergeEvents, mergeRun, reportTitle, type AbEvent, type AbRun } from '@/lib/aiBuilder';
 
 const ev = (seq: number, type: 'assistant' | 'plan' = 'assistant'): AbEvent => (type === 'plan'
   ? { seq, at: '', type, plan: { summary: '', items: [], counts: {} } }
@@ -65,4 +65,11 @@ test('C. 끝 보고를 낸 실행 · 끝난 실행은 「끝남」 — 새 요�
 test('D. 창을 열자마자 모드, 서버가 주면 토큰 상한까지 한 줄로', () => {
   assert.equal(infoLine({ label: '흉내(mock)' }), '지금 모드 · 흉내(mock)');
   assert.equal(infoLine({ label: 'Claude', limits: { maxTokensPerCall: 8000, maxToolRounds: 30, maxTotalTokens: 200000 } }), '지금 모드 · Claude · 토큰 상한 200,000(한 번에 8,000) · 도구 30번');
+});
+
+test('끝 보고 머리 — 멈춘 실행은 「다 만들었습니다」가 아니다', () => {
+  assert.equal(reportTitle({ stop: { reason: 'done', message: '' } }), '다 만들었습니다');
+  assert.equal(reportTitle({ stop: null }), '다 만들었습니다');
+  assert.equal(reportTitle({ stop: { reason: 'cancelled', message: '' } }), '멈췄습니다');
+  assert.equal(reportTitle({ stop: { reason: 'token_limit', message: '' } }), '중간에 멈췄습니다');
 });

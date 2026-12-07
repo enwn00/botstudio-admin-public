@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { go, openLink } from '@/lib/actions';
 import {
   AB, KIND_LABEL, MATERIALS_MAX, PROMPT_MAX, addMaterial, closeAiBuilder, confirmPlan, countsLine, dropMaterial, isLivePlan,
-  evalLine, infoLine, isDone, newConversation, openAiBuilder, openReportFlow, reportFlowLink, sendText, stopRun, toggleAiBuilder, usageLine, type AbEvent, type AbPlan, type AbReport, type AbRun,
+  evalLine, infoLine, isDone, reportTitle, newConversation, openAiBuilder, openReportFlow, reportFlowLink, sendText, stopRun, toggleAiBuilder, usageLine, type AbEvent, type AbPlan, type AbReport, type AbRun,
 } from '@/lib/aiBuilder';
 import { S, emit, useStudio } from '@/lib/store';
 import './ai-builder.css';
@@ -46,8 +46,8 @@ function ReportCard({ r, run }: { r: AbReport; run: AbRun }) {
   const ev = r.evals;
   return (
     <section className="ab-card ab-report" aria-label="끝 보고">
-      <h3>다 만들었습니다</h3>
-      {r.summary && <p>{r.summary}</p>}
+      <h3>{reportTitle(run)}</h3>
+      {r.summary && <p style={{ whiteSpace: 'pre-line' }}>{r.summary}</p>}
       {r.flows.length > 0 && (
         <div><b>시나리오</b><ul>{r.flows.map((f) => { const l = reportFlowLink(f); return <li key={f.key}><InLink href={l.href}>{f.name}</InLink> <span className="chip">{f.liveVersion ? `운영 v${f.liveVersion} · 초안 바뀜` : '초안(아직 공개 안 함)'}</span> <small>— {l.note}</small></li>; })}</ul></div>
       )}
