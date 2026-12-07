@@ -4,7 +4,7 @@ import { Fragment, useEffect } from 'react';
 import { addNodeAtCenter, applyRename, deleteSel, dismissRename, go, markDirty, redo, saveFlow, undo, layout } from '@/lib/actions';
 import { currentRename, resetRenameTrack } from '@/lib/renameRefs';
 import { PALETTE, TYPES } from '@/lib/catalog';
-import { gkey, versionLabel } from '@/lib/graph';
+import { sameAsLive, versionLabel } from '@/lib/graph';
 import { kindLabel, kindTone } from '@/lib/labels';
 import { errCount, warnCount } from '@/lib/rules';
 import { ED, S, curBot, curFlow, emit, type RightTab } from '@/lib/store';
@@ -50,7 +50,7 @@ export default function Editor() {
   const rename = currentRename(f, bot);
   const tab = (t: RightTab) => { ED.tab = t; emit(); };
   // 운영 중인 버전과 그래프가 같고 저장 안 한 변경도 없으면 공개할 것이 없다
-  const same = !!f.live && !f.dirty && gkey(f.graph) === gkey(f.live.graph);
+  const same = !f.dirty && sameAsLive(f);
   const tabs: [RightTab, React.ReactNode][] = [['props', '설정'], ['test', '테스트'], ['problems', <Fragment key="problems">문제{e > 0 && <span className="chip err">{e}</span>}</Fragment>], ['vars', '변수'], ['ai', <span key="ai" className="chip new">AI</span>]];
 
   return (

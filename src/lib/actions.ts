@@ -3,7 +3,7 @@ import { freeSpot } from './placement';
 import { AI_RECIPES, READ_LINE, applyAiAnswer, applyAiFix } from './ai';
 import { api, toClientBot, toClientFlow, type ApiBot } from './api';
 import { TYPES, allParts, defaultCfg, portsOf } from './catalog';
-import { GB, NODE_W, TEMPLATES, autoLayout, gkey, nodeHeight, normalizeGraph, setEdge, edgeFrom, startOf, systemFlowPayloads, type NewFlowPayload } from './graph';
+import { GB, NODE_W, TEMPLATES, autoLayout, gkey, nodeHeight, sameAsLive, normalizeGraph, setEdge, edgeFrom, startOf, systemFlowPayloads, type NewFlowPayload } from './graph';
 import { eulreul, eunneun } from './josa';
 import { classifyNow, expectOk, loadTestAddress, loadTestOptions, sendTest, startTest, type PreviewInput, type TestSession } from './preview';
 import { allVars, botVarUsage, isRegistered } from './rules';
@@ -324,7 +324,7 @@ export async function saveFlow(force = false) {
     const sent = clone(f.graph);
     const res = await api.saveFlow(bot.id, f.id, { name: f.name, customerName: customerNameToSave(f.customerName), active: f.active, graph: sent, ...(force || !f.rev ? {} : { baseRev: f.rev }) });
     f.saved = sent; f.savedName = res.name; f.customerName = res.customerName ?? null; f.savedCustomerName = customerNameToSave(res.customerName); f.updated = res.updated; f.rev = res.rev; markDirty();
-    const label = !f.live ? '초안 v1' : gkey(f.graph) === gkey(f.live.graph) ? '초안' : `초안 v${f.live.ver + 1}`;
+    const label = !f.live ? '초안 v1' : sameAsLive(f) ? '초안' : `초안 v${f.live.ver + 1}`;
     toast(`${label}${eulreul(label)} 저장했습니다.${f.live ? ` 운영 중인 v${f.live.ver}는 그대로입니다.` : ''}${added ? ` 변수 ${added}개를 함께 등록했습니다.` : ''}`);
   } catch (e) {
     if (isConflict(e)) { S.saving = false; askOverwrite('시나리오', f.name, () => void saveFlow(true)); return; }
