@@ -155,7 +155,7 @@ export async function sendTest(t: TestSession, input: PreviewInput, toolResults:
     // 보기 조회가 오가는 중이면 그것이 끝난 뒤 보낸다
     const id = t.id;
     const next = await t.queue.run(() => api.previewInput(t.botId, id, { input, toolResults }));
-    if (SESS.test === t || turnHook?.(t, next, input)) t.view = next;
+    if (SESS.test === t || turnHook?.(t, next, input)) { carryDraft(t, next); t.view = next; }
   } catch (e) {
     // 지난 대화에 적혀도 그리지 않으므로 해가 없다
     t.error = errorText(e);
@@ -290,3 +290,25 @@ export function sayInput(t: Pick<TestSession, 'view' | 'drafts'>, text: string):
   m.fields.filter((f) => visibleOf(f, values, {}, m.fixed, multi)).forEach((f) => keysOf(f).forEach((k) => { if (values[k] !== undefined) out[k] = values[k]; }));
   return { type: 'text', text, values: out };
 }
+
+/** 서버가 가린 값인가 — 가림(mask)은 모두 * 를 넣는다(runtime mask.ts) */
+export const looksMasked = (v: string | undefined): boolean => !!v && v.includes('*');
+
+/**
+ * 기다리던 폼이 맨 아래로 다시 붙으면(말로 보내기 거절 · 하던 단계로) 메시지 번호가 바뀐다.
+ * 그때 치던 값(원문)을 새 번호로 옮긴다 — 서버는 열린 폼 값도 가려서 돌려주므로, 그 값으로 칸을 다시 채우면
+ * 「홍**」 · 「010-****-1111」이 들어가 다시 내도 거절된다. 친 값이 비어 있고 서버 값이 가린 값이 아니면(말로 채운 칸) 서버 값을 쓴다
+ */
+export function carryDraft(t: Pick<TestSession, 'view' | 'drafts'>, next: PreviewView): void {
+  const was = t.view?.wait, now = next.wait;
+  if (was?.type !== 'form' || now?.type !== 'form' || was.index === now.index) return;
+  const typed = t.drafts[was.index];
+  const prev = t.view!.messages.find((x): x is FormMessage => x.type === 'form' && x.index === was.index);
+  const m = next.messages.find((x): x is FormMessage => x.type === 'form' && x.index === now.index);
+  if (!typed || !prev || !m || m.done || formKeyOf(prev) !== formKeyOf(m)) return;
+  const out: Record<string, string> = { ...typed };
+  Object.entries(m.values).forEach(([k, v]) => { if (!out[k] && v && !looksMasked(v)) out[k] = v; });
+  delete t.drafts[was.index];
+  t.drafts[now.index] = out;
+}
+const formKeyOf = (m: FormMessage) => m.title + '|' + m.fields.map((f) => f.key).join(',');
