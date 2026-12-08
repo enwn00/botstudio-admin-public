@@ -1,6 +1,7 @@
 // 미리보기 — 테스트 탭 · 의도 테스트 · 평가 세트 · 빠른 메뉴 확인은 대화 실행 서비스의 엔진으로 돌린다(설계_MSA_전환.md R4).
 // 화면에는 엔진이 없다. 설계 서비스(/api/v1/bots/{봇}/preview/*)가 초안 스냅샷을 만들어 실행 서비스로 넘긴다.
 // 아래 모양은 botstudio-runtime/src/conversation.ts 의 ViewMessage · PreviewView · ClassifyResult 와 같다.
+import { visibleOf } from './cond';
 import { api } from './api';
 import { startIntent } from './graph';
 import { S, SESS, curBot, emit } from './store';
@@ -50,7 +51,8 @@ export interface TestTurn {
 export interface TestContext { saved: Record<string, unknown>; system: { key: string; label: string; value: unknown; when: string }[]; note: string }
 
 export type PreviewInput =
-  | { type: 'text'; text: string }
+  /** values — 폼이 열려 있을 때 그 칸의 지금 값(엔진은 「말로 보내기」 폼을 말로 낼 때만 쓴다) */
+  | { type: 'text'; text: string; values?: Record<string, string> }
   | { type: 'choice'; label: string }
   | { type: 'form'; values: Record<string, string> }
   | { type: 'form_exit' }
@@ -269,4 +271,22 @@ export function expectOk(r: ClassifyResult, expect: string): boolean {
   if (expect === '상담사') return r.kind === 'handoff';
   if (expect === '근거 없음') return r.kind === 'none';
   return r.kind === 'intent' && r.intent === expect;
+}
+
+/** 폼 칸이 가진 값 이름 — 주소는 상세 · 우편번호까지(FormView 와 같다) */
+const keysOf = (f: { key: string; type: string }): string[] => (f.type === 'address' ? [f.key, `${f.key}_detail`, `${f.key}_zip`] : [f.key]);
+
+/**
+ * 채팅 입력으로 말할 때 보낼 입력 — 폼이 열려 있으면 그 칸의 지금 값을 함께 싣는다(고객 화면 E-4b 와 같은 모양).
+ * 값은 [확인]이 보내는 것과 같게 보이는 칸만, 친 값이 있는 것만. 열린 폼이 없으면 말만 보낸다
+ */
+export function sayInput(t: Pick<TestSession, 'view' | 'drafts'>, text: string): Extract<PreviewInput, { type: 'text' }> {
+  const w = t.view?.wait;
+  const m = w?.type === 'form' ? t.view!.messages.find((x): x is FormMessage => x.type === 'form' && x.index === w.index) : undefined;
+  if (!m) return { type: 'text', text };
+  const values = t.drafts[m.index] || m.values;
+  const multi = m.fields.filter((f) => f.type === 'checkbox').map((f) => f.key);
+  const out: Record<string, string> = {};
+  m.fields.filter((f) => visibleOf(f, values, {}, m.fixed, multi)).forEach((f) => keysOf(f).forEach((k) => { if (values[k] !== undefined) out[k] = values[k]; }));
+  return { type: 'text', text, values: out };
 }
