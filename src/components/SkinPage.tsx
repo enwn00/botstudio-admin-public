@@ -5,7 +5,7 @@
 import { changeLogo, editSettings, revertSettings, saveSettings, settingsDirty, settingsView } from '@/lib/actions';
 import { chatUrl } from '@/lib/links';
 import { classified, type ClassifyResult } from '@/lib/preview';
-import { COLOR_FIELDS, FONT_SIZES, GUIDE_DEFAULTS, HANDOFF_DEFAULT, HANDOFF_MAX, GUIDE_LINES, GUIDE_MAX, MAX_MENUS, MENU_ICONS, PRESETS, contrastWarnings, guideLines, isHex, logoFileError, pickTryItems, type BotSettings, type ColorKey, type IntroGuide, type Skin } from '@/lib/settings';
+import { COLOR_FIELDS, FONT_SIZES, GUIDE_DEFAULTS, HANDOFF_DEFAULT, HANDOFF_MAX, GUIDE_LINES, GUIDE_MAX, MAX_MENUS, MENU_ICONS, PRESETS, RESUME_HOURS, contrastWarnings, resumeHoursError, resumeOf, guideLines, isHex, logoFileError, pickTryItems, type BotSettings, type ColorKey, type IntroGuide, type Skin } from '@/lib/settings';
 import { S, curBot } from '@/lib/store';
 import type { Bot } from '@/lib/types';
 import { useState } from 'react';
@@ -28,7 +28,8 @@ export default function SkinPage() {
   const badMenus = intro.menus.some((m) => !m.label.trim() || !m.say.trim());
   const notes = accentNotes(skin.brand), tokens = accentTokens(skin.brand);
   const warns = contrastWarnings(skin);
-  const canSave = dirty && !S.saving && !badColors.length && !badMenus;
+  const resume = resumeOf(skin), resumeError = resumeHoursError(resume);
+  const canSave = dirty && !S.saving && !badColors.length && !badMenus && !resumeError;
 
   const setColor = (key: ColorKey, value: string) => editSettings((d) => { d.skin[key] = value; d.skin.preset = 'custom'; });
   const setSkin = <K extends keyof Skin>(key: K, value: Skin[K]) => editSettings((d) => { d.skin[key] = value; });
@@ -200,6 +201,33 @@ export default function SkinPage() {
                 </div>
               </div>
             )}
+          </section>
+
+          <section className="sgroup" aria-label="대화 이어 보기">
+            <h2>대화 이어 보기 <span className="help">새 탭을 열었을 때 앞 대화를 보일지</span></h2>
+            <div className="srow">
+              <div className="sk">범위<small>저장하면 새 릴리스로 바로 나갑니다</small></div>
+              <div className="sv">
+                <fieldset className="sresume" aria-label="대화 이어 보기 범위">
+                  <label><input type="radio" name="resume-scope" checked={resume.scope === 'tab'} onChange={() => editSettings((d) => { d.skin.resume = { ...resumeOf(d.skin), scope: 'tab' }; })} />
+                    <span><b>탭마다 새 대화</b><small>기본값. 새 탭 · 브라우저를 다시 켜면 처음부터 시작합니다(같은 탭 새로 고침은 이어집니다)</small></span></label>
+                  <label><input type="radio" name="resume-scope" checked={resume.scope === 'browser'} onChange={() => editSettings((d) => { const r = resumeOf(d.skin); d.skin.resume = { scope: 'browser', hours: Number.isFinite(r.hours) ? r.hours : RESUME_HOURS.def }; })} />
+                    <span><b>이 브라우저에서 이어 보기</b><small>마지막 입력에서 정한 시간 안이면 같은 대화를 보여 줍니다</small></span></label>
+                </fieldset>
+                {resume.scope === 'browser' && (
+                  <>
+                    <label className="rowline">
+                      <input className="ctl sm" type="number" min={RESUME_HOURS.min} max={RESUME_HOURS.max} step={1} style={{ width: 88 }} aria-label="이어 보기 시간" aria-invalid={!!resumeError || undefined} aria-describedby={resumeError ? 'resume-hours-err' : undefined}
+                        value={Number.isFinite(resume.hours) ? resume.hours : ''} onChange={(e) => editSettings((d) => { d.skin.resume = { scope: 'browser', hours: e.target.value === '' ? NaN : Number(e.target.value) }; })} />
+                      <span>시간 ({RESUME_HOURS.min}~{RESUME_HOURS.max})</span>
+                    </label>
+                    {resumeError && <p id="resume-hours-err" className="tag-warn" role="alert">{resumeError}</p>}
+                    <p className="help">새 탭 · 브라우저를 다시 켠 뒤에도 마지막 입력에서 {Number.isFinite(resume.hours) ? resume.hours : 'N'}시간 안이면 같은 대화를 보여 줍니다. 휴대폰 인증 · 본인인증을 한 대화는 새 탭에서 다시 인증해야 보입니다. 끝난 대화와 시작 코드(?start=)로 연 주소는 늘 새 대화입니다.</p>
+                    <p className="help"><Icon name="alert" size={14} /> 같은 컴퓨터를 여러 사람이 쓰는 곳(매장 기기 등)에는 권하지 않습니다. 대화를 남겨 두는 시간은 운영 설정에 따라 이보다 짧을 수 있습니다.</p>
+                  </>
+                )}
+              </div>
+            </div>
           </section>
 
           <section className="sgroup" aria-label="상담사 연결">
