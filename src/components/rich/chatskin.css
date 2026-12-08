@@ -7,7 +7,7 @@
   --acc-soft: color-mix(in srgb, var(--acc) 22%, transparent);
   --acc-glow: color-mix(in srgb, var(--acc) 38%, #FFFFFF);
   --page: #FAFAF7; --card: #FFFFFF; --t1: #191919; --t2: #5E5E5A; --hair: #E6E4DC; --well: #F1EFE8;
-  --shadow: 0 6px 18px rgb(40 35 10 / 7%);
+  --shadow: 0 8px 22px rgb(40 35 10 / 11%), 0 1px 3px rgb(40 35 10 / 6%);
   --fs: 15px; --radius: 20px;
   /* 입력 폼 · 목록 · 웹 콘텐츠가 쓰는 이름 — v3 값에 잇는다. --brand 는 바탕 위 글자로도 쓰이므로 4.5:1 을 맞춘 --acc-text */
   --brand: var(--acc-text); --sheet-bg: var(--card); --bot-bg: var(--card); --bot-fg: var(--t1); --me-bg: #191919; --me-fg: #FFFFFF;
@@ -88,7 +88,9 @@
 .cs .hi .big { font-size: 25px; line-height: 1.35; font-weight: 700; letter-spacing: -.3px; }
 .cs .hi .big em { font-style: normal; color: var(--acc-text); }
 .cs .hi .sub { font-size: 14px; color: var(--t2); }
-.cs .stage { display: grid; place-items: center; padding: 22px 0 18px; }
+.cs .stage { display: grid; place-items: center; padding: 18px 0 4px; }
+/* 큰 얼굴 아래 흐린 바닥 그림자 — 떠 있는 느낌 */
+.cs .stage::after { content: ""; width: 88px; height: 12px; margin-top: 14px; border-radius: 50%; background: radial-gradient(closest-side, rgb(40 35 10 / 20%), rgb(40 35 10 / 0%)); }
 .cs .menus { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .cs .menus button { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 8px 12px; border: 1px solid var(--hair); border-radius: 18px; background: var(--card); box-shadow: var(--shadow); text-align: left; font-size: 15px; font-weight: 600; }
 .cs .menus button:hover:not(:disabled) { border-color: var(--t1); }
