@@ -35,7 +35,7 @@ const NAV: [string, [Route, string, string][]][] = [
   ['', [['home', '홈', 'home']]],
   ['만들기', [['flows', '시나리오', 'flow'], ['flowmap', '흐름 지도', 'swap'], ['knowledge', '지식(문서)', 'doc'], ['parts', 'API 도구', 'plug']]],
   ['언어 이해', [['intents', '인텐트', 'intent'], ['entities', '엔터티', 'tag'], ['contexts', '변수', 'variable']]],
-  ['운영', [['release', '테스트 · 배포', 'rocket'], ['logs', '대화 기록', 'log']]],
+  ['운영', [['release', '테스트 · 배포', 'rocket'], ['stats', '통계', 'stats'], ['logs', '대화 기록', 'log']]],
   ['챗봇 화면', [['skin', '스킨 · 인트로', 'palette']]],
 ];
 const THEME_KEY = 'botstudio-admin-theme';
@@ -75,10 +75,10 @@ export default function Studio() {
     if (!ready) return;
     if (!placed.current) { placed.current = true; openPath(window.location.pathname, true, window.location.search); return; }
     const want = currentPath();
-    if (want !== window.location.pathname) window.history.pushState(null, '', want);
+    if (want !== window.location.pathname + window.location.search) window.history.pushState(null, '', want);
   });
   useEffect(() => {
-    const pop = () => { if (placed.current) openPath(window.location.pathname, false); };
+    const pop = () => { if (placed.current) openPath(window.location.pathname, false, window.location.search); };
     window.addEventListener('popstate', pop);
     return () => window.removeEventListener('popstate', pop);
   }, []);

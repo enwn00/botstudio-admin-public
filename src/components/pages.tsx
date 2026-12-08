@@ -26,6 +26,7 @@ import { EntitiesPage, IntentsPage } from './NluPages';
 import FlowMapPage from './FlowMap';
 import { PageHead } from './PageHead';
 import SkinPage from './SkinPage';
+import { StatsPage } from './StatsPage';
 
 export function Page() {
   switch (S.route) {
@@ -39,6 +40,7 @@ export function Page() {
     case 'parts': return <ToolsPage />;
     case 'knowledge': return <KnowledgePage />;
     case 'release': return <ReleasePage />;
+    case 'stats': return <StatsPage />;
     case 'logs': return <LogsPage />;
     default: return <HomePage />;
   }

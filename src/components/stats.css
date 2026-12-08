@@ -1,0 +1,29 @@
+/* 통계(4-ST) — 기존 카드 · 표 · seg 안에서 막대 그래프와 기간 줄만 더한다 */
+.st-range { margin: 0 0 16px; }
+.st-at { color: var(--muted); align-self: center; }
+.st-kpis { margin-bottom: 16px; }
+.st-kpis .metric .stat { background: var(--surface-3); color: var(--ink-2); }
+@media (max-width: 1023px) { .st-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.st-legend { gap: 14px; font-size: 13px; color: var(--ink-2); }
+.st-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.st-sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.st-tip { min-height: 1.5em; margin: 6px 0; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.st-chart { width: 100%; height: auto; display: block; }
+.st-axis { stroke: var(--line-strong); }
+.st-x, .st-y { fill: var(--muted); font-size: 10px; text-anchor: middle; }
+.st-y { text-anchor: start; }
+.st-hit { fill: transparent; }
+.st-chart g:focus { outline: none; }
+.st-chart g:focus .st-hit, .st-chart g.on .st-hit { fill: var(--brand-tint); }
+.st-chart g:focus-visible .st-hit { stroke: var(--brand); stroke-width: 2; }
+.st-part.ok, .st-sw.ok { fill: var(--ok); background: var(--ok); }
+.st-part.err, .st-sw.err { fill: var(--error); background: var(--error); }
+.st-part.warn, .st-sw.warn { fill: var(--warn); background: var(--warn); }
+.st-part.miss, .st-sw.miss { fill: var(--info); background: var(--info); }
+.st-part.other, .st-sw.other { fill: var(--faint); background: var(--faint); }
+.st-flows .st-sub > td { background: var(--surface-2); }
+.st-flows caption { text-align: left; padding: 6px 0; }
+.st-ic { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 6px; border-radius: 5px; font-size: 11px; font-weight: 700; background: var(--surface-3); }
+.st-how { margin-top: 16px; }
+.st-how summary { cursor: pointer; font-weight: 600; }
+.st-how ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; }

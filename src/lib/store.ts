@@ -7,7 +7,7 @@ import type { BotSettings } from './settings';
 import type { Bot, Point } from './types';
 
 /** 화면 — `refs`(규칙 · 참고)만 봇과 상관없는 화면이고, 나머지는 지금 고른 봇의 화면이다. */
-export type Route = 'bots' | 'home' | 'skin' | 'flows' | 'editor' | 'intents' | 'entities' | 'contexts' | 'parts' | 'knowledge' | 'release' | 'logs' | 'refs' | 'flowmap';
+export type Route = 'bots' | 'home' | 'skin' | 'flows' | 'editor' | 'intents' | 'entities' | 'contexts' | 'parts' | 'knowledge' | 'release' | 'stats' | 'logs' | 'refs' | 'flowmap';
 export type RightTab = 'props' | 'test' | 'problems' | 'vars' | 'ai';
 export type Selection = { kind: 'node' | 'edge'; id: string } | null;
 
