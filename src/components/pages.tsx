@@ -27,6 +27,7 @@ import FlowMapPage from './FlowMap';
 import { PageHead } from './PageHead';
 import SkinPage from './SkinPage';
 import { StatsPage } from './StatsPage';
+import { STATS, pct, presetRange, recentStats } from '@/lib/stats';
 
 export function Page() {
   switch (S.route) {
@@ -539,20 +540,23 @@ const deleteDocOk = () => {
   return window.confirm(`「${doc.title}」 문서를 지웁니다.${doc.live ? ' 공개된 문서라 고객에게 나가는 답의 근거에서도 사라집니다.' : ''} 되돌릴 수 없습니다. 지울까요?`);
 };
 
-/* ── 최근 대화 통계 — 대시보드에 한 줄로. 대화 실행 서비스가 가진 대화를 결과별로 센 것이다 ── */
+/* ── 최근 대화 통계 — 대시보드에 한 줄로. 통계 API(4-ST)의 최근 7일, 누르면 통계 화면(같은 기간)으로 간다 ── */
 function RecentTalks() {
-  const stats = conversationStats();
+  const stats = recentStats();
   if (stats === undefined) return <p className="help">최근 대화를 세는 중…</p>;
   if (stats === null) return <p className="help">최근 대화 통계를 읽지 못했습니다(대화 실행 서비스가 꺼져 있거나, 읽기 전용 데모입니다).</p>;
-  const o = stats.byOutcome;
-  const solved = o.done + o.doc + o.answered;
+  const o = stats.totals;
+  const open = () => { STATS.range = presetRange('7'); go('stats'); };
   return (
-    <div className="kpis">
-      <button type="button" className="metric" onClick={() => go('logs')}><small>최근 {stats.days}일 대화</small><b>{stats.total}{stats.truncated && '+'}</b><span>고객이 한 번이라도 입력한 대화</span></button>
-      <button type="button" className="metric" onClick={() => go('logs')}><small>챗봇이 답한 대화</small><b>{solved}</b><span>시나리오 완료 {o.done} · 문서 {o.doc} · 간편 답변 {o.answered}</span></button>
-      <button type="button" className="metric" onClick={() => go('logs')}><small>못 알아들은 대화</small><b className={o.missed ? 'bad' : undefined}>{o.missed}</b><span>못 알아들은 말 {stats.missed.length}가지 — 대화 기록에서 보기</span></button>
-      <button type="button" className="metric" onClick={() => go('logs')}><small>상담사 연결 · 중간에 멈춤</small><b>{o.handoff + o.waiting}</b><span>상담사 연결 {o.handoff} · 입력 중 멈춤 {o.waiting}{o.limited > 0 && ` · 상한 안내 ${o.limited}`}</span></button>
-    </div>
+    <>
+      <div className="kpis">
+        <button type="button" className="metric" onClick={open}><small>최근 7일 대화</small><b>{o.sessions}</b><span>고객이 한 번이라도 입력한 대화</span></button>
+        <button type="button" className="metric" onClick={open}><small>챗봇이 답한 대화</small><b>{o.done + o.doc + o.answered}</b><span>시나리오 완료 {o.done} · 문서 {o.doc} · 간편 답변 {o.answered}</span></button>
+        <button type="button" className="metric" onClick={open}><small>못 알아들은 대화</small><b className={o.missed ? 'bad' : undefined}>{o.missed}</b><span>비율 {pct(stats.rates.missed)}{o.limited > 0 && ` · 상한 안내 ${o.limited}`}</span></button>
+        <button type="button" className="metric" onClick={open}><small>상담사 연결 · 중간에 멈춤</small><b>{o.handoff + o.waiting}</b><span>상담사 연결 {o.handoff} · 입력 중 멈춤 {o.waiting}{o.inProgress > 0 && ` · 진행 중 ${o.inProgress}`}</span></button>
+      </div>
+      <button type="button" className="linkbtn" onClick={open}>기간 · 시나리오별로 보기 →</button>
+    </>
   );
 }
 
