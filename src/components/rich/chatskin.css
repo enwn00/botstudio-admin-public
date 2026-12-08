@@ -68,19 +68,26 @@
 .cs .sysline.warn, .cs .sysline.err { padding: 6px 12px; border-radius: 12px; background: var(--error-bg); color: var(--error); }
 
 /* 버튼 — 보기의 첫 단추가 주 버튼(강조색 채움), 나머지는 흰 보조 버튼 */
-.cs .replies { display: flex; flex-wrap: wrap; gap: 8px; }
-/* 누르는 것은 말풍선과 달리 그림자 없이 강조색 테두리 · 연한 강조색 바탕 · 굵은 강조색 글자(--acc-text 는 바탕 위 4.5:1) */
-.cs .obtn { min-height: 42px; padding: 0 14px; border: 1.5px solid var(--acc-text); border-radius: 21px; background: color-mix(in srgb, var(--acc) 12%, var(--card)); color: var(--acc-text); font-size: 14px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
-.cs .obtn:hover:not(:disabled) { background: color-mix(in srgb, var(--acc) 24%, var(--card)); }
-.cs .obtn:active:not(:disabled), .cs .lbtn:active, .cs .menus button:active:not(:disabled) { transform: scale(.97); }
-.cs .replies:not(.past) .obtn:first-child, .cs .obtn.pri { background: var(--acc); color: var(--acc-ink); border-color: var(--acc-edge); box-shadow: none; font-weight: 700; font-size: 15px; }
-.cs .replies:not(.past) .obtn:first-child:hover:not(:disabled), .cs .obtn.pri:hover { filter: brightness(.95); border-color: var(--acc-edge); }
+/* 말풍선 아래 보기 — 한 장의 분할 버튼 패널. 읽는 말풍선(꼬리 있는 둥근 모양)과 누르는 패널(각진 모양)을 외곽 모양으로 나눈다.
+   보기마다 같은 모양 · 같은 색(첫 보기도 채우지 않음), 행 사이 1px 구분선, 오른쪽 끝 「›」 */
+.cs .replies { display: flex; flex-direction: column; gap: 0; width: 100%; max-width: 320px; border: 1.5px solid var(--acc-text); border-radius: 12px; overflow: hidden; background: var(--card); }
+.cs .replies .obtn { width: 100%; min-height: 48px; padding: 10px 14px; justify-content: space-between; gap: 10px; border: 0; border-radius: 0; box-shadow: none; background: var(--card); color: var(--acc-text); text-align: left; font-size: 15px; font-weight: 600; }
+.cs .replies .obtn + .obtn { border-top: 1px solid var(--hair); }
+.cs .replies .obtn::after { content: "›"; flex: none; font-size: 20px; line-height: 1; }
+.cs .replies .obtn:hover:not(:disabled) { background: color-mix(in srgb, var(--acc) 12%, var(--card)); }
+.cs .replies .obtn:active:not(:disabled) { background: color-mix(in srgb, var(--acc) 22%, var(--card)); }
+.cs .obtn { min-height: 42px; padding: 0 14px; border: 1px solid var(--hair); border-radius: 21px; background: var(--card); box-shadow: var(--shadow); font-size: 14px; font-weight: 500; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.cs .obtn:hover:not(:disabled) { border-color: var(--t1); }
+.cs .obtn.pri { background: var(--acc); color: var(--acc-ink); border-color: var(--acc-edge); box-shadow: none; font-weight: 700; font-size: 15px; }
+.cs .obtn.pri:hover { filter: brightness(.95); border-color: var(--acc-edge); }
 /* 버려진 제안 · 지난 보기 — 회색으로 남고 눌리지 않는다 */
-.cs .replies.past .obtn { background: var(--well); color: var(--faint); border-color: var(--well); box-shadow: none; cursor: default; }
+.cs .replies.past { border-color: var(--line); }
+.cs .replies.past .obtn { background: var(--well); color: var(--faint); box-shadow: none; cursor: default; }
+.cs .replies.past .obtn::after { visibility: hidden; }
 .cs .links { display: flex; flex-direction: column; gap: 8px; align-self: stretch; }
-.cs .lbtn { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 8px 14px; border: 1.5px solid var(--acc-text); border-radius: 16px; background: color-mix(in srgb, var(--acc) 12%, var(--card)); color: var(--acc-text); font-size: 15px; font-weight: 600; text-decoration: none; }
-.cs .lbtn:hover { background: color-mix(in srgb, var(--acc) 24%, var(--card)); }
-.cs .lbtn svg { transform: rotate(-90deg); color: var(--acc-text); }
+.cs .lbtn { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 8px 14px; border: 1px solid var(--hair); border-radius: 16px; background: var(--card); box-shadow: var(--shadow); color: var(--t1); font-size: 15px; font-weight: 600; text-decoration: none; }
+.cs .lbtn:hover { border-color: var(--t1); }
+.cs .lbtn svg { transform: rotate(-90deg); color: var(--t2); }
 .cs .pbtn { min-height: 44px; padding: 8px 12px; border: 1px solid var(--acc-edge); border-radius: 22px; background: var(--acc); color: var(--acc-ink); font-weight: 700; }
 .cs .pbtn:hover { filter: brightness(.95); }
 
