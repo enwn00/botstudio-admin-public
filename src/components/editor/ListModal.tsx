@@ -171,6 +171,9 @@ export default function ListModal() {
               {(c.pick || 'next') === 'next' && (
                 <label className="chk"><input type="checkbox" checked={c.elseExit === true} onChange={(e) => setDraft((d) => { d.elseExit = e.target.checked; })} /> 목록에 없는 값을 말하면 「그 외」 출구로 보내기 — 목록 값과 같은 엔터티의 다른 값(예: 담당 밖 브랜드). 끄면 목록을 계속 기다림</label>
               )}
+              {(c.pick || 'next') === 'next' && typeof c.html === 'string' && (
+                <label className="chk"><input type="checkbox" checked={c.leaveExit === true} onChange={(e) => setDraft((d) => { d.leaveExit = e.target.checked; })} /> 그만두는 말(「그만할게요」 · 「아니요」 · 「처음으로」)을 하면 「그만둠」 출구로 보내기 — 끄면 하던 단계를 멈추고 [처음으로]를 안내</label>
+              )}
             </section>
 
             <section className="lm-sec" aria-labelledby="lm-s4">
