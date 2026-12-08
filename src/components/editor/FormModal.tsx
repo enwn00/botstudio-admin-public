@@ -329,7 +329,7 @@ function SourceTab({ i, fl, raw, fields, set, date = false, forList = false }: {
   const setSrc = (fn: (s: Raw) => void) => set((r) => { r.source = r.source && typeof r.source === 'object' && !Array.isArray(r.source) ? r.source : {}; fn(r.source as Raw); });
   // 도구에 넘길 수 있는 것: 앞 항목(가리는 항목은 빼고 — 원문이 화면 · 바깥으로 오가지 않게) · 앞에서 만든 변수
   const earlier = fields.slice(0, i).filter((x) => !x.mask && x.type !== 'phone_verify' && x.type !== 'bizno');
-  const flowVars = f ? Object.values(allVars(f)).filter((v) => !v.sys && !fields.some((x) => x.key === v.key)).map((v) => v.key).sort() : [];
+  const flowVars = f ? Object.values(allVars(f)).filter((v) => !v.sys && !fields.some((x) => x.key === v.key || derivedVars(x).some((d) => d.key === v.key))).map((v) => v.key).sort() : [];
   const parent = fl.parent ? fields.find((x) => x.key === fl.parent) : undefined;
   const missingParent = !!parent && !Object.values(k.inputs).includes(parent.key);
   const [probe, setProbe] = useState<{ busy: boolean; result?: OptionsProbe; error?: string }>({ busy: false });
@@ -631,7 +631,7 @@ function CheckFields({ k, raw, write, inputKeys, msgFields }: { k: FormSpec['che
   const found = k ? apiToolOf(k.tool, bot?.tools ?? []) : undefined;
   const setCheck = (fn: (r: Raw) => void) => write((d) => { d.check = d.check && typeof d.check === 'object' && !Array.isArray(d.check) ? d.check : {}; fn(d.check as Raw); });
   const own = bot?.tools ?? [];
-  const flowVars = f ? Object.values(allVars(f)).filter((v) => !v.sys && !spec.fields.some((x) => x.key === v.key)).map((v) => v.key).sort() : [];
+  const flowVars = f ? Object.values(allVars(f)).filter((v) => !v.sys && !spec.fields.some((x) => x.key === v.key || derivedVars(x).some((dv) => dv.key === v.key))).map((v) => v.key).sort() : [];
   const map = (Array.isArray(raw.map) ? raw.map : []) as Raw[];
   // [시험 호출] — 출처 설정과 같다. 응답 보기에서 키를 누르면 마지막으로 커서를 둔 경로 칸(통과 · 문구 · 받을 값)에 넣는다
   const [probe, setProbe] = useState<{ busy: boolean; result?: ToolProbe; error?: string }>({ busy: false });
