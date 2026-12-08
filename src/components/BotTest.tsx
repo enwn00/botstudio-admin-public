@@ -57,7 +57,8 @@ export function BotTestWindow() {
   const name = skin?.title || curBot().name;
   // 봇 배경이 기본값이면 말풍선 없는 문서형, 봇 답마다 얼굴 · 이름(고객 화면과 같음)
   const bubbled = skin ? isBubbled(skin.botBg) : false;
-  const who = <div className="b-id"><span className="orb" aria-hidden="true" /><b>{name}</b></div>;
+  // 봇 얼굴 표정(고객 화면과 같음) — 못 찾음(miss) · 문서 근거로 답함(✓) · 그 밖 기본
+  const who = (mood?: 'ok' | 'miss') => <div className="b-id"><span className={'orb' + (mood ? ' m-' + mood : '')} aria-hidden="true">{mood === 'ok' && <span className="ck" />}{mood === 'miss' && <span className="q">?</span>}</span><b>{name}</b></div>;
 
   const down = (e: RPointerEvent<HTMLElement>) => {
     if ((e.target as HTMLElement).closest('button')) return;
@@ -87,7 +88,7 @@ export function BotTestWindow() {
           <div className="sheet">
             <div className="scroll" ref={scroll}>
               {(t.view?.messages ?? []).map((m) => <Line key={m.index} t={t} m={m} who={who} bubbled={bubbled} />)}
-              {t.busy && <div className="row bot"><div className="b-id"><span className="orb" aria-hidden="true" /></div><div className="bubble waiting"><span className="dots" aria-hidden="true"><i /><i /><i /></span>답을 준비하고 있어요</div></div>}
+              {t.busy && <div className="row bot"><div className="b-id"><span className="orb m-wait" aria-hidden="true" /></div><div className="bubble waiting"><span className="dots" aria-hidden="true"><i /><i /><i /></span>답을 준비하고 있어요</div></div>}
               {t.view?.ended && <p className="sysline">{ENDED_LINE}</p>}
               {t.error && <p className="sysline err" role="alert">{t.error}</p>}
             </div>
@@ -102,7 +103,7 @@ export function BotTestWindow() {
 
 }
 
-function Line({ t, m, who, bubbled }: { t: TestSession; m: ViewMessage; who: React.ReactNode; bubbled: boolean }) {
+function Line({ t, m, who, bubbled }: { t: TestSession; m: ViewMessage; who: (mood?: 'ok' | 'miss') => React.ReactNode; bubbled: boolean }) {
   const w = t!.view?.wait;
   if (m.type === 'user') return <div className="row me"><div className="bubble">{m.text}</div></div>;
   if (m.type === 'notice') return <p className={'sysline ' + (m.tone || '')}>{m.text}</p>;
@@ -110,7 +111,7 @@ function Line({ t, m, who, bubbled }: { t: TestSession; m: ViewMessage; who: Rea
     const live = !!m.replies && !!w && w.index === m.index && (w.type === 'choice' || w.type === 'confirm');
     return (
       <div className={'row bot' + (bubbled ? ' bubbled' : '')}>
-        {who}
+        {who(m.miss ? 'miss' : m.sources?.length || m.source ? 'ok' : undefined)}
         <div className="bubble">{m.text}{m.source && <span className="src">참고 · {(m.sources?.length ? m.sources : [m.source]).join(' · ')}</span>}</div>
         {m.replies && <div className={'replies' + (live ? '' : ' past')}>{m.replies.map((r) => <button key={r} type="button" className="obtn" disabled={!live || t!.busy} onClick={() => chat.choose(t!, r)}>{r}</button>)}</div>}
       </div>
