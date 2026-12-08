@@ -78,7 +78,7 @@ export function ProblemsPanel() {
         <div className="plist">
           {xs.map((p, k) => <button key={k} type="button" className="pitem" onClick={() => gotoNode(p.node)}><span className={'chip ' + cls}>{word}</span><span>{p.text}</span></button>)}
         </div>
-        {lv === 'info' && <button className="btn xs" style={{ justifySelf: 'start' }} onClick={registerFlowContexts}>모두 지금 등록</button>}
+        {lv === 'info' && xs.some((p) => p.ctx) && <button className="btn xs" style={{ justifySelf: 'start' }} onClick={registerFlowContexts}>모두 지금 등록</button>}
       </div>
     );
   };
