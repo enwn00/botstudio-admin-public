@@ -647,7 +647,7 @@ function LogsPage() {
       <PageHead title="대화 기록" group="운영" desc="고객과 실제로 나눈 대화입니다. 어느 시나리오를 지나갔고 어떻게 끝났는지 보여 줍니다.">
         <button className="btn" disabled={loading} onClick={() => void loadConversations()}>{loading ? '불러오는 중…' : '새로 고침'}</button>
       </PageHead>
-      <p className="help">대화 실행 서비스가 가진 대화 가운데 고객이 한 번이라도 입력한 것을 최근 순으로 50개까지 보여 줍니다. 휴대폰 번호 · 사업자등록번호는 가려서 저장되고, 고객이 직접 친 문장은 그대로 보입니다. 오래된 대화는 설정한 시간이 지나면 지워집니다.</p>
+      <p className="help">대화 실행 서비스가 가진 대화 가운데 고객이 한 번이라도 입력한 것을 최근 순으로 50개까지 보여 줍니다. 휴대폰 번호 · 사업자등록번호 · 이메일은 고객이 직접 친 문장 안에서도 가려서 저장되고, 그 밖의 말은 그대로 보입니다. 오래된 대화는 설정한 시간이 지나면 지워집니다.</p>
       {CONV.hidden ? <div className="notice warn"><Icon name="alert" /><span>{CONV.hidden}</span></div>
         : CONV.error ? <div className="notice warn"><Icon name="alert" /><span><b>대화 기록을 불러오지 못했습니다.</b> {CONV.error}</span></div>
         : !list ? <div className="empty">불러오는 중…</div>

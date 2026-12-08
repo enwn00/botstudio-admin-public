@@ -70,7 +70,7 @@ export default function RefsTab() {
       </div>
       <div className="rules-grid">
         <div className="card"><h2>만드는 것 <span className="chip brand">제안</span></h2><ul><li>봇 → 시나리오 목록 → 캔버스 편집기 → 오른쪽 설정 패널의 한 줄 흐름</li><li>도구 계약과 칸 나눈 조건, 출력 자동 변수</li><li>초안·공개 두 단계와 평가 세트</li><li>말로 만들기(API 도구 목록만 재료, 검증 후 질문)</li></ul></div>
-        <div className="card"><h2>안전하게 만들 것 <span className="chip">서버가 판단</span></h2><ul><li>검사·공개 조건은 서버가 다시 확인합니다. 화면 검사는 안내용입니다</li><li>AI에는 도구 계약·인텐트 이름만 보내고, 고객 대화·개인정보는 보내지 않습니다</li><li>공개는 운영 버전을 새로 만들 뿐 덮어쓰지 않습니다(이전 버전으로 되돌리기 가능)</li><li>휴대폰 번호·사업자번호는 가려서 변수에 저장합니다</li></ul></div>
+        <div className="card"><h2>안전하게 만들 것 <span className="chip">서버가 판단</span></h2><ul><li>검사·공개 조건은 서버가 다시 확인합니다. 화면 검사는 안내용입니다</li><li>AI에는 도구 계약·인텐트 이름만 보내고, 고객 대화·개인정보는 보내지 않습니다</li><li>공개는 운영 버전을 새로 만들 뿐 덮어쓰지 않습니다(이전 버전으로 되돌리기 가능)</li><li>휴대폰 번호·사업자번호·이메일은 가려서 변수에 저장합니다</li></ul></div>
         <div className="card"><h2>참고한 화면</h2><ul>
           <li><A href="https://doc.danbee.ai/chatflow.html">단비AI — 대화 흐름·노드</A> · <A href="https://doc.danbee.ai/chatbot_create.html">챗봇 생성</A> · <A href="https://doc.danbee.ai/demo_n_test_panel.html">테스트 패널</A> · <A href="https://doc.danbee.ai/knowledge_faq2.html">지식 FAQ+</A></li>
           <li><A href="https://learn.microsoft.com/microsoft-copilot-studio/nlu-authoring">Copilot Studio — 설명으로 토픽 만들기</A> · <A href="https://learn.microsoft.com/microsoft-copilot-studio/guidance/generative-orchestration">생성형 오케스트레이션</A></li>
