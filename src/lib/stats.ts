@@ -41,10 +41,10 @@ export function presetOf(r: Range, today = seoulToday()): Preset {
 }
 /** 고를 수 없는 기간이면 그 까닭(서버의 422 와 같은 규칙: from ≤ to, 1~90일, 미래 안 됨) */
 export function rangeError(r: Range, today = seoulToday()): string {
-  if (!isDate(r.from) || !isDate(r.to)) return '시작일과 끝일을 골라 주세요.';
-  if (r.to > today || r.from > today) return '오늘 뒤의 날짜는 고를 수 없습니다.';
-  if (r.from > r.to) return '시작일이 끝일보다 늦습니다.';
-  if (spanDays(r) > MAX_DAYS) return `기간은 ${MAX_DAYS}일까지 고를 수 있습니다(지금 ${spanDays(r)}일).`;
+  if (!isDate(r.from) || !isDate(r.to)) return '시작일과 끝일을 날짜로 골라 주세요.';
+  if (r.to > today || r.from > today) return '오늘보다 뒤의 날짜는 고를 수 없어요.';
+  if (r.from > r.to) return '시작일이 끝일보다 뒤에 있어요.';
+  if (spanDays(r) > MAX_DAYS) return `기간은 ${MAX_DAYS}일까지 고를 수 있어요(지금 ${spanDays(r)}일).`;
   return '';
 }
 /** 화면 주소의 기간(?from=…&to=…) — 없거나 틀리면 최근 7일 */
