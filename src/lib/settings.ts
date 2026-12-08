@@ -17,7 +17,11 @@ export interface Skin {
   placeholder: string;
   /** 머리글 로고 — 서버가 올리기 · 지우기로만 바꾼다(스킨 저장에 실어 보내도 서버 값이 남는다). 없으면 봇 얼굴 + 이름 */
   logo?: BotLogo;
+  /** 대화 이어 보기 범위(CH-1) — 없으면 「탭마다 새 대화」. 스킨은 통째로 저장되므로 함께 보내야 남는다 */
+  resume?: SkinResume;
 }
+/** tab: 탭마다 새 대화(지금 동작) · browser: 이 브라우저에서 마지막 입력 뒤 hours 시간 안이면 같은 대화를 보여 준다 */
+export interface SkinResume { scope: 'tab' | 'browser'; hours: number }
 export interface IntroMenu { icon: string; label: string; say: string }
 /** 첫 화면 안내 카드(챗봇 페이지의 「처음이라면 이렇게 해 보세요」) — 없으면 챗봇 페이지가 기본 문구를 보이고, 비운 줄은 숨긴다 */
 export interface IntroGuide { use: boolean; title: string; flow: string; ask: string; resume: string }
@@ -25,6 +29,13 @@ export interface Intro { use: boolean; greeting: string; highlight: string; sub:
 /** 스킨 · 인트로와 관리자가 등록한 API 도구(API 도구 화면에서 따로 저장) */
 /** handoff.message — 상담사 연결 노드에 문구가 없을 때 쓰는 봇의 문구(엔진 E-7). 비면 일반 문구 */
 export interface BotSettings { skin: Skin; intro: Intro; tools?: ApiTool[]; handoff?: { message: string } }
+
+/* ── 대화 이어 보기(CH-1) — 서버 BotSettings::resumeErrors 와 같은 범위 · 문장 ── */
+export const RESUME_HOURS = { min: 1, max: 24, def: 2 } as const;
+export const resumeOf = (skin: Pick<Skin, 'resume'>): SkinResume => ({ scope: skin.resume?.scope === 'browser' ? 'browser' : 'tab', hours: skin.resume?.hours ?? RESUME_HOURS.def });
+/** 시간 칸 검사 — 「이 브라우저에서 이어 보기」일 때만 본다 */
+export const resumeHoursError = (r: SkinResume): string =>
+  r.scope === 'browser' && !(Number.isInteger(r.hours) && r.hours >= RESUME_HOURS.min && r.hours <= RESUME_HOURS.max) ? `이어 보기 시간은 ${RESUME_HOURS.min}~${RESUME_HOURS.max} 사이의 정수로 넣어 주세요.` : '';
 
 /* ── 상담사 연결 문구(엔진 E-7) — 서버 BotSettings · 엔진 handoffText 와 같은 규칙 ── */
 export const HANDOFF_MAX = 300;

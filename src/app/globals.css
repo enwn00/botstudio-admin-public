@@ -218,6 +218,11 @@ button.metric:hover { border-color: var(--brand); }
 .srow > .sk small { display: block; margin-top: 1px; color: var(--muted); font-weight: 400; }
 .srow > .sv { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; justify-items: start; }
 .srow .ctl.w-m { max-width: min(420px, 100%); }
+/* 대화 이어 보기(CH-1) 라디오 두 줄 */
+.sresume { display: grid; gap: 8px; border: 0; margin: 0; padding: 0; }
+.sresume label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.sresume label span { display: grid; gap: 2px; }
+.sresume small { color: var(--muted); font-size: 12.5px; }
 .presets { display: flex; flex-wrap: wrap; gap: 8px; }
 .preset { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 8px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); font-weight: 600; }
 .preset i { width: 24px; height: 24px; border-radius: 50%; border: 1px solid rgb(0 0 0 / 12%); }
