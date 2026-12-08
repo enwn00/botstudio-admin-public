@@ -61,6 +61,8 @@
 .cs .dots i:nth-child(2) { animation-delay: .2s; }
 .cs .dots i:nth-child(3) { animation-delay: .4s; }
 .cs .waiting .elapsed { margin-left: auto; color: var(--t2); font-size: 12px; font-variant-numeric: tabular-nums; }
+/* 카드 속 숫자(주문번호 · 금액 · 시각 · 날짜)는 자릿수 폭을 맞춰 줄이 고르게 — 대화 문장은 그대로 */
+.cs .web-body, .cs .lst-card, .cs .cht, .cs .fv-card { font-variant-numeric: tabular-nums; }
 @keyframes waiting { 0%, 60%, 100% { opacity: .3; } 30% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .cs .dots i { animation: none !important; opacity: .6; } }
 .cs .row.bot .src { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--well); color: var(--t2); font-size: 13px; }
