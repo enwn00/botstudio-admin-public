@@ -61,8 +61,7 @@ export interface Slot { name: string; entity: string }
 /** answer 는 간편 답변: 연결된 시나리오가 없을 때 이 말로 바로 답한다 */
 /** refuse — 거절 · 범위 밖 인텐트. 흐름 없이 간편 답변만 있으면 확신이 낮아도 되묻지 않고 그 답(거절 답)을 바로 준다 */
 export interface Intent { name: string; desc: string; examples: Example[]; slots: Slot[]; answer: string; refuse?: boolean }
-/** 엔터티 — 목록(대표값 + 동의어)이거나 정규식 */
-/** echoHide 면 고객이 친 말풍선 · 대화 기록에서 이 엔터티 값을 가린다(값은 그대로 쓴다) */
+/** 엔터티 — 목록(대표값 + 동의어)이거나 정규식. echoHide 면 고객이 친 말풍선 · 대화 기록에서 이 엔터티 값을 가린다(값은 그대로 쓴다) */
 export interface Entity { id: string; name: string; desc: string; type: 'list' | 'regex'; values: { value: string; synonyms: string[] }[]; pattern: string; echoHide?: boolean }
 /** 확신 기준(ok) · 되묻기 기준(ask) · 마지막 학습 시각 */
 export interface Nlu { ok: number; ask: number; trainedAt?: string }
@@ -91,9 +90,10 @@ export interface ApiTool {
    */
   raw?: boolean;
   /**
-   * 요청 헤더(API 키 같은 비밀) — 서버는 이름과 값이 있는지(set)만 돌려준다. 새 값은 value 로 보내고, 비워 보내면 저장된 값을 이어 쓴다
+   * 요청 헤더(API 키 같은 비밀). 실행 서비스에는 설계 서비스가 잠근 값(secret)만 오고 부를 때만 푼다(runtime tool-secret.ts).
+   * 관리자 화면에는 이름과 값이 있는지(set)만 온다. 새 값은 value 로 보내고, 비워 보내면 저장된 값을 이어 쓴다
    */
-  headers?: { name: string; set?: boolean; value?: string }[];
+  headers?: { name: string; secret?: string; set?: boolean; value?: string }[];
 }
 export interface ApiToolOutput {
   /** 값을 넣을 변수 이름 */
