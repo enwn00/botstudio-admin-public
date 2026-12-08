@@ -7,9 +7,9 @@ import { S, emit } from './store';
 /**
  * 대화가 어떻게 끝났는지. waiting 은 입력 폼 · 목록 · 보기에서 고객의 답을 기다리는 채로 멈춘 것,
  * done 은 시나리오를 끝까지 마친 것, handoff 는 상담사 연결, doc 은 문서로 답함, answered 는 간편 답변,
- * missed 는 못 알아들음, limited 는 비용 상한 안내로 끝난 것이다.
+ * missed 는 못 알아들음, stopped 는 그만두는 말로 단계를 멈춘 채 끝난 것, limited 는 비용 상한 안내로 끝난 것이다.
  */
-export type ConversationOutcome = 'waiting' | 'done' | 'handoff' | 'doc' | 'answered' | 'missed' | 'limited';
+export type ConversationOutcome = 'waiting' | 'done' | 'handoff' | 'doc' | 'answered' | 'missed' | 'stopped' | 'limited';
 
 export interface ConversationSummary {
   id: string;
@@ -50,6 +50,7 @@ export const OUTCOME_LABEL: Record<ConversationOutcome, [string, string]> = {
   answered: ['info', '간편 답변'],
   waiting: ['warn', '입력 중 멈춤'],
   missed: ['warn', '못 알아들음'],
+  stopped: ['warn', '그만둠'],
   limited: ['warn', '상한 안내'],
   handoff: ['err', '상담사 연결'],
 };

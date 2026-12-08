@@ -105,9 +105,10 @@ test('검색 시험: 임베딩은 있고 모델이 없으면 조각을 옮긴다
 });
 
 test('대화 기록: 결과마다 표시가 있고, 시각은 월/일 시:분으로 줄인다', () => {
-  const outcomes: ConversationOutcome[] = ['waiting', 'done', 'handoff', 'doc', 'answered', 'missed', 'limited'];
+  const outcomes: ConversationOutcome[] = ['waiting', 'done', 'handoff', 'doc', 'answered', 'missed', 'stopped', 'limited'];
   for (const outcome of outcomes) assert.equal(OUTCOME_LABEL[outcome].length, 2, outcome);
   assert.deepEqual(OUTCOME_LABEL.done, ['ok', '시나리오 완료']);
+  assert.deepEqual(OUTCOME_LABEL.stopped, ['warn', '그만둠'], '그만두는 말로 끝난 대화는 못 알아들음과 따로 보인다');
 
   const local = new Date(2026, 10, 27, 9, 5); // 보는 사람의 시간대로 11월 27일 09:05
   assert.equal(shortTime(local.toISOString()), '11/27 09:05');
