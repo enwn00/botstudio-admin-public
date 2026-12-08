@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { RESUME_HOURS, resumeHoursError, resumeOf } from '@/lib/settings';
+import { RESUME_HOURS, resumeHoursError, resumeHoursText, resumeOf } from '@/lib/settings';
 
 test('값이 없으면 탭마다 새 대화 · 기본 2시간', () => {
   assert.deepEqual(resumeOf({}), { scope: 'tab', hours: 2 });
@@ -24,4 +24,11 @@ test('스킨 화면 — 라디오 두 개 · 시간 칸 · 공용 기기 도움�
   assert.match(src, /같은 컴퓨터를 여러 사람이 쓰는 곳\(매장 기기 등\)에는 권하지 않습니다/);
   assert.match(src, /다시 인증해야 보입니다/);
   assert.match(src, /canSave = [^;]*!resumeError/);
+});
+
+test('도움말의 시간 — 범위 밖 · 소수 · 빈 값이면 숫자를 넣지 않는다(QA 흠 4)', () => {
+  for (const h of [1, 2, 24]) assert.equal(resumeHoursText({ scope: 'browser', hours: h }), `${h}시간`);
+  for (const h of [25, 0, 1.5, NaN]) assert.equal(resumeHoursText({ scope: 'browser', hours: h }), '정한 시간', String(h));
+  const src = readFileSync(new URL('../src/components/SkinPage.tsx', import.meta.url), 'utf8');
+  assert.match(src, /마지막 입력에서 \{resumeHoursText\(resume\)\} 안이면/);
 });

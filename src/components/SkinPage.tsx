@@ -5,7 +5,7 @@
 import { changeLogo, editSettings, revertSettings, saveSettings, settingsDirty, settingsView } from '@/lib/actions';
 import { chatUrl } from '@/lib/links';
 import { classified, type ClassifyResult } from '@/lib/preview';
-import { COLOR_FIELDS, FONT_SIZES, GUIDE_DEFAULTS, HANDOFF_DEFAULT, HANDOFF_MAX, GUIDE_LINES, GUIDE_MAX, MAX_MENUS, MENU_ICONS, PRESETS, RESUME_HOURS, contrastWarnings, resumeHoursError, resumeOf, guideLines, isHex, logoFileError, pickTryItems, type BotSettings, type ColorKey, type IntroGuide, type Skin } from '@/lib/settings';
+import { COLOR_FIELDS, FONT_SIZES, GUIDE_DEFAULTS, HANDOFF_DEFAULT, HANDOFF_MAX, GUIDE_LINES, GUIDE_MAX, MAX_MENUS, MENU_ICONS, PRESETS, RESUME_HOURS, contrastWarnings, resumeHoursError, resumeHoursText, resumeOf, guideLines, isHex, logoFileError, pickTryItems, type BotSettings, type ColorKey, type IntroGuide, type Skin } from '@/lib/settings';
 import { S, curBot } from '@/lib/store';
 import type { Bot } from '@/lib/types';
 import { useState } from 'react';
@@ -222,7 +222,7 @@ export default function SkinPage() {
                       <span>시간 ({RESUME_HOURS.min}~{RESUME_HOURS.max})</span>
                     </label>
                     {resumeError && <p id="resume-hours-err" className="tag-warn" role="alert">{resumeError}</p>}
-                    <p className="help">새 탭 · 브라우저를 다시 켠 뒤에도 마지막 입력에서 {Number.isFinite(resume.hours) ? resume.hours : 'N'}시간 안이면 같은 대화를 보여 줍니다. 휴대폰 인증 · 본인인증을 한 대화는 새 탭에서 다시 인증해야 보입니다. 끝난 대화와 시작 코드(?start=)로 연 주소는 늘 새 대화입니다.</p>
+                    <p className="help">새 탭 · 브라우저를 다시 켠 뒤에도 마지막 입력에서 {resumeHoursText(resume)} 안이면 같은 대화를 보여 줍니다. 휴대폰 인증 · 본인인증을 한 대화는 새 탭에서 다시 인증해야 보입니다. 끝난 대화와 시작 코드(?start=)로 연 주소는 늘 새 대화입니다.</p>
                     <p className="help"><Icon name="alert" size={14} /> 같은 컴퓨터를 여러 사람이 쓰는 곳(매장 기기 등)에는 권하지 않습니다. 대화를 남겨 두는 시간은 운영 설정에 따라 이보다 짧을 수 있습니다.</p>
                   </>
                 )}
