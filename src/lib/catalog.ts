@@ -49,7 +49,8 @@ const MAX_VALUE = 500;
 const MAX_URL = 1000;
 const MAX_LIST_BYTES = 32 * 1024;
 /** 바깥 호출 — 실행 서비스가 넣어 준다(안전한 가져오기: 허용 호스트 · 사설 주소 · 리다이렉트 · 시간 · 크기). 실패는 예외 */
-export type ToolHttp = (req: { method: 'GET' | 'POST'; url: string; body?: string }) => Promise<{ status: number; data: unknown }>;
+/** headers 는 도구의 요청 헤더 그대로(실행 서비스에서는 잠근 값) — 푸는 것은 부르는 쪽(runtime context.ts toolHttp)이 한다 */
+export type ToolHttp = (req: { method: 'GET' | 'POST'; url: string; body?: string; headers?: NonNullable<ApiTool['headers']> }) => Promise<{ status: number; data: unknown }>;
 const clip = (v: unknown): string => {
   const text = v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
   if (/^https?:\/\//i.test(text)) return text.length > MAX_URL ? '' : text;
@@ -67,7 +68,7 @@ export const pathGet = (data: unknown, path: string | undefined): unknown =>
 export function requestTool(t: ApiTool, inputs: Record<string, string>, http: ToolHttp): Promise<{ status: number; data: unknown }> {
   const url = t.url.replace(/\{([^{}]+)\}/g, (_m, k: string) => encodeURIComponent(inputs[k] ?? ''));
   const body = t.method === 'POST' ? String(t.body || '{}').replace(/\{([^{}]+)\}/g, (_m, k: string) => JSON.stringify(inputs[k] ?? '').slice(1, -1)) : undefined;
-  return http({ method: t.method, url, body });
+  return http({ method: t.method, url, body, ...(t.headers?.length ? { headers: t.headers } : {}) });
 }
 
 /** 등록 도구를 부르고 결과를 꺼낸다 — 도구 노드가 쓴다 */
