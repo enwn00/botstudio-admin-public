@@ -5,7 +5,7 @@ import { api, toClientBot, toClientFlow, type ApiBot } from './api';
 import { TYPES, allParts, defaultCfg, portsOf } from './catalog';
 import { GB, NODE_W, TEMPLATES, autoLayout, gkey, nodeHeight, sameAsLive, normalizeGraph, setEdge, edgeFrom, startOf, systemFlowPayloads, type NewFlowPayload } from './graph';
 import { eulreul, eunneun } from './josa';
-import { classifyNow, expectOk, loadTestAddress, loadTestOptions, sendTest, startTest, type PreviewInput, type TestSession } from './preview';
+import { classifyNow, expectOk, loadTestAddress, loadTestOptions, sayInput, sendTest, startTest, type PreviewInput, type TestSession } from './preview';
 import { allVars, botVarUsage, isRegistered } from './rules';
 import { RN, currentRename, renameUses, resetRenameTrack, trackRename } from './renameRefs';
 import type { BotSettings } from './settings';
@@ -719,7 +719,7 @@ export function restartTest(from?: 'flow' | 'bot') { if (from) ED.testFrom = fro
 export function setToolResult(part: string, value: string) { ED.toolResults[part] = value; emit(); }
 
 export const chat = {
-  say(t: TestSession, text: string) { if (text.trim()) void sendTest(t, { type: 'text', text }, ED.toolResults); },
+  say(t: TestSession, text: string) { if (text.trim()) void sendTest(t, sayInput(t, text), ED.toolResults); },
   choose(t: TestSession, label: string) { void sendTest(t, { type: 'choice', label }, ED.toolResults); },
   submit(t: TestSession, values: Record<string, string>) { void sendTest(t, { type: 'form', values }, ED.toolResults); },
   step(t: TestSession, step: number, values: Record<string, string>) { void sendTest(t, { type: 'form_step', step, values }, ED.toolResults); },
