@@ -33,6 +33,18 @@
   background: radial-gradient(circle at 30% 24%, color-mix(in srgb, var(--acc) 40%, #FFFFFF) 0%, var(--acc) 45%, color-mix(in srgb, var(--acc) 88%, #000000) 100%); }
 .cs .orb::before, .cs .orb::after { content: ""; width: calc(var(--s) * .108); height: calc(var(--s) * .243); border-radius: 99px; background: var(--acc-ink); }
 .cs .orb.big { box-shadow: 0 0 0 10px var(--acc-soft), 0 0 64px color-mix(in srgb, var(--acc) 55%, transparent); }
+/* 봇 표정 — 기다림(눈이 살피고 깜빡임) · 답함(문서 근거, 오른쪽 위 ✓) · 못 찾음(눈 내리깔고 갸웃 + ?). 움직임 줄이기에서는 멈춘 모양만 */
+.cs .orb.m-wait::before, .cs .orb.m-wait::after { animation: orb-look 1.6s ease-in-out infinite, orb-blink 3.2s infinite; }
+@keyframes orb-look { 0%, 100% { translate: 0 0; } 30% { translate: calc(var(--s) * -.07) 0; } 70% { translate: calc(var(--s) * .07) 0; } }
+@keyframes orb-blink { 0%, 44%, 50%, 100% { scale: 1 1; } 47% { scale: 1 .15; } }
+.cs .orb.m-ok, .cs .orb.m-miss { position: relative; }
+.cs .orb .ck { position: absolute; right: calc(var(--s) * -.1); top: calc(var(--s) * -.1); width: calc(var(--s) * .44); height: calc(var(--s) * .44); border-radius: 50%; background: var(--acc-ink); box-shadow: 0 0 0 calc(var(--s) * .05) var(--card, #FFFFFF); display: grid; place-items: center; animation: orb-pop .35s ease-out 1; }
+.cs .orb .ck::after { content: ""; width: calc(var(--s) * .1); height: calc(var(--s) * .2); border: solid var(--acc); border-width: 0 calc(var(--s) * .055) calc(var(--s) * .055) 0; rotate: 45deg; translate: 0 calc(var(--s) * -.03); }
+@keyframes orb-pop { 0% { scale: 0; } 70% { scale: 1.15; } 100% { scale: 1; } }
+.cs .orb.m-miss { rotate: -10deg; }
+.cs .orb.m-miss::before, .cs .orb.m-miss::after { width: calc(var(--s) * .11); height: calc(var(--s) * .13); translate: calc(var(--s) * -.04) calc(var(--s) * .08); }
+.cs .orb .q { position: absolute; right: calc(var(--s) * -.18); top: calc(var(--s) * -.22); font: 800 calc(var(--s) * .34)/1 sans-serif; color: var(--acc-text, #555555); rotate: 10deg; }
+@media (prefers-reduced-motion: reduce) { .cs .orb, .cs .orb::before, .cs .orb::after, .cs .orb .ck { animation: none !important; } }
 
 .cs .sheet { min-height: 0; background: var(--sk-sheet-bg, var(--page)); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
 .cs .scroll { overflow-y: auto; padding: 14px 16px 18px; display: grid; grid-auto-rows: max-content; gap: 10px; align-content: start; scroll-behavior: smooth; }

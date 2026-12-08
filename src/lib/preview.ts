@@ -16,7 +16,7 @@ export interface FieldSpec { key: string; label: string; type: string; required?
 
 export type ViewMessage =
   | { index: number; type: 'user'; text: string }
-  | { index: number; type: 'bot'; text: string; source?: string; sources?: string[]; replies?: string[]; links?: { label: string; url: string }[]; via?: string }
+  | { index: number; type: 'bot'; text: string; source?: string; sources?: string[]; replies?: string[]; links?: { label: string; url: string }[]; via?: string; /** 답하지 못한 말 — 봇 얼굴 「못 찾음」 표정 */ miss?: boolean }
   | { index: number; type: 'notice'; text: string; tone?: 'warn' | 'err' }
   | FormMessage
   /** 목록 — 그린 카드와 범위를 묶은 CSS(원래 항목 값은 오지 않는다). 모양은 components/rich/ListView.tsx */
