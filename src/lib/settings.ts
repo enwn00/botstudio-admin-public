@@ -36,6 +36,8 @@ export const resumeOf = (skin: Pick<Skin, 'resume'>): SkinResume => ({ scope: sk
 /** 시간 칸 검사 — 「이 브라우저에서 이어 보기」일 때만 본다 */
 export const resumeHoursError = (r: SkinResume): string =>
   r.scope === 'browser' && !(Number.isInteger(r.hours) && r.hours >= RESUME_HOURS.min && r.hours <= RESUME_HOURS.max) ? `이어 보기 시간은 ${RESUME_HOURS.min}~${RESUME_HOURS.max} 사이의 정수로 넣어 주세요.` : '';
+/** 도움말에 넣을 시간 — 범위 안 정수일 때만 숫자, 아니면 숫자 없이(틀린 값을 「25시간 안이면」처럼 보이지 않게) */
+export const resumeHoursText = (r: SkinResume): string => (resumeHoursError({ ...r, scope: 'browser' }) ? '정한 시간' : `${r.hours}시간`);
 
 /* ── 상담사 연결 문구(엔진 E-7) — 서버 BotSettings · 엔진 handoffText 와 같은 규칙 ── */
 export const HANDOFF_MAX = 300;
