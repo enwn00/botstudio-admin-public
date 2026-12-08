@@ -4,7 +4,8 @@ import { api } from './api';
 import { S, emit } from './store';
 import type { Bot } from './types';
 
-export interface StatsTotals { sessions: number; inProgress: number; done: number; doc: number; answered: number; handoff: number; waiting: number; missed: number; limited: number; stops: number }
+/** stopped(그만두는 말로 단계를 멈춘 채 끝난 대화)는 옛 응답에 없다 — 없으면 0 으로 읽는다 */
+export interface StatsTotals { sessions: number; inProgress: number; done: number; doc: number; answered: number; handoff: number; waiting: number; missed: number; limited: number; stops: number; stopped?: number }
 /** 분모(대화 − 진행 중)가 0 이면 null */
 export interface StatsRates { solved: number | null; handoff: number | null; dropped: number | null; missed: number | null }
 export interface StatsDay { date: string; sessions: number; solved: number; handoff: number; dropped: number; missed: number; other: number }
