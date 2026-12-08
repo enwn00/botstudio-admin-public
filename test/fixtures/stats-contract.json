@@ -1,0 +1,7 @@
+{ "botId": "b1", "from": "2026-12-02", "to": "2026-12-08", "idleMin": 30, "generatedAt": "2026-12-08T05:05:00.000Z",
+  "totals": { "sessions": 120, "inProgress": 3, "done": 40, "doc": 30, "answered": 10, "handoff": 12, "waiting": 8, "missed": 15, "limited": 2, "stops": 9 },
+  "rates": { "solved": 0.68, "handoff": 0.10, "dropped": 0.07, "missed": 0.13 },
+  "daily": [ { "date": "2026-12-02", "sessions": 15, "solved": 10, "handoff": 2, "dropped": 1, "missed": 2, "other": 0 } ],
+  "flows": [ { "flowId": "f3", "entered": 30, "done": 20, "handoff": 3, "dropped": 4, "stops": 5,
+               "nodes": [ { "nodeId": "n7", "moduleId": null, "dropped": 3, "stops": 2 } ] } ],
+  "flowsSince": "2026-12-08" }

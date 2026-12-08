@@ -80,12 +80,12 @@ export function flowRows(s: BotStats, bot: Pick<Bot, 'flows'>): FlowRow[] {
   });
 }
 export type FlowSort = 'name' | 'entered' | 'done' | 'handoff' | 'dropped' | 'stops';
-/** 머리 칸으로 줄 세우기 — 이름은 가나다, 숫자는 많은 순(완료는 완료율). 같으면 진입 많은 순 */
+/** 머리 칸으로 줄 세우기 — 기본은 큰 것부터(이름은 가나다 거꾸로, 숫자는 많은 순, 완료는 완료율), asc 면 뒤집음. 같으면 진입 많은 순 */
 export function sortFlows(rows: FlowRow[], by: FlowSort, asc = false): FlowRow[] {
   const val = (r: FlowRow): number | string => (by === 'name' ? r.name : by === 'done' ? (r.doneRate ?? -1) : r[by]);
   return [...rows].sort((a, b) => {
     const x = val(a), y = val(b);
-    const c = typeof x === 'string' ? x.localeCompare(y as string, 'ko') : (y as number) - x;
+    const c = typeof x === 'string' ? (y as string).localeCompare(x, 'ko') : (y as number) - x;
     return (asc ? -c : c) || b.entered - a.entered;
   });
 }
