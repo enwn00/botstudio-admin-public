@@ -6,7 +6,7 @@
 //   /b/<봇>/flows/<흐름>    편집기
 import type { Route } from './store';
 
-const BOT_ROUTES: Route[] = ['home', 'skin', 'flows', 'editor', 'intents', 'entities', 'contexts', 'parts', 'knowledge', 'release', 'logs', 'flowmap'];
+const BOT_ROUTES: Route[] = ['home', 'skin', 'flows', 'editor', 'intents', 'entities', 'contexts', 'parts', 'knowledge', 'release', 'stats', 'logs', 'flowmap'];
 const enc = encodeURIComponent;
 
 export interface Place { route: Route; botId?: string; flowId?: string }

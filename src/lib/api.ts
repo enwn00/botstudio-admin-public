@@ -2,6 +2,7 @@
 import { noteServedBy } from './backend';
 import { clone } from './util';
 import { normalizeGraph } from './graph';
+import type { BotStats } from './stats';
 import type { ConversationDetail, ConversationStats, ConversationSummary } from './conversations';
 import type { KnowledgeChunk, KnowledgeDoc, ProbeResult } from './knowledge';
 import type { AiBuilderStatus, AiMode } from './aiKeys';
@@ -175,6 +176,8 @@ export const api = {
   conversation: (botId: string, sessionId: string) => request<ConversationDetail>('GET', `/bots/${botId}/conversations/${sessionId}`),
   /** 최근 며칠의 대화를 결과별로 센 것과 못 알아들은 말 */
   conversationStats: (botId: string, days = 7) => request<ConversationStats>('GET', `/bots/${botId}/conversations/stats?days=${days}`),
+  /** 통계(4-ST) — 고른 기간(한국 시간, 1~90일)의 결과별 수 · 날짜별 · 시나리오별. 틀린 기간 422, 데모 403, 실행 서비스 없음 503 */
+  botStats: (botId: string, from: string, to: string) => request<BotStats>('GET', `/bots/${botId}/stats?from=${from}&to=${to}`),
   /** 문장들을 어디로 보낼지 — 대화를 만들지 않고 나누기만 한다 */
   classify: (botId: string, body: { flows: PreviewFlow[]; texts: string[] }) => request<{ results: ClassifyResult[] }>('POST', `/bots/${botId}/preview/classify`, body),
 };

@@ -18,6 +18,7 @@ import { BT, closeBotTest } from './botTest';
 import { KNOW, closeDoc, hasUnsavedDraft, saveDoc } from './knowledge';
 import { openVersions } from './versions';
 import { lastBot, parsePath, pathOf, rememberBot } from './url';
+import { STATS, rangeFromSearch, rangeSearch } from './stats';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -103,11 +104,13 @@ export function openPath(path: string, first: boolean, search = '') {
   const to = place!;
   const apply = () => {
     if (to.botId && to.botId !== S.botId) switchBot(to.botId);
+    // 통계 — 주소의 기간(?from=…&to=…)대로 연다. 없거나 틀리면 최근 7일
+    if (to.route === 'stats') STATS.range = rangeFromSearch(search);
     goNow(to.route, to.flowId);
     // ?versions=1 — 그 시나리오의 판 비교 창까지 연다(AI 봇 만들기 끝 보고의 링크)
     if (to.route === 'editor' && to.flowId && new URLSearchParams(search).get('versions') === '1') void openVersions(to.flowId);
   };
-  if (first) { apply(); const want = pathOf({ route: S.route, botId: S.botId, flowId: S.flowId ?? undefined }); if (want !== window.location.pathname) window.history.replaceState(null, '', want); }
+  if (first) { apply(); const want = currentPath(); if (want !== window.location.pathname + window.location.search) window.history.replaceState(null, '', want); }
   else guardLeave(apply);
 }
 /** 화면 안 링크(「/b/봇/flows/키?versions=1」 같은 것)를 연다 — 뒤로 가기 기록은 Studio 가 쌓는다 */
@@ -116,7 +119,7 @@ export function openLink(link: string) {
   openPath(u.pathname, false, u.search);
 }
 /** 지금 화면의 주소 */
-export const currentPath = () => pathOf({ route: S.route, botId: S.botId, flowId: S.flowId ?? undefined });
+export const currentPath = () => pathOf({ route: S.route, botId: S.botId, flowId: S.flowId ?? undefined }) + (S.route === 'stats' ? rangeSearch(STATS.range) : '');
 
 /** 봇을 바꾼다 — 앞 봇의 화면 상태(검색어 · 열어 둔 문서 초안 · 테스트 대화)는 새 봇으로 가져가지 않는다 */
 export function switchBot(id: string) {

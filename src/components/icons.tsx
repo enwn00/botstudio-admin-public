@@ -13,6 +13,7 @@ const PATHS: Record<string, React.ReactNode> = {
   doc: <><path d="M6 3h8l4 4v14H6V3z" /><path d="M14 3v4h4M9 12h6M9 16h6" /></>,
   rocket: <><path d="M12 3c3 2 5 5.5 5 9l-2 3H9l-2-3c0-3.5 2-7 5-9z" /><circle cx="12" cy="10" r="1.6" /><path d="M9.5 18.5 12 21l2.5-2.5" /></>,
   log: <><path d="M4 6h16M4 12h16M4 18h10" /></>,
+  stats: <path d="M5 20v-8M12 20V5M19 20v-5M3 20h18" />,
   book: <><path d="M5 4h9a4 4 0 0 1 4 4v12H9a4 4 0 0 1-4-4V4z" /><path d="M9 8h5M9 12h5" /></>,
   // 동작
   bot: <><rect x="5" y="8" width="14" height="11" rx="3" /><path d="M12 8V4M9.5 13h.01M14.5 13h.01M10 16h4" /></>,
