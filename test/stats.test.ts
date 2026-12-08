@@ -29,8 +29,8 @@ test('기간 단추 — 「최근 7일」은 오늘을 넣은 7일, 같은 기�
 test('직접 고르기 — 1~90일, 미래 · 거꾸로 · 빈 날짜는 막는다', () => {
   assert.equal(rangeError({ from: '2026-09-10', to: T }, T), '');
   assert.match(rangeError({ from: '2026-09-09', to: T }, T), /90일까지.*91일/);
-  assert.match(rangeError({ from: T, to: '2026-12-09' }, T), /오늘 뒤/);
-  assert.match(rangeError({ from: '2026-12-05', to: '2026-12-04' }, T), /늦습니다/);
+  assert.match(rangeError({ from: T, to: '2026-12-09' }, T), /오늘보다 뒤/);
+  assert.match(rangeError({ from: '2026-12-05', to: '2026-12-04' }, T), /뒤에 있어요/);
   assert.match(rangeError({ from: '', to: T }, T), /골라/);
   assert.match(rangeError({ from: '2026-02-30', to: T }, T), /골라/);
 });

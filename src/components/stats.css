@@ -1,9 +1,10 @@
 /* 통계(4-ST) — 기존 카드 · 표 · seg 안에서 막대 그래프와 기간 줄만 더한다 */
 .st-range { margin: 0 0 16px; }
 .st-at { color: var(--muted); align-self: center; }
-.st-kpis { margin-bottom: 16px; }
+/* 숫자 카드 다섯 — 넓으면 한 줄, 좁으면 3 + 2 */
+.st-kpis { margin-bottom: 16px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .st-kpis .metric .stat { background: var(--surface-3); color: var(--ink-2); }
-@media (max-width: 1023px) { .st-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 1199px) { .st-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .st-legend { gap: 14px; font-size: 13px; color: var(--ink-2); }
 .st-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .st-sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
